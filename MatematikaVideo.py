@@ -34,7 +34,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "2.2"
+VERSIYA = "2.3"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1145,6 +1145,78 @@ def yangilanish_ornat():
     return zaxira
 
 
+# =================================================================== BELGI (IKONKA)
+IKONKA_NOMI = "raqamjon_v1.ico"
+
+
+def ikonka_rasm(px=256):
+    """Raqamjon belgisi: ko'k-binafsha fon, oq kartada "1+2" va sariq yulduzcha."""
+    K = 4
+    s = px * K
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    fon = Image.new("RGB", (s, s))
+    g = ImageDraw.Draw(fon)
+    a, b = (37, 99, 235), (124, 58, 237)
+    for y in range(s):
+        t = y / s
+        g.line([(0, y), (s, y)], fill=tuple(int(a[k] * (1 - t) + b[k] * t) for k in range(3)))
+    niqob = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(niqob).rounded_rectangle([s * .04, s * .04, s * .96, s * .96], radius=s * .24, fill=255)
+    img.paste(fon, (0, 0), niqob)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([s * .12, s * .27, s * .88, s * .80], radius=s * .12, fill=(255, 255, 255))
+    d.text((s * .5, s * .54), "1+2", font=shrift(int(s * .29)), fill=(30, 41, 59), anchor="mm")
+    cx, cy, r = s * .79, s * .2, s * .15
+    nuqta = [(cx + (r if i % 2 == 0 else r * .45) * math.cos(-math.pi / 2 + i * math.pi / 5),
+              cy + (r if i % 2 == 0 else r * .45) * math.sin(-math.pi / 2 + i * math.pi / 5))
+             for i in range(10)]
+    d.polygon(nuqta, fill=(250, 204, 21), outline=(217, 119, 6), width=int(s * .015))
+    return img.resize((px, px), Image.LANCZOS)
+
+
+def ikonka_yoli():
+    """Belgi faylini (.ico) dastur yonida yaratadi (yo'q bo'lsa) va yo'lini qaytaradi."""
+    yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), IKONKA_NOMI)
+    if not os.path.isfile(yol):
+        ikonka_rasm(256).save(yol, sizes=[(16, 16), (24, 24), (32, 32), (48, 48),
+                                          (64, 64), (128, 128), (256, 256)])
+    return yol
+
+
+def ish_stoli_yorligi():
+    """
+    Windows ish stolida "Raqamjon" yorlig'ini yangi belgi bilan yaratadi
+    va eski "Matematika Video" yorlig'ini o'chiradi.
+    """
+    if os.name != "nt":
+        return False
+    ico = ikonka_yoli()
+    skript = os.path.abspath(__file__)
+    pyw = sys.executable
+    if pyw.lower().endswith("python.exe"):
+        w = pyw[:-len("python.exe")] + "pythonw.exe"
+        if os.path.isfile(w):
+            pyw = w
+    q = lambda x: x.replace("'", "''")  # PowerShell uchun
+    ps = (
+        "$d=[Environment]::GetFolderPath('Desktop');"
+        "$old=Join-Path $d 'Matematika Video.lnk'; if(Test-Path $old){Remove-Item $old -Force};"
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Raqamjon.lnk'));"
+        f"$s.TargetPath='{q(pyw)}';"
+        f"$s.Arguments='\"{q(skript)}\"';"
+        f"$s.WorkingDirectory='{q(os.path.dirname(skript))}';"
+        f"$s.IconLocation='{q(ico)},0';"
+        "$s.Description='Raqamjon - bolalar uchun matematika videolari';"
+        "$s.Save()"
+    )
+    import base64
+    kod = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")  # qo'shtirnoq muammosiz
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                        "-EncodedCommand", kod],
+                       creationflags=0x08000000, capture_output=True, timeout=30)
+    return r.returncode == 0
+
+
 # =================================================================== OYNA
 def oyna():
     import tkinter as tk
@@ -1160,6 +1232,27 @@ def oyna():
         root.tk.call("tk", "scaling", 1.3)
     except tk.TclError:
         pass
+    # Oyna belgisi
+    try:
+        if os.name == "nt":
+            root.iconbitmap(ikonka_yoli())
+        else:
+            from PIL import ImageTk
+            root._belgi = ImageTk.PhotoImage(ikonka_rasm(64))
+            root.iconphoto(True, root._belgi)
+    except Exception:  # noqa
+        pass
+    # Ish stoli yorlig'ini bir marta yangilaymiz (yangi nom va belgi)
+    if s.get("yorliq_belgi") != IKONKA_NOMI:
+        def _yorliq():
+            try:
+                if ish_stoli_yorligi():
+                    s["yorliq_belgi"] = IKONKA_NOMI
+                    sozlama_yoz({**sozlama_oqi(), "yorliq_belgi": IKONKA_NOMI})
+            except Exception:  # noqa
+                pass
+        threading.Thread(target=_yorliq, daemon=True).start()
+
     uslub = ttk.Style()
     if "vista" in uslub.theme_names():
         uslub.theme_use("vista")
@@ -1410,7 +1503,8 @@ def oyna():
     holat.grid(row=10, column=0, columnspan=4, sticky="w", pady=(4, 0))
 
     def saqla():
-        sozlama_yoz({"buyruq": buyruq.get(), "api_kalit": kalit.get(), "model": model.get(),
+        sozlama_yoz({"yorliq_belgi": s.get("yorliq_belgi"),
+                     "buyruq": buyruq.get(), "api_kalit": kalit.get(), "model": model.get(),
                      "misollar": matn.get("1.0", "end").strip(), "sarlavha": sarlavha.get(),
                      "vaqt": vaqt.get(), "til": til.get(),
                      "kanal_nomi": kanal_nomi.get(), "kanal_user": kanal_user.get(),
