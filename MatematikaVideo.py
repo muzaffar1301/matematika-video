@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Matematika Video — bolalar uchun matematika misollari videosini yaratuvchi
+Raqamjon — bolalar uchun matematika misollari videosini yaratuvchi
 Windows dasturi (oynali).
 
 Imkoniyatlar:
@@ -33,7 +33,8 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSIYA = "2.1"
+DASTUR_NOMI = "Raqamjon"
+VERSIYA = "2.2"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1151,7 +1152,7 @@ def oyna():
 
     s = sozlama_oqi()
     root = tk.Tk()
-    root.title(f"Matematika Video {VERSIYA} — bolalar uchun")
+    root.title(f"{DASTUR_NOMI} {VERSIYA} — bolalar uchun matematika videolari")
     balandlik = min(940, root.winfo_screenheight() - 80)
     root.geometry(f"800x{balandlik}")
     root.minsize(700, 640)
@@ -1186,7 +1187,9 @@ def oyna():
     # --- Yangilanish qatori
     yq = ttk.Frame(asosiy)
     yq.pack(fill="x", pady=(0, 8))
-    ttk.Label(yq, text=f"Versiya {VERSIYA}", foreground="#64748b").pack(side="left")
+    ttk.Label(yq, text=f"🔢 {DASTUR_NOMI}", font=("Segoe UI", 16, "bold"),
+              foreground="#2563eb").pack(side="left")
+    ttk.Label(yq, text=f"  versiya {VERSIYA}", foreground="#64748b").pack(side="left", pady=(6, 0))
     yang_tugma = ttk.Button(yq, text="🔄 Yangilanishni tekshirish")
     yang_tugma.pack(side="right")
     yang_xabar = ttk.Label(yq, text="", foreground="#16a34a")
@@ -1234,7 +1237,7 @@ def oyna():
             yang_xabar.config(text="Yangilashda xato.", foreground="#dc2626")
             messagebox.showerror("Xato", f"Yangilab bo'lmadi:\n{xato}\n\nEski versiya o'z joyida qoldi.")
             return
-        messagebox.showinfo("Tayyor", "Dastur yangilandi! Endi qayta ochiladi.")
+        messagebox.showinfo(DASTUR_NOMI, f"{DASTUR_NOMI} yangilandi! Endi qayta ochiladi.")
         saqla()
         subprocess.Popen([sys.executable, os.path.abspath(__file__)],
                          cwd=os.path.dirname(os.path.abspath(__file__)))

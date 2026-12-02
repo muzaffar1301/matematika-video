@@ -1,6 +1,6 @@
-# Matematika Video
+# Raqamjon
 
-Bolalar uchun matematika misollari videosini yaratuvchi Windows dasturi.
+Raqamjon — bolalar uchun matematika misollari videosini yaratuvchi Windows dasturi.
 
 - Long (16:9) va Shorts (9:16), Full HD 1080p, 60 kadr/soniya
 - 3 ta javob varianti, taymer, 5 xil ovoz, fon musiqasi, animatsiya
