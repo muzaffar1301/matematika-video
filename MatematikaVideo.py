@@ -1,0 +1,1589 @@
+#!/usr/bin/env python3
+"""
+Matematika Video — bolalar uchun matematika misollari videosini yaratuvchi
+Windows dasturi (oynali).
+
+Imkoniyatlar:
+  * Misollarni o'zingiz yozasiz (har qatorda bittadan: 3+4, 12-5, 6*7, 18:3).
+  * Yoki GPT (OpenAI) ga buyruq berasiz: "2-sinf uchun 15 ta ko'paytirish misoli".
+  * Avtomatik: osondan qiyinga tartiblash va tasodifiy misollar.
+  * Har misolga 3 ta variant, taymer, 5 xil ovoz, fon musiqasi, animatsiya.
+  * Long (16:9) va Shorts (9:16), Full HD 1080p, 60 kadr/soniya.
+  * Javob tushuntirishi, rasmli misollar, maqtov so'zlari, "izohda yoz" chaqiruvi.
+  * YouTube uchun nom, tavsif, teglar va muqova rasmi (o'zbekcha / inglizcha).
+
+Kerakli kutubxonalar:  pip install pillow imageio-ffmpeg
+"""
+
+import json
+import queue
+import math
+import os
+import random
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.request
+import wave
+
+from PIL import Image, ImageDraw, ImageFont
+
+VERSIYA = "2.1"
+
+# =================================================================== VIDEO
+# Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
+# Hamma narsa "mantiqiy" koordinatalarda chiziladi (Long: 1280×720, Shorts: 720×1280)
+# va K koeffitsiyent bilan haqiqiy o'lchamga kattalashtiriladi.
+
+FPS = 60
+KIRISH = 0.6           # misol paydo bo'lish animatsiyasi (soniya)
+JAVOB_KORSATISH = 3.5  # to'g'ri javob + tushuntirish ko'rsatiladigan vaqt
+CHIQISH = 0.4          # misol ketish animatsiyasi
+SHORTS_MAX = 178       # YouTube Shorts uchun eng ko'p davomiylik (soniya)
+SAMPLE_RATE = 44100
+
+# Tinch, chalg'itmaydigan, lekin aniq ranglar
+FON = (241, 245, 249)
+KARTA = (255, 255, 255)
+SOYA = (226, 232, 240)
+MATN = (30, 41, 59)
+XIRA = (100, 116, 139)
+VARIANT_RANGLARI = [(37, 99, 235), (147, 51, 234), (234, 88, 12)]
+YASHIL = (22, 163, 74)
+KULRANG = (203, 213, 225)
+SARIQ = (245, 158, 11)
+QIZIL = (220, 38, 38)
+OQ = (255, 255, 255)
+KOK_OCH = (219, 234, 254)
+
+
+class _Rejim:
+    """Joriy chizish rejimi: Long yoki Shorts."""
+    shorts = False
+    LW, LH, K = 1280, 720, 1.5
+    W, H = 1920, 1080
+
+
+R = _Rejim()
+
+
+def rejim(shorts, K=1.5):
+    R.shorts = shorts
+    R.LW, R.LH = (720, 1280) if shorts else (1280, 720)
+    R.K = K
+    R.W, R.H = int(R.LW * K), int(R.LH * K)
+
+
+def z(v):
+    return int(round(v * R.K))
+
+
+# ------------------------------------------------------------ tillar
+TILLAR = {
+    "uz": {
+        "nomi": "O'zbekcha",
+        "misol": "Misol",
+        "sarlavha": "Keling, sanaymiz!",
+        "izoh": "{n} ta misol • har biriga {t} soniya",
+        "oxiri": "Barakalla!",
+        "oxiri2": "Siz hamma misollarni ishladingiz",
+        "obuna": "Obuna bo'ling: {u}",
+        "izohga": "Javobingni izohda yoz!",
+        "chunki": "chunki",
+        "maqtovlar": ["Barakalla!", "Ofarin!", "Zo'r!", "Juda yaxshi!", "Sen aqllisan!",
+                      "Qoyil!", "A'lo!", "Ajoyib!"],
+    },
+    "en": {
+        "nomi": "English",
+        "misol": "Problem",
+        "sarlavha": "Let's count!",
+        "izoh": "{n} problems • {t} seconds each",
+        "oxiri": "Well done!",
+        "oxiri2": "You solved all the problems",
+        "obuna": "Subscribe: {u}",
+        "izohga": "Write your answer in the comments!",
+        "chunki": "because",
+        "maqtovlar": ["Great job!", "Well done!", "Awesome!", "Super!", "You're so smart!",
+                      "Excellent!", "Brilliant!", "Amazing!"],
+    },
+}
+
+_SHRIFT_KESH = {}
+
+
+def shrift(olcham):
+    """Haqiqiy piksel o'lchamidagi qalin shrift (keshlanadi)."""
+    olcham = max(8, int(olcham))
+    if olcham in _SHRIFT_KESH:
+        return _SHRIFT_KESH[olcham]
+    f = None
+    for n in ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/segoeuib.ttf",
+              "DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]:
+        try:
+            f = ImageFont.truetype(n, olcham)
+            break
+        except OSError:
+            continue
+    if f is None:
+        f = ImageFont.load_default(olcham)
+    _SHRIFT_KESH[olcham] = f
+    return f
+
+
+def F(olcham):
+    """Mantiqiy o'lchamdagi shrift."""
+    return shrift(olcham * R.K)
+
+
+def matn(d, x, y, s, olcham, rang, anchor="mm", **kw):
+    d.text((z(x), z(y)), s, font=F(olcham), fill=rang, anchor=anchor, **kw)
+
+
+def sigdir(d, s, olcham, eng_keng):
+    """Matn eng_keng (mantiqiy) ichiga sig'adigan shrift o'lchamini qaytaradi."""
+    while olcham > 14 and d.textlength(s, font=F(olcham)) > z(eng_keng):
+        olcham -= 4
+    return olcham
+
+
+# ------------------------------------------------------------ misollar
+AMAL_BELGI = {"+": "+", "-": "−", "*": "×", "/": ":"}
+
+
+def misolni_tahlil(qator):
+    """'3+4', '12 - 5', '6x7', '18:3', '3+4=7' -> (chiroyli matn, javob) yoki None."""
+    q = qator.strip().lower().replace("×", "*").replace("x", "*").replace("х", "*")
+    q = q.replace("−", "-").replace("÷", "/").replace(":", "/").replace(" ", "")
+    q = q.split("=")[0]
+    if not q:
+        return None
+    if not re.fullmatch(r"\d+([+\-*/]\d+)+", q):
+        raise ValueError(f"Tushunarsiz misol: «{qator.strip()}»")
+    javob = eval(q, {"__builtins__": {}}, {})  # faqat raqam va + - * / — xavfsiz
+    if isinstance(javob, float):
+        if not javob.is_integer():
+            raise ValueError(f"Javob butun son emas: «{qator.strip()}»")
+        javob = int(javob)
+    if javob < 0:
+        raise ValueError(f"Javob manfiy: «{qator.strip()}»")
+    m = re.sub(r"([+\-*/])", lambda x: f" {AMAL_BELGI[x.group(1)]} ", q)
+    return m, javob
+
+
+def qismlar(m):
+    """'8 + 5' -> ([8, 5], ['+'])"""
+    t = m.split()
+    return [int(x) for x in t[0::2]], t[1::2]
+
+
+def qiyinlik(m, javob):
+    """1..6 oraliqda taxminiy qiyinlik."""
+    sonlar, amallar = qismlar(m)
+    eng_katta = max(sonlar + [javob])
+    if ":" in amallar:
+        return 6
+    if "×" in amallar:
+        return 5
+    if eng_katta > 20 or len(sonlar) > 2:
+        return 4
+    if eng_katta > 10:
+        return 3
+    return 2 if "−" in amallar else 1
+
+
+def variantlar(javob):
+    oraliq = max(3, javob // 5)
+    xato = set()
+    while len(xato) < 2:
+        v = javob + random.choice([-1, 1]) * random.randint(1, oraliq)
+        if v >= 0 and v != javob:
+            xato.add(v)
+    hammasi = [javob, *xato]
+    random.shuffle(hammasi)
+    return hammasi
+
+
+def tasodifiy_misol(daraja):
+    r = random.randint
+    if daraja == 1:
+        a, b = r(1, 5), r(1, 5); return f"{a}+{b}"
+    if daraja == 2:
+        a = r(3, 10); return f"{a}-{r(1, a - 1)}"
+    if daraja == 3:
+        if random.random() < .5:
+            return f"{r(5, 12)}+{r(3, 8)}"
+        return f"{r(11, 20)}-{r(2, 9)}"
+    if daraja == 4:
+        if random.random() < .5:
+            return f"{r(12, 60)}+{r(11, 39)}"
+        a = r(40, 99); return f"{a}-{r(11, a - 10)}"
+    if daraja == 5:
+        return f"{r(2, 9)}*{r(2, 9)}"
+    b, j = r(2, 9), r(2, 9); return f"{b * j}/{b}"
+
+
+def tasodifiy_royxat(soni):
+    royxat = []
+    for i in range(soni):
+        d = 1 + i * 6 // soni
+        for _ in range(50):
+            m = tasodifiy_misol(d)
+            if m not in royxat:
+                break
+        royxat.append(m)
+    return royxat
+
+
+# ------------------------------------------------------------ tushuntirish
+def tushuntirish(m, javob, til):
+    """Javobning oson yechim yo'li (aqliy hisob usullari)."""
+    sonlar, amallar = qismlar(m)
+    if len(sonlar) > 2:  # ketma-ket hisoblash
+        qadamlar, joriy = [], sonlar[0]
+        for amal, b in zip(amallar, sonlar[1:]):
+            yangi = {"+": joriy + b, "−": joriy - b, "×": joriy * b,
+                     ":": joriy // b if b else 0}[amal]
+            qadamlar.append(f"{joriy} {amal} {b} = {yangi}")
+            joriy = yangi
+        return ",  ".join(qadamlar)
+    a, b = sonlar
+    amal = amallar[0]
+    if amal == "+":
+        if a < 10 and b < 10 and a + b <= 10:          # sanab borish
+            return f"{a} → " + ", ".join(str(x) for x in range(a + 1, javob + 1))
+        if a < 10 and b < 10:                          # o'nlikkacha to'ldirish
+            katta, kichik = max(a, b), min(a, b)
+            k = 10 - katta
+            return f"{katta} + {k} + {kichik - k} = 10 + {kichik - k} = {javob}"
+        if b < 10 or a < 10:
+            katta, kichik = max(a, b), min(a, b)
+            birlik = katta % 10
+            k = 10 - birlik
+            if birlik and kichik > k:
+                return f"{katta} + {k} + {kichik - k} = {katta + k} + {kichik - k} = {javob}"
+            onlik = katta - birlik
+            return f"{onlik} + ({birlik} + {kichik}) = {onlik} + {birlik + kichik} = {javob}"
+        oa, ob = a - a % 10, b - b % 10
+        return f"({oa} + {ob}) + ({a % 10} + {b % 10}) = {oa + ob} + {a % 10 + b % 10} = {javob}"
+    if amal == "−":
+        if a <= 10 and b < 10:                         # orqaga sanash
+            return f"{a} → " + ", ".join(str(x) for x in range(a - 1, javob - 1, -1))
+        if b < 10:
+            birlik = a % 10
+            if birlik >= b:
+                onlik = a - birlik
+                return f"{onlik} + ({birlik} − {b}) = {onlik} + {birlik - b} = {javob}"
+            return f"{a} − {birlik} − {b - birlik} = {a - birlik} − {b - birlik} = {javob}"
+        ob = b - b % 10
+        if b % 10 == 0:
+            return f"{a} − {b} = {javob}"
+        return f"{a} − {ob} − {b % 10} = {a - ob} − {b % 10} = {javob}"
+    if amal == "×":
+        kichik, katta = min(a, b), max(a, b)
+        if kichik <= 1:
+            return None
+        if kichik <= 4:                                # takroriy qo'shish
+            return " + ".join([str(katta)] * kichik) + f" = {javob}"
+        if katta >= 10:
+            on, bir = katta - katta % 10, katta % 10
+            if bir == 0:
+                return None
+            return f"{on} × {kichik} + {bir} × {kichik} = {on * kichik} + {bir * kichik} = {javob}"
+        if kichik == 5:
+            return f"5 × {katta} = 10 × {katta} : 2 = {10 * katta} : 2 = {javob}"
+        return f"5 × {katta} + {kichik - 5} × {katta} = {5 * katta} + {(kichik - 5) * katta} = {javob}"
+    if amal == ":":
+        return f"{TILLAR[til]['chunki']}  {b} × {javob} = {a}"
+    return None
+
+
+# ------------------------------------------------------------ rasmli misollar
+OBYEKTLAR = ["olma", "yulduz", "yurak", "gul"]
+
+
+def rasmli_mi(m, javob):
+    sonlar, amallar = qismlar(m)
+    return (len(sonlar) == 2 and amallar[0] in "+−" and max(sonlar + [javob]) <= 10
+            and min(sonlar) >= 1)
+
+
+def obyekt(d, tur, cx, cy, s, alfa=255):
+    """Mantiqiy (cx, cy) markazda s o'lchamli obyekt chizadi."""
+    x, y, r = z(cx), z(cy), z(s) / 2
+    A = lambda c: tuple(c) + (alfa,)
+    if tur == "olma":
+        d.line([(x, y - r * .55), (x + r * .12, y - r * 1.0)], fill=A((120, 72, 32)), width=max(2, int(r * .14)))
+        d.ellipse([x + r * .05, y - r * 1.05, x + r * .6, y - r * .72], fill=A((34, 160, 70)))
+        d.ellipse([x - r * .9, y - r * .65, x + r * .1, y + r * .9], fill=A((220, 38, 38)))
+        d.ellipse([x - r * .1, y - r * .65, x + r * .9, y + r * .9], fill=A((220, 38, 38)))
+        d.ellipse([x - r * .55, y - r * .4, x - r * .25, y - r * .05], fill=A((255, 140, 140)))
+    elif tur == "yulduz":
+        nuqta = []
+        for i in range(10):
+            rr = r if i % 2 == 0 else r * .45
+            a = -math.pi / 2 + i * math.pi / 5
+            nuqta.append((x + rr * math.cos(a), y + rr * math.sin(a) + r * .05))
+        d.polygon(nuqta, fill=A((250, 204, 21)), outline=A((217, 119, 6)), width=max(2, int(r * .08)))
+    elif tur == "yurak":
+        rang = A((147, 51, 234))
+        d.ellipse([x - r * .92, y - r * .75, x + r * .04, y + r * .2], fill=rang)
+        d.ellipse([x - r * .04, y - r * .75, x + r * .92, y + r * .2], fill=rang)
+        d.polygon([(x - r * .88, y - r * .1), (x + r * .88, y - r * .1), (x, y + r * .9)], fill=rang)
+        d.ellipse([x - r * .6, y - r * .55, x - r * .3, y - r * .25], fill=A((216, 180, 254)))
+    else:  # gul
+        for k in range(5):
+            a = k * 2 * math.pi / 5 - math.pi / 2
+            px, py = x + r * .5 * math.cos(a), y + r * .5 * math.sin(a)
+            d.ellipse([px - r * .42, py - r * .42, px + r * .42, py + r * .42], fill=A((236, 72, 153)))
+        d.ellipse([x - r * .32, y - r * .32, x + r * .32, y + r * .32], fill=A((250, 204, 21)))
+
+
+def rasmlar_chiz(d, m, tur, cx, cy, eng_keng, eng_s):
+    """a + b yoki a − b ni obyektlar bilan ko'rsatadi."""
+    (a, b), (amal,) = qismlar(m)
+    jami = a + b if amal == "+" else a
+    belgi_keng = 60 if amal == "+" else 0
+    s = min(eng_s, (eng_keng - belgi_keng) / jami / 1.18)
+    qadam = s * 1.18
+    keng = jami * qadam + belgi_keng
+    x = cx - keng / 2 + qadam / 2
+    for i in range(a):
+        ochir = amal == "−" and i >= a - b
+        obyekt(d, tur, x, cy, s, 90 if ochir else 255)
+        if ochir:  # ayirilganlar ustiga qizil X
+            k = s * .38
+            d.line([(z(x - k), z(cy - k)), (z(x + k), z(cy + k))], fill=QIZIL, width=z(5))
+            d.line([(z(x - k), z(cy + k)), (z(x + k), z(cy - k))], fill=QIZIL, width=z(5))
+        x += qadam
+    if amal == "+":
+        matn(d, x - qadam / 2 + belgi_keng / 2, cy, "+", 54, XIRA)
+        x += belgi_keng
+        for _ in range(b):
+            obyekt(d, tur, x, cy, s)
+            x += qadam
+
+
+# ------------------------------------------------------------ kanal
+KANAL = {"nomi": "", "user": "", "rasm": None}
+_BELGI_KESH = {}
+
+
+def kanal_tayyorla(nomi="", user="", rasm_yoli=""):
+    user = (user or "").strip()
+    if user and not user.startswith("@"):
+        user = "@" + user
+    rasm = None
+    if rasm_yoli and os.path.isfile(rasm_yoli):
+        try:
+            rasm = Image.open(rasm_yoli).convert("RGBA")
+        except OSError:
+            rasm = None
+    KANAL.update(nomi=(nomi or "").strip(), user=user, rasm=rasm)
+    _BELGI_KESH.clear()
+
+
+def kanal_bor():
+    return bool(KANAL["nomi"] or KANAL["user"] or KANAL["rasm"])
+
+
+def kanal_belgisi(px):
+    """Kanal rasmini px o'lchamli doira shaklida qaytaradi (rasm bo'lmasa — bosh harf)."""
+    px = int(px)
+    if px in _BELGI_KESH:
+        return _BELGI_KESH[px]
+    katta = px * 3
+    niqob = Image.new("L", (katta, katta), 0)
+    ImageDraw.Draw(niqob).ellipse([0, 0, katta - 1, katta - 1], fill=255)
+    if KANAL["rasm"] is not None:
+        r = KANAL["rasm"]
+        tomon = min(r.size)
+        r = r.crop(((r.width - tomon) // 2, (r.height - tomon) // 2,
+                    (r.width + tomon) // 2, (r.height + tomon) // 2)).resize((katta, katta))
+    else:
+        r = Image.new("RGBA", (katta, katta), VARIANT_RANGLARI[0])
+        harf = (KANAL["nomi"] or KANAL["user"].lstrip("@") or "M")[0].upper()
+        ImageDraw.Draw(r).text((katta // 2, katta // 2 + katta // 30), harf,
+                               font=shrift(katta // 2), fill=OQ, anchor="mm")
+    belgi = Image.new("RGBA", (katta, katta), (0, 0, 0, 0))
+    belgi.paste(r, (0, 0), niqob)
+    belgi = belgi.resize((px, px), Image.LANCZOS)
+    _BELGI_KESH[px] = belgi
+    return belgi
+
+
+def kanal_qatori(img, cx, cy, olcham=46, rang_nom=MATN, rang_user=XIRA, s_nom=26, s_user=22):
+    """[rasm] Kanal nomi  @user — (cx, cy) markazida bir qator (mantiqiy koordinatalar)."""
+    if not kanal_bor():
+        return
+    d = ImageDraw.Draw(img)
+    nom, user = KANAL["nomi"][:28], KANAL["user"][:28]
+    w_nom = d.textlength(nom, font=F(s_nom)) / R.K if nom else 0
+    w_user = d.textlength(user, font=F(s_user)) / R.K if user else 0
+    jami = olcham + 14 + w_nom + (12 if nom and user else 0) + w_user
+    x = cx - jami / 2
+    belgi = kanal_belgisi(z(olcham))
+    img.paste(belgi, (z(x), z(cy - olcham / 2)), belgi)
+    x += olcham + 14
+    if nom:
+        matn(d, x, cy, nom, s_nom, rang_nom, anchor="lm")
+        x += w_nom + 12
+    if user:
+        matn(d, x, cy + 1, user, s_user, rang_user, anchor="lm")
+
+
+# ------------------------------------------------------------ joylashuv
+def tartib():
+    """Joriy rejim uchun elementlar joylashuvi (mantiqiy koordinatalar)."""
+    if not R.shorts:
+        x0 = (1280 - 3 * 310 - 2 * 55) / 2
+        return dict(
+            kanal=(640, 54), hisob=(48, 54), progress=(912, 1232, 54),
+            karta=(140, 105, 1140, 335), tenglama=130, tenglama_keng=940, izoh=40,
+            rasm_s=86, pill=362,
+            variant=[(x0 + i * 365, 385, x0 + i * 365 + 310, 555) for i in range(3)],
+            v_olcham=96, taymer=(200, 628, 1080, 652), doira=(1160, 640, 42), maqtov=(640, 642, 46))
+    return dict(
+        kanal=(360, 70), hisob=(40, 130), progress=(440, 680, 130),
+        karta=(40, 170, 680, 530), tenglama=112, tenglama_keng=590, izoh=34,
+        rasm_s=64, pill=562,
+        variant=[(80, 596 + i * 140, 640, 722 + i * 140) for i in range(3)],
+        v_olcham=90, taymer=(80, 1030, 640, 1056), doira=(360, 1118, 46), maqtov=(360, 1090, 56))
+
+
+# ------------------------------------------------------------ chizish
+def yumshoq(t):
+    t = max(0.0, min(1.0, t))
+    return 1 - (1 - t) ** 3
+
+
+def sakrash(t):
+    t = max(0.0, min(1.0, t))
+    c = 1.70158
+    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
+
+
+def karta(d, x0, y0, x1, y1, rang, radius=32, soya=True):
+    if soya:
+        d.rounded_rectangle([z(x0), z(y0 + 8), z(x1), z(y1 + 8)], radius=z(radius), fill=SOYA)
+    d.rounded_rectangle([z(x0), z(y0), z(x1), z(y1)], radius=z(radius), fill=rang)
+
+
+def toza_fon():
+    return Image.new("RGB", (R.W, R.H), FON)
+
+
+def kadr(c, h, taymer_chiz=True):
+    """
+    c — misol ma'lumotlari: til, raqam, jami, matn, javob, vars, rasm(tur|None), izoh, maqtov, izohga
+    h — holat: kirish, chiqish (0..1), qolgan, taymer (soniya), ochiq (bool), ochiq_t (0..1)
+    """
+    T = TILLAR[c["til"]]
+    L = tartib()
+    img = toza_fon()
+    d = ImageDraw.Draw(img)
+
+    # --- yuqori qator (doimiy)
+    hx, hy = L["hisob"]
+    matn(d, hx, hy, f"{T['misol']} {c['raqam']} / {c['jami']}", 30, XIRA, anchor="lm")
+    px0, px1, py = L["progress"]
+    d.rounded_rectangle([z(px0), z(py - 6), z(px1), z(py + 6)], radius=z(6), fill=SOYA)
+    ulush = (c["raqam"] - 1 + (1 if h["ochiq"] else 0)) / c["jami"]
+    if ulush > 0:
+        d.rounded_rectangle([z(px0), z(py - 6), z(px0 + max(12, (px1 - px0) * ulush)), z(py + 6)],
+                            radius=z(6), fill=YASHIL)
+    kanal_qatori(img, *L["kanal"])
+
+    # --- harakatlanadigan qatlam
+    q_img = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
+    q = ImageDraw.Draw(q_img)
+    kir, chiq, ochiq = h["kirish"], h["chiqish"], h["ochiq"]
+
+    kx0, ky0, kx1, ky1 = L["karta"]
+    kcx = (kx0 + kx1) / 2
+    karta(q, kx0, ky0, kx1, ky1, KARTA)
+    tenglama = f"{c['matn']} = {c['javob'] if ochiq else '?'}"
+    rang_t = YASHIL if ochiq else MATN
+    if c["rasm"]:
+        ol = sigdir(q, tenglama, int(L["tenglama"] * .62), L["tenglama_keng"])
+        matn(q, kcx, ky0 + (ky1 - ky0) * .27, tenglama, ol, rang_t)
+        rasmlar_chiz(q, c["matn"], c["rasm"], kcx, ky0 + (ky1 - ky0) * .68,
+                     (kx1 - kx0) - 70, L["rasm_s"])
+    else:
+        ol = sigdir(q, tenglama, L["tenglama"], L["tenglama_keng"])
+        izoh_t = yumshoq(h["ochiq_t"] * 2.2 - .6) if ochiq and c["izoh"] else 0
+        ty = (ky0 + ky1) / 2 + 6 - (ky1 - ky0) * .17 * izoh_t
+        matn(q, kcx, ty, tenglama, ol, rang_t)
+        if izoh_t > 0:
+            ioh = sigdir(q, c["izoh"], L["izoh"], L["tenglama_keng"] - 40)
+            iy = ky1 - (ky1 - ky0) * .2
+            ik = q.textlength(c["izoh"], font=F(ioh)) / R.K + 50
+            q.rounded_rectangle([z(kcx - ik / 2), z(iy - ioh * .85), z(kcx + ik / 2), z(iy + ioh * .85)],
+                                radius=z(ioh * .85), fill=KOK_OCH + (int(255 * izoh_t),))
+            matn(q, kcx, iy, c["izoh"], ioh, VARIANT_RANGLARI[0] + (int(255 * izoh_t),))
+
+    # "Javobingni izohda yoz!" (faqat o'ylash vaqtida)
+    if c["izohga"] and not ochiq:
+        a = yumshoq(kir * 1.5)
+        s = c["izohga_matn"]
+        ol = 22
+        kk = q.textlength(s, font=F(ol)) / R.K + 44
+        py = L["pill"]
+        q.rounded_rectangle([z(kcx - kk / 2), z(py - 17), z(kcx + kk / 2), z(py + 17)],
+                            radius=z(17), fill=(254, 243, 199, int(255 * a)))
+        matn(q, kcx, py + 1, s, ol, (180, 83, 9, int(255 * a)))
+
+    # variantlar (navbat bilan "pop" bo'lib chiqadi)
+    for i, v in enumerate(c["vars"]):
+        t = (kir * KIRISH - 0.12 - i * 0.1) / 0.3
+        s = sakrash(t) if kir < 1 else 1.0
+        if s <= 0.01:
+            continue
+        x0, y0, x1, y1 = L["variant"][i]
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        togri = v == c["javob"]
+        if ochiq:
+            rang = YASHIL if togri else KULRANG
+            if togri:
+                s *= 1 + 0.08 * math.sin(math.pi * min(1, h["ochiq_t"] * 1.5))
+        else:
+            rang = VARIANT_RANGLARI[i]
+        kw, kh = (x1 - x0) * s / 2, (y1 - y0) * s / 2
+        karta(q, cx - kw, cy - kh, cx + kw, cy + kh, rang, radius=30 * s)
+        if s > 0.6:
+            matn(q, cx - kw + 20, cy - kh + 12, "ABC"[i], 30, (255, 255, 255, 210), anchor="la")
+            matn(q, cx, cy + 5, str(v), L["v_olcham"] * min(1, s), OQ)
+            if ochiq and togri:
+                bx, by = cx + kw - 38, cy - kh + 34
+                q.line([(z(bx - 15), z(by)), (z(bx - 4), z(by + 12)), (z(bx + 17), z(by - 13))],
+                       fill=OQ, width=z(8), joint="curve")
+
+    # maqtov (javob ochilganda)
+    if ochiq:
+        a = yumshoq(h["ochiq_t"] * 2.5)
+        mx, my, ms = L["maqtov"]
+        matn(q, mx, my + 16 * (1 - a), c["maqtov"], ms * (0.8 + 0.2 * sakrash(h["ochiq_t"] * 2.5)),
+             YASHIL + (int(255 * a),))
+
+    # kirish: pastdan siljib chiqadi; chiqish: chapga siljib yo'qoladi
+    dx = z(-160 * yumshoq(chiq))
+    dy = z(50 * (1 - yumshoq(kir)))
+    alfa = min(yumshoq(kir * 1.6), 1 - yumshoq(chiq))
+    if alfa < 1:
+        q_img.putalpha(q_img.getchannel("A").point(lambda p: int(p * alfa)))
+    img.paste(q_img, (dx, dy), q_img)
+
+    if taymer_chiz and not ochiq and kir >= 1:
+        taymer_qosh(img, h["qolgan"], h["taymer"])
+    return img
+
+
+def taymer_qosh(img, qolgan, taymer):
+    """Taymerni rasmning ustiga chizadi (tez: faqat kichik qism o'zgaradi)."""
+    L = tartib()
+    d = ImageDraw.Draw(img)
+    ulush = qolgan / taymer
+    rang = YASHIL if ulush > .5 else SARIQ if ulush > .25 else QIZIL
+    bx0, by0, bx1, by1 = L["taymer"]
+    r = (by1 - by0) / 2
+    d.rounded_rectangle([z(bx0), z(by0), z(bx1), z(by1)], radius=z(r), fill=SOYA)
+    if ulush > .02:
+        d.rounded_rectangle([z(bx0), z(by0), z(bx0 + (bx1 - bx0) * ulush), z(by1)],
+                            radius=z(r), fill=rang)
+    cx, cy, rr = L["doira"]
+    d.ellipse([z(cx - rr), z(cy - rr), z(cx + rr), z(cy + rr)], fill=rang)
+    matn(d, cx, cy + 2, str(max(1, math.ceil(qolgan - 1e-9))), 54, OQ)
+
+
+def sarlavha_kadri(m1, m2, t=1.0, m3=None):
+    img = toza_fon()
+    q = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(q)
+    a = yumshoq(t)
+    s = 0.85 + 0.15 * sakrash(t)
+    kanal = kanal_bor()
+    cx = R.LW / 2
+    kw, kh = (480, 180) if not R.shorts else (310, 230)
+    cy = R.LH / 2 + (40 if kanal else 0)
+    karta(d, cx - kw * s, cy - kh * s, cx + kw * s, cy + kh * s, KARTA, radius=40)
+    keng = kw * 2 - 60
+    if kanal:
+        r = 150
+        d.ellipse([z(cx - r / 2 - 8), z(cy - kh - r / 2 - 8), z(cx + r / 2 + 8), z(cy - kh + r / 2 + 8)],
+                  fill=KARTA)
+        belgi = kanal_belgisi(z(r))
+        q.paste(belgi, (z(cx - r / 2), z(cy - kh - r / 2)), belgi)
+        satr = "   ".join(x for x in (KANAL["nomi"], KANAL["user"]) if x)
+        matn(d, cx, cy - kh + 120, satr, sigdir(d, satr, 30, keng), XIRA)
+        matn(d, cx, cy + 10, m1, sigdir(d, m1, 92, keng), MATN)
+        pastki = m3 or m2
+        matn(d, cx, cy + kh - 70, pastki, sigdir(d, pastki, 34, keng),
+             VARIANT_RANGLARI[0] if m3 else XIRA)
+    else:
+        matn(d, cx, cy - 40, m1, sigdir(d, m1, 92, keng), MATN)
+        matn(d, cx, cy + 80, m2, sigdir(d, m2, 34, keng), XIRA)
+    q.putalpha(q.getchannel("A").point(lambda p: int(p * a)))
+    img.paste(q, (0, 0), q)
+    return img
+
+
+# ------------------------------------------------------------ muqova (thumbnail)
+AMAL_NOMI = {
+    "uz": {"+": "qo'shish", "−": "ayirish", "×": "ko'paytirish", ":": "bo'lish"},
+    "en": {"+": "addition", "−": "subtraction", "×": "multiplication", ":": "division"},
+}
+
+
+def mavzu(misollar, til):
+    tartib_ = ["+", "−", "×", ":"]
+    bor = {a for m, _ in misollar for a in qismlar(m)[1]}
+    nomlar = [AMAL_NOMI[til][a] for a in tartib_ if a in bor]
+    boglovchi = " va " if til == "uz" else " and "
+    if len(nomlar) <= 1:
+        return nomlar[0] if nomlar else ""
+    return ", ".join(nomlar[:-1]) + boglovchi + nomlar[-1]
+
+
+def muqova_yarat(misollar, til, shorts, yol, taymer):
+    """YouTube uchun muqova rasmi (Long: 1280×720, Shorts: 1080×1920)."""
+    rejim(shorts, K=1.0 if not shorts else 1.5)
+    img = Image.new("RGB", (R.W, R.H))
+    d = ImageDraw.Draw(img)
+    a_, b_ = (37, 99, 235), (124, 58, 237)
+    for y in range(R.H):  # diagonal gradient (qatorlab)
+        t = y / R.H
+        d.line([(0, y), (R.W, y)], fill=tuple(int(a_[k] * (1 - t) + b_[k] * t) for k in range(3)))
+    # fondagi xira matematik belgilar
+    q = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
+    qd = ImageDraw.Draw(q)
+    rnd = random.Random(3)
+    for _ in range(18):
+        matn(qd, rnd.uniform(0, R.LW), rnd.uniform(0, R.LH), rnd.choice("+−×:=?123"),
+             rnd.randint(60, 140), (255, 255, 255, 28))
+    img.paste(q, (0, 0), q)
+    d = ImageDraw.Draw(img)
+
+    sar = "MATEMATIKA" if til == "uz" else "MATH"
+    sar2 = "bolalar uchun" if til == "uz" else "for kids"
+    mv = mavzu(misollar, til).capitalize()
+    soni = (f"{len(misollar)} ta misol" if til == "uz" else f"{len(misollar)} problems")
+    # namuna misol: o'rtacha qiyinlikdagisi
+    ornatilgan = sorted(misollar, key=lambda x: qiyinlik(*x))
+    namuna = ornatilgan[len(ornatilgan) // 2][0] + " = ?"
+    qora = (30, 27, 75)
+
+    def karta_rasm(keng, baland, burchak):
+        k = Image.new("RGBA", (z(keng) + z(40), z(baland) + z(40)), (0, 0, 0, 0))
+        kd = ImageDraw.Draw(k)
+        kd.rounded_rectangle([z(20), z(28), z(20 + keng), z(28 + baland)], radius=z(36), fill=(0, 0, 0, 70))
+        kd.rounded_rectangle([z(20), z(20), z(20 + keng), z(20 + baland)], radius=z(36), fill=OQ)
+        ol = 150
+        while ol > 30 and kd.textlength(namuna, font=F(ol)) > z(keng - 60):
+            ol -= 6
+        kd.text((z(20 + keng / 2), z(20 + baland / 2 + 6)), namuna, font=F(ol), fill=MATN, anchor="mm")
+        return k.rotate(burchak, resample=Image.BICUBIC, expand=True)
+
+    def pill(cx, cy, s, ol, fon, rang=OQ, anchor_l=False):
+        kk = d.textlength(s, font=F(ol)) / R.K + ol * 1.2
+        x0 = cx if anchor_l else cx - kk / 2
+        d.rounded_rectangle([z(x0), z(cy - ol * .85), z(x0 + kk), z(cy + ol * .85)], radius=z(ol * .85),
+                            fill=fon)
+        matn(d, x0 + kk / 2, cy, s, ol, rang)
+
+    sariq = (250, 204, 21)
+    if not R.shorts:
+        ol = sigdir(d, sar, 120, 640)
+        matn(d, 60, 115, sar, ol, sariq, anchor="lm", stroke_width=z(7), stroke_fill=qora)
+        matn(d, 64, 200, sar2, 46, OQ, anchor="lm", stroke_width=z(4), stroke_fill=qora)
+        if mv:
+            matn(d, 64, 268, mv, sigdir(d, mv, 44, 600), OQ, anchor="lm")
+        pill(60, 360, soni, 40, (234, 88, 12), anchor_l=True)
+        pill(60, 450, f"{taymer:g} " + ("soniya" if til == "uz" else "seconds"), 34, (22, 163, 74),
+             anchor_l=True)
+        k = karta_rasm(560, 300, -6)
+        img.paste(k, (z(930) - k.width // 2, z(420) - k.height // 2), k)
+        if kanal_bor():
+            kanal_qatori(img, 330, 640, 70, OQ, (226, 232, 240), 34, 28)
+    else:
+        ol = sigdir(d, sar, 120, 640)
+        matn(d, 360, 190, sar, ol, sariq, stroke_width=z(7), stroke_fill=qora)
+        matn(d, 360, 290, sar2, 50, OQ, stroke_width=z(4), stroke_fill=qora)
+        if mv:
+            matn(d, 360, 370, mv, sigdir(d, mv, 44, 640), OQ)
+        k = karta_rasm(600, 330, -5)
+        img.paste(k, (z(360) - k.width // 2, z(640) - k.height // 2), k)
+        pill(360, 900, soni, 46, (234, 88, 12))
+        if kanal_bor():
+            kanal_qatori(img, 360, 1060, 80, OQ, (226, 232, 240), 36, 30)
+    img.save(yol, quality=92)
+    return yol
+
+
+# ------------------------------------------------------------ YouTube matni
+def youtube_matni(misollar, til, shorts, taymer, qism=None, qismlar_soni=1):
+    n = len(misollar)
+    mv = mavzu(misollar, til)
+    eng = max(qiyinlik(*m) for m in misollar)
+    teg_amal = {"+": ("qoshish", "addition"), "−": ("ayirish", "subtraction"),
+                "×": ("kopaytirish", "multiplication"), ":": ("bolish", "division")}
+    bor = [a for a in ["+", "−", "×", ":"] if any(a in qismlar(m)[1] for m, _ in misollar)]
+    kanal = KANAL["nomi"]
+    user = KANAL["user"]
+    if til == "uz":
+        daraja = ("maktabgacha yoshdagi bolalar (4–6 yosh)" if eng <= 2 else
+                  "1–2-sinf o'quvchilari" if eng <= 4 else "2–3-sinf o'quvchilari")
+        q = f" ({qism}-qism)" if qism and qismlar_soni > 1 else ""
+        if shorts:
+            nomi = f"{n} ta misol: {mv} — 5 soniyada top! 🧠{q} #shorts"
+        else:
+            nomi = f"Bolalar uchun matematika: {mv.capitalize()} | {n} ta misol | Aqliy hisob 🧠{q}"
+        tavsif = (
+            f"Bolalar uchun qiziqarli matematika darsi! 🧮\n"
+            f"Bu videoda {n} ta misol bor ({mv}). Har bir misolga {taymer:g} soniya vaqt beriladi: "
+            f"o'yla, to'g'ri javobni top va tekshir! Misollar osondan qiyinga qarab boradi, "
+            f"javobdan keyin esa oson yechim yo'li ko'rsatiladi.\n\n"
+            f"✅ Kimlar uchun: {daraja}\n"
+            f"🧠 Foydasi: aqliy hisob, diqqat va tez fikrlashni rivojlantiradi\n"
+            f"💬 Javoblaringizni izohlarda yozing!\n\n"
+            + (f"📺 {kanal}" + (f" — obuna bo'ling: {user}" if user else "") + "\n" if kanal or user else "")
+            + "👍 Video yoqqan bo'lsa, layk bosing va do'stlaringizga ulashing!\n\n")
+        hesh = (["#shorts"] if shorts else []) + ["#matematika", "#bolalaruchun", "#aqliyhisob"] + \
+               [f"#{teg_amal[a][0]}" for a in bor] + ["#misollar", "#maktab", "#talim"]
+        teglar = ["matematika", "bolalar uchun matematika", "aqliy hisob", "misollar",
+                  "matematika darsi", "1-sinf matematika", "2-sinf matematika",
+                  "bolalar uchun ta'lim", "o'zbekcha darslar"] + [AMAL_NOMI["uz"][a] for a in bor]
+    else:
+        daraja = ("preschool kids (ages 4–6)" if eng <= 2 else
+                  "grades 1–2" if eng <= 4 else "grades 2–3")
+        q = f" (Part {qism})" if qism and qismlar_soni > 1 else ""
+        if shorts:
+            nomi = f"Can you solve {n} {mv} problems? ⏱ 5 seconds each 🧠{q} #shorts"
+        else:
+            nomi = f"Math for Kids: {mv.title()} | {n} Problems | Mental Math 🧠{q}"
+        tavsif = (
+            f"A fun math lesson for kids! 🧮\n"
+            f"This video has {n} problems ({mv}). You have {taymer:g} seconds for each one: "
+            f"think, find the right answer and check! Problems go from easy to hard, and after "
+            f"each answer an easy way to solve it is shown.\n\n"
+            f"✅ For: {daraja}\n"
+            f"🧠 Builds mental math, focus and quick thinking\n"
+            f"💬 Write your answers in the comments!\n\n"
+            + (f"📺 {kanal}" + (f" — subscribe: {user}" if user else "") + "\n" if kanal or user else "")
+            + "👍 If you liked the video, give it a like and share it with friends!\n\n")
+        hesh = (["#shorts"] if shorts else []) + ["#math", "#mathforkids", "#mentalmath"] + \
+               [f"#{teg_amal[a][1]}" for a in bor] + ["#kidslearning", "#education"]
+        teglar = ["math for kids", "mental math", "kids math", "math quiz", "math practice",
+                  "learning for kids", "kindergarten math", "1st grade math",
+                  "2nd grade math"] + [AMAL_NOMI["en"][a] for a in bor]
+    tavsif += " ".join(hesh)
+    if len(nomi) > 100:
+        nomi = nomi[:97] + "..."
+    return {"nomi": nomi, "tavsif": tavsif, "teglar": ", ".join(teglar)}
+
+
+# ------------------------------------------------------------ ovoz
+def _sig(n, f):
+    return [f(i / SAMPLE_RATE) for i in range(n)]
+
+
+def ovoz_turi(tur):
+    """5 xil taymer ovozi: (tik, javob ovozi)."""
+    sr = SAMPLE_RATE
+    if tur == 0:      # yog'och qoshiq (wood block)
+        tik = _sig(int(sr * .07), lambda t: .5 * math.sin(2 * math.pi * 1200 * t) * math.exp(-t * 60))
+    elif tur == 1:    # qo'ng'iroqcha
+        tik = _sig(int(sr * .25), lambda t: .3 * (math.sin(2 * math.pi * 1568 * t)
+                                                  + .5 * math.sin(2 * math.pi * 3136 * t)) * math.exp(-t * 14))
+    elif tur == 2:    # baraban
+        tik = _sig(int(sr * .15), lambda t: .6 * math.sin(2 * math.pi * (140 - 300 * t) * t) * math.exp(-t * 25))
+    elif tur == 3:    # ksilofon
+        tik = _sig(int(sr * .18), lambda t: .4 * math.sin(2 * math.pi * 880 * t)
+                   * math.exp(-t * 22) * (1 + .3 * math.sin(2 * math.pi * 6 * t)))
+    else:             # "pop" pufakcha
+        tik = _sig(int(sr * .09), lambda t: .45 * math.sin(2 * math.pi * (400 + 4000 * t) * t) * math.exp(-t * 35))
+    akkordlar = [(523, 659, 784), (587, 740, 880), (659, 831, 988), (523, 698, 880), (440, 554, 659)]
+    ding = []
+    for k, f in enumerate(akkordlar[tur]):
+        bosh = int(sr * .09 * k)
+        nota = _sig(int(sr * .5), lambda t, f=f: .22 * math.sin(2 * math.pi * f * t) * math.exp(-t * 5))
+        ding += [0.0] * max(0, bosh + len(nota) - len(ding))
+        for i, v in enumerate(nota):
+            ding[bosh + i] += v
+    return tik, ding
+
+
+_MUSIQA_KESH = []
+
+
+def fon_musiqasi():
+    """
+    Matematikaga mos, diqqatni chalg'itmaydigan tinch musiqa (dastur o'zi yaratadi,
+    mualliflik huquqi muammosi yo'q). Do-major: C – Am – F – G, 100 BPM,
+    yumshoq akkord fonida marimba arpedjiosi va past bas.
+    """
+    if _MUSIQA_KESH:
+        return _MUSIQA_KESH[0]
+    sr = SAMPLE_RATE
+    zarb = 60 / 100
+    takt = 4 * zarb
+    hz = lambda n: 440 * 2 ** ((n - 69) / 12)
+    akkordlar = [(48, [60, 64, 67]), (45, [57, 60, 64]), (41, [53, 57, 60]), (43, [55, 59, 62])]
+    naqshlar = [[0, 1, 2, 3, 2, 1, 0, 1], [0, 2, 1, 3, 2, 3, 1, 2]]
+    jami_takt = 8
+    buf = [0.0] * int(sr * takt * jami_takt)
+
+    def qosh(bosh, davom, f, kuch, sondirish, hujum=0.005, garmonika=0.0):
+        s0 = int(bosh * sr)
+        n = int(davom * sr)
+        w = 2 * math.pi * f / sr
+        for i in range(n):
+            j = (s0 + i) % len(buf)   # halqa oxiridagi "dum" boshiga o'raladi
+            t = i / sr
+            kon = min(1.0, t / hujum) * math.exp(-t * sondirish)
+            buf[j] += kuch * kon * (math.sin(w * i) + garmonika * math.sin(4 * w * i))
+
+    for b in range(jami_takt):
+        bas, uch = akkordlar[b % 4]
+        t0 = b * takt
+        for n in uch:
+            qosh(t0, takt + 0.4, hz(n), 0.05, 0.6, hujum=0.35)
+        qosh(t0, zarb * 2, hz(bas), 0.22, 2.2, hujum=0.01)
+        qosh(t0 + 2 * zarb, zarb * 2, hz(bas), 0.16, 2.2, hujum=0.01)
+        notalar = uch + [uch[0] + 12]
+        naqsh = naqshlar[(b // 4) % 2]
+        for k, idx in enumerate(naqsh):
+            qosh(t0 + k * zarb / 2, 0.5, hz(notalar[idx] + 12), 0.09, 7.0, garmonika=0.25)
+    eng = max(abs(v) for v in buf) or 1.0
+    _MUSIQA_KESH.append([v / eng for v in buf])
+    return _MUSIQA_KESH[0]
+
+
+def ovoz_yoz(yol, voqealar, jami, musiqa=0.0):
+    buf = [0.0] * int(SAMPLE_RATE * (jami + 1))
+    if musiqa > 0:
+        halqa = fon_musiqasi()
+        L, n = len(halqa), len(buf)
+        sondir = SAMPLE_RATE * 2.0
+        oxir = int(jami * SAMPLE_RATE)
+        for i in range(n):
+            k = musiqa
+            if i < sondir:
+                k *= i / sondir
+            elif i > oxir - sondir:
+                k *= max(0.0, (oxir - i) / sondir)
+            buf[i] = halqa[i % L] * k
+    for vaqt, signal in voqealar:
+        s = int(vaqt * SAMPLE_RATE)
+        for i, v in enumerate(signal):
+            if s + i < len(buf):
+                buf[s + i] += v
+    with wave.open(yol, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SAMPLE_RATE)
+        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32000)) for v in buf))
+
+
+def ffmpeg_topish():
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        pass
+    if shutil.which("ffmpeg"):
+        return "ffmpeg"
+    raise RuntimeError("ffmpeg topilmadi. Buyruq bering:  pip install imageio-ffmpeg")
+
+
+# ------------------------------------------------------------ video yozish
+def _bitta_video(misollar, chiqish, shorts, taymer, sarlavha, til, musiqa, rasmli,
+                 progress, boshlangich, umumiy, belgi):
+    """Bitta video faylini yaratadi. Davomiylikni (soniya) qaytaradi."""
+    rejim(shorts)
+    T = TILLAR[til]
+    ff = ffmpeg_topish()
+    tmp = tempfile.mkdtemp()
+    v_yol, a_yol = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
+    flags = 0x08000000 if os.name == "nt" else 0  # Windows'da qora oyna chiqmasin
+    p = subprocess.Popen(
+        [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{R.W}x{R.H}", "-r", str(FPS), "-i", "-",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-profile:v", "high",
+         "-pix_fmt", "yuv420p", "-g", str(FPS * 2), v_yol],
+        stdin=subprocess.PIPE, creationflags=flags)
+    ovozlar = [ovoz_turi(k) for k in range(5)]
+    maqtovlar = T["maqtovlar"][:]
+    random.shuffle(maqtovlar)
+    vaqt, voqealar = 0.0, []
+    jami = len(misollar)
+    obyekt_turlari = OBYEKTLAR[:]
+    random.shuffle(obyekt_turlari)
+
+    def yoz(img, soniya=None):
+        nonlocal vaqt
+        b = img.tobytes()
+        n = 1 if soniya is None else round(soniya * FPS)
+        for _ in range(n):
+            p.stdin.write(b)
+        vaqt += n / FPS
+
+    kirish_v, kutish = (0.4, 1.1) if shorts else (0.6, 2.4)
+    try:
+        izoh = T["izoh"].format(n=jami, t=f"{taymer:g}")
+        for k in range(int(kirish_v * FPS)):
+            yoz(sarlavha_kadri(sarlavha, izoh, k / (kirish_v * FPS)))
+        yoz(sarlavha_kadri(sarlavha, izoh), kutish)
+
+        rasm_soni = 0
+        for i, (m, javob) in enumerate(misollar, 1):
+            if progress:
+                progress(boshlangich + i - 1, umumiy, f"{belgi}{m} = {javob}")
+            rasm = None
+            if rasmli and rasmli_mi(m, javob):
+                rasm = obyekt_turlari[rasm_soni % len(obyekt_turlari)]
+                rasm_soni += 1
+            c = dict(til=til, raqam=i, jami=jami, matn=m, javob=javob, vars=variantlar(javob),
+                     rasm=rasm, izoh=None if rasm else tushuntirish(m, javob, til),
+                     maqtov=maqtovlar[(i - 1) % len(maqtovlar)],
+                     izohga=(jami >= 3 and (i % 5 == 0 or i == jami)), izohga_matn=T["izohga"])
+            tik, ding = ovozlar[(i - 1) % 5]
+            asos = dict(taymer=taymer, qolgan=taymer, ochiq=False, ochiq_t=0, kirish=1, chiqish=0)
+
+            def chiz(taymer_chiz=True, **o):
+                h = dict(asos); h.update(o)
+                return kadr(c, h, taymer_chiz)
+
+            n = int(KIRISH * FPS)
+            for k in range(n):                                     # paydo bo'lish
+                yoz(chiz(kirish=k / n))
+            statik = chiz(taymer_chiz=False)                       # o'ylash vaqti
+            for k in range(int(taymer * FPS)):
+                if k % FPS == 0:
+                    voqealar.append((vaqt, tik))
+                im = statik.copy()
+                taymer_qosh(im, taymer - k / FPS, taymer)
+                yoz(im)
+            voqealar.append((vaqt, ding))
+            anim = int(1.0 * FPS)                                  # javob + tushuntirish
+            for k in range(anim):
+                yoz(chiz(ochiq=True, ochiq_t=k / anim))
+            yoz(chiz(ochiq=True, ochiq_t=1), JAVOB_KORSATISH - 1.0)
+            n = int(CHIQISH * FPS)
+            for k in range(n):                                     # ketish
+                yoz(chiz(ochiq=True, ochiq_t=1, chiqish=(k + 1) / n))
+
+        obuna = T["obuna"].format(u=KANAL["user"]) if KANAL["user"] else None
+        for k in range(int(.6 * FPS)):
+            yoz(sarlavha_kadri(T["oxiri"], T["oxiri2"], k / (.6 * FPS), obuna))
+        yoz(sarlavha_kadri(T["oxiri"], T["oxiri2"], 1.0, obuna), 1.9 if shorts else 2.9)
+        p.stdin.close(); p.wait()
+        if p.returncode:
+            raise RuntimeError("Video kodlashda xato (ffmpeg).")
+        if progress:
+            progress(boshlangich + jami, umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
+        ovoz_yoz(a_yol, voqealar, vaqt, musiqa)
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
+                        "-movflags", "+faststart", "-shortest", chiqish],
+                       check=True, creationflags=flags)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+    return vaqt
+
+
+def shorts_bolish(misollar, taymer):
+    """Shorts 3 daqiqadan oshmasligi uchun misollarni qismlarga bo'ladi."""
+    bittasi = KIRISH + taymer + JAVOB_KORSATISH + CHIQISH
+    sigadi = max(1, int((SHORTS_MAX - 4.5) // bittasi))
+    qism_soni = math.ceil(len(misollar) / sigadi)
+    hajm = math.ceil(len(misollar) / qism_soni)
+    return [misollar[i:i + hajm] for i in range(0, len(misollar), hajm)]
+
+
+def video_yarat(misollar, chiqish, taymer=5, sarlavha=None, til="uz", progress=None,
+                kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.0,
+                format="long", rasmli=True):
+    """
+    misollar: [(matn, javob), ...]
+    format:   "long" (16:9), "shorts" (9:16) yoki "ikkalasi"
+    musiqa:   fon musiqasi balandligi, 0 = o'chiq
+    Qaytaradi: [{'yol', 'turi', 'qism', 'davom', 'muqova', 'youtube'}, ...]
+    va hammasini '<nom>_youtube.txt' fayliga yozadi.
+    """
+    T = TILLAR[til]
+    sarlavha = sarlavha or T["sarlavha"]
+    kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
+    asos = os.path.splitext(chiqish)[0]
+    ishlar = []  # (misollar, yol, shorts, qism, qism_soni)
+    if format in ("long", "ikkalasi"):
+        ishlar.append((misollar, asos + ".mp4", False, None, 1))
+    if format in ("shorts", "ikkalasi"):
+        bolaklar = shorts_bolish(misollar, taymer)
+        for k, bolak in enumerate(bolaklar, 1):
+            nom = asos + ("_shorts" if format == "ikkalasi" else "") + \
+                  (f"_{k}" if len(bolaklar) > 1 else "") + ".mp4"
+            ishlar.append((bolak, nom, True, k, len(bolaklar)))
+    umumiy = sum(len(x[0]) for x in ishlar)
+    natija, bosh = [], 0
+    for ms, yol, shorts, qism, qs in ishlar:
+        belgi = ("Shorts" + (f" {qism}/{qs}" if qs > 1 else "") if shorts else "Long") + ":  "
+        davom = _bitta_video(ms, yol, shorts, taymer, sarlavha, til, musiqa, rasmli,
+                             progress, bosh, umumiy, belgi)
+        bosh += len(ms)
+        muqova = muqova_yarat(ms, til, shorts, os.path.splitext(yol)[0] + "_muqova.jpg", taymer)
+        natija.append(dict(yol=yol, turi="shorts" if shorts else "long", qism=qism if qs > 1 else None,
+                           davom=davom, muqova=muqova,
+                           youtube=youtube_matni(ms, til, shorts, taymer, qism, qs)))
+    # YouTube matnlarini faylga yozish
+    with open(asos + "_youtube.txt", "w", encoding="utf-8") as f:
+        for n in natija:
+            f.write("=" * 70 + "\n")
+            f.write(f"VIDEO:  {os.path.basename(n['yol'])}\nMUQOVA: {os.path.basename(n['muqova'])}\n")
+            f.write("=" * 70 + "\n\n")
+            f.write("NOMI:\n" + n["youtube"]["nomi"] + "\n\n")
+            f.write("TAVSIF:\n" + n["youtube"]["tavsif"] + "\n\n")
+            f.write("TEGLAR:\n" + n["youtube"]["teglar"] + "\n\n\n")
+    if progress:
+        progress(umumiy, umumiy, "Tayyor")
+    return natija
+
+
+# =================================================================== GPT
+SOZLAMA_FAYL = os.path.join(os.path.expanduser("~"), ".matematika_video.json")
+
+
+def sozlama_oqi():
+    try:
+        with open(SOZLAMA_FAYL, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def sozlama_yoz(s):
+    try:
+        with open(SOZLAMA_FAYL, "w", encoding="utf-8") as f:
+            json.dump(s, f)
+    except OSError:
+        pass
+
+
+def gpt_misollar(buyruq, api_kalit, model="gpt-4o-mini"):
+    tizim = ("Sen bolalar uchun matematika o'qituvchisisan. Foydalanuvchi buyrug'iga ko'ra "
+             "misollar tuz. Faqat JSON qaytar: {\"misollar\": [\"3+4\", \"12-5\", \"6*7\", \"18/3\"]}. "
+             "Faqat butun musbat sonlar va + - * / amallari. Javoblar butun va manfiy emas "
+             "bo'lsin. Agar boshqacha aytilmasa, misollarni osondan qiyinga tartibla.")
+    so_rov = json.dumps({
+        "model": model,
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "system", "content": tizim},
+                     {"role": "user", "content": buyruq}],
+    }).encode()
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions", data=so_rov,
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_kalit}"})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            javob = json.load(r)
+    except urllib.error.HTTPError as e:
+        xabar = e.read().decode(errors="ignore")
+        if e.code == 401:
+            raise RuntimeError("API kalit noto'g'ri (401).")
+        raise RuntimeError(f"OpenAI xatosi {e.code}: {xabar[:300]}")
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Internetga ulanib bo'lmadi: {e.reason}")
+    matn = javob["choices"][0]["message"]["content"]
+    return [str(m) for m in json.loads(matn).get("misollar", [])]
+
+
+# =================================================================== YANGILANISH
+# Yangi versiyalar GitHub'dagi loyihadan olinadi.
+YANGILANISH_MANZIL = os.environ.get(
+    "MATEMATIKA_YANGILANISH",
+    "https://raw.githubusercontent.com/muzaffar1301/matematika-video/main/")
+
+
+def _versiya_son(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v)))
+
+
+def _yuklab_ol(nom, timeout=20):
+    url = YANGILANISH_MANZIL + nom
+    req = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def yangilanish_tekshir():
+    """Yangi versiya bo'lsa {'versiya', 'izoh'} qaytaradi, aks holda None."""
+    malumot = json.loads(_yuklab_ol("versiya.json").decode("utf-8"))
+    if _versiya_son(malumot.get("versiya", "0")) > _versiya_son(VERSIYA):
+        return malumot
+    return None
+
+
+def yangilanish_ornat():
+    """Yangi kodni yuklab oladi, tekshiradi va joriy faylni almashtiradi (eskisi zaxiraga)."""
+    kod = _yuklab_ol("MatematikaVideo.py", timeout=60)
+    matn_ = kod.decode("utf-8")
+    compile(matn_, "MatematikaVideo.py", "exec")          # buzuq fayl o'rnatilmasin
+    if "VERSIYA =" not in matn_ or "def video_yarat" not in matn_:
+        raise RuntimeError("Yuklangan fayl dastur fayliga o'xshamaydi.")
+    joriy = os.path.abspath(__file__)
+    zaxira = os.path.splitext(joriy)[0] + f"_eski_{VERSIYA}.py"
+    shutil.copy2(joriy, zaxira)
+    vaqtinchalik = joriy + ".yangi"
+    with open(vaqtinchalik, "wb") as f:
+        f.write(kod)
+    os.replace(vaqtinchalik, joriy)
+    return zaxira
+
+
+# =================================================================== OYNA
+def oyna():
+    import tkinter as tk
+    from tkinter import ttk, messagebox, filedialog
+
+    s = sozlama_oqi()
+    root = tk.Tk()
+    root.title(f"Matematika Video {VERSIYA} — bolalar uchun")
+    balandlik = min(940, root.winfo_screenheight() - 80)
+    root.geometry(f"800x{balandlik}")
+    root.minsize(700, 640)
+    try:
+        root.tk.call("tk", "scaling", 1.3)
+    except tk.TclError:
+        pass
+    uslub = ttk.Style()
+    if "vista" in uslub.theme_names():
+        uslub.theme_use("vista")
+    uslub.configure("Katta.TButton", font=("Segoe UI", 11, "bold"), padding=8)
+
+    # Fondagi jarayonlar oynaga faqat shu navbat orqali xabar beradi
+    navbat = queue.Queue()
+
+    def navbatni_tekshir():
+        while True:
+            try:
+                f = navbat.get_nowait()
+            except queue.Empty:
+                break
+            f()
+        root.after(100, navbatni_tekshir)
+    root.after(100, navbatni_tekshir)
+
+    def keyin(f, *a):
+        navbat.put(lambda: f(*a))
+
+    asosiy = ttk.Frame(root, padding=14)
+    asosiy.pack(fill="both", expand=True)
+
+    # --- Yangilanish qatori
+    yq = ttk.Frame(asosiy)
+    yq.pack(fill="x", pady=(0, 8))
+    ttk.Label(yq, text=f"Versiya {VERSIYA}", foreground="#64748b").pack(side="left")
+    yang_tugma = ttk.Button(yq, text="🔄 Yangilanishni tekshirish")
+    yang_tugma.pack(side="right")
+    yang_xabar = ttk.Label(yq, text="", foreground="#16a34a")
+    yang_xabar.pack(side="right", padx=8)
+
+    def yangilash_tekshir(jim=False):
+        yang_tugma.state(["disabled"])
+        if not jim:
+            yang_xabar.config(text="Tekshirilmoqda...", foreground="#64748b")
+
+        def ish():
+            try:
+                keyin(yangilash_natija, yangilanish_tekshir(), None, jim)
+            except Exception as e:  # noqa
+                keyin(yangilash_natija, None, str(e), jim)
+        threading.Thread(target=ish, daemon=True).start()
+
+    def yangilash_natija(m, xato, jim):
+        yang_tugma.state(["!disabled"])
+        if xato:
+            yang_xabar.config(text="" if jim else "Internetga ulanib bo'lmadi.", foreground="#dc2626")
+            return
+        if not m:
+            yang_xabar.config(text="" if jim else "✅ Sizda eng yangi versiya.", foreground="#16a34a")
+            return
+        yang_xabar.config(text=f"🆕 {m['versiya']} versiya chiqdi!", foreground="#2563eb")
+        izoh = m.get("izoh", "")
+        if messagebox.askyesno(
+                "Yangilanish bor",
+                f"Yangi versiya: {m['versiya']}  (sizda: {VERSIYA})\n\n{izoh}\n\nHozir yangilaymi?"):
+            yang_tugma.state(["disabled"])
+            yang_xabar.config(text="Yuklanmoqda...", foreground="#64748b")
+
+            def ish():
+                try:
+                    yangilanish_ornat()
+                    keyin(ornatildi, None)
+                except Exception as e:  # noqa
+                    keyin(ornatildi, str(e))
+            threading.Thread(target=ish, daemon=True).start()
+
+    def ornatildi(xato):
+        yang_tugma.state(["!disabled"])
+        if xato:
+            yang_xabar.config(text="Yangilashda xato.", foreground="#dc2626")
+            messagebox.showerror("Xato", f"Yangilab bo'lmadi:\n{xato}\n\nEski versiya o'z joyida qoldi.")
+            return
+        messagebox.showinfo("Tayyor", "Dastur yangilandi! Endi qayta ochiladi.")
+        saqla()
+        subprocess.Popen([sys.executable, os.path.abspath(__file__)],
+                         cwd=os.path.dirname(os.path.abspath(__file__)))
+        root.destroy()
+    yang_tugma.config(command=yangilash_tekshir)
+    root.after(2500, lambda: yangilash_tekshir(jim=True))   # ochilganda jimgina tekshiradi
+
+    # --- GPT bo'limi
+    gpt = ttk.LabelFrame(asosiy, text=" 1) GPT sun'iy intellektdan so'rash (ixtiyoriy) ", padding=10)
+    gpt.pack(fill="x")
+    ttk.Label(gpt, text="Buyruq:").grid(row=0, column=0, sticky="w")
+    buyruq = ttk.Entry(gpt)
+    buyruq.insert(0, s.get("buyruq", "1-sinf uchun 15 ta qo'shish va ayirish misoli, 20 gacha"))
+    buyruq.grid(row=0, column=1, columnspan=3, sticky="ew", padx=6, pady=3)
+    ttk.Label(gpt, text="API kalit:").grid(row=1, column=0, sticky="w")
+    kalit = ttk.Entry(gpt, show="•")
+    kalit.insert(0, s.get("api_kalit", ""))
+    kalit.grid(row=1, column=1, sticky="ew", padx=6, pady=3)
+    ttk.Label(gpt, text="Model:").grid(row=1, column=2, sticky="e")
+    model = ttk.Entry(gpt, width=14)
+    model.insert(0, s.get("model", "gpt-4o-mini"))
+    model.grid(row=1, column=3, sticky="w", padx=6)
+    gpt_tugma = ttk.Button(gpt, text="🤖  GPT misollarni yozsin")
+    gpt_tugma.grid(row=2, column=1, sticky="w", padx=6, pady=(6, 0))
+    gpt.columnconfigure(1, weight=1)
+
+    # --- Misollar
+    mb = ttk.LabelFrame(asosiy, text=" 2) Misollar — har qatorda bittadan (3+4, 12-5, 6*7, 18:3) ",
+                        padding=10)
+    mb.pack(fill="both", expand=True, pady=10)
+    yon = ttk.Frame(mb)
+    yon.pack(side="right", fill="y", padx=(10, 0))
+    matn = tk.Text(mb, font=("Consolas", 14), height=6, undo=True)
+    sb = ttk.Scrollbar(mb, command=matn.yview)
+    matn.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    matn.pack(side="left", fill="both", expand=True)
+    matn.insert("1.0", s.get("misollar", "3+4\n5+2\n9-3\n8+7\n15-6\n6*7\n24:4"))
+
+    ttk.Label(yon, text="Tasodifiy:").pack(anchor="w")
+    son = tk.IntVar(value=12)
+    ttk.Spinbox(yon, from_=1, to=100, textvariable=son, width=6).pack(anchor="w", pady=3)
+
+    def tasodifiy():
+        matn.delete("1.0", "end")
+        matn.insert("1.0", "\n".join(tasodifiy_royxat(max(1, son.get()))))
+    ttk.Button(yon, text="🎲 Yaratish", command=tasodifiy).pack(fill="x", pady=3)
+
+    def tartibla():
+        try:
+            royxat = tekshir()
+        except ValueError as e:
+            messagebox.showerror("Xato", str(e)); return
+        qatorlar = [q.strip() for q in matn.get("1.0", "end").splitlines() if q.strip()]
+        juft = sorted(zip(royxat, qatorlar), key=lambda x: (qiyinlik(*x[0]), x[0][1]))
+        matn.delete("1.0", "end")
+        matn.insert("1.0", "\n".join(q for _, q in juft))
+    ttk.Button(yon, text="↕ Osondan\nqiyinga", command=tartibla).pack(fill="x", pady=3)
+    ttk.Button(yon, text="🗑 Tozalash",
+               command=lambda: matn.delete("1.0", "end")).pack(fill="x", pady=3)
+
+    # --- Kanal
+    kb = ttk.LabelFrame(asosiy, text=" 3) Kanal (ixtiyoriy) — videoda ko'rinadi ", padding=10)
+    kb.pack(fill="x", pady=(0, 10))
+    ttk.Label(kb, text="Kanal nomi:").grid(row=0, column=0, sticky="w")
+    kanal_nomi = ttk.Entry(kb)
+    kanal_nomi.insert(0, s.get("kanal_nomi", ""))
+    kanal_nomi.grid(row=0, column=1, sticky="ew", padx=6, pady=3)
+    ttk.Label(kb, text="@username:").grid(row=0, column=2, sticky="e")
+    kanal_user = ttk.Entry(kb, width=22)
+    kanal_user.insert(0, s.get("kanal_user", ""))
+    kanal_user.grid(row=0, column=3, sticky="w", padx=6)
+    kb.columnconfigure(1, weight=1)
+
+    ttk.Label(kb, text="Kanal rasmi:").grid(row=1, column=0, sticky="w")
+    rasm_yoli = tk.StringVar(value=s.get("kanal_rasm", ""))
+    rq = ttk.Frame(kb)
+    rq.grid(row=1, column=1, columnspan=3, sticky="ew", padx=6, pady=3)
+    rasm_nomi = ttk.Label(rq, foreground="#64748b")
+    rasm_korinish = ttk.Label(rq)
+    rasm_korinish.pack(side="left", padx=(0, 8))
+
+    def rasm_yangila():
+        y = rasm_yoli.get()
+        if y and os.path.isfile(y):
+            rasm_nomi.config(text=os.path.basename(y))
+            try:
+                from PIL import ImageTk
+                kanal_tayyorla("", "", y)
+                rasm_korinish.img = ImageTk.PhotoImage(kanal_belgisi(40))
+                rasm_korinish.config(image=rasm_korinish.img)
+            except Exception:  # noqa
+                pass
+        else:
+            rasm_nomi.config(text="(tanlanmagan — nom harfi ishlatiladi)")
+            rasm_korinish.config(image="")
+
+    def rasm_tanla():
+        y = filedialog.askopenfilename(
+            title="Kanal rasmini tanlang",
+            filetypes=[("Rasmlar", "*.png *.jpg *.jpeg *.webp *.bmp *.gif"), ("Hammasi", "*.*")])
+        if y:
+            rasm_yoli.set(y); rasm_yangila()
+
+    def rasm_ochir():
+        rasm_yoli.set(""); rasm_yangila()
+    ttk.Button(rq, text="🖼 Tanlash...", command=rasm_tanla).pack(side="left")
+    ttk.Button(rq, text="O'chirish", command=rasm_ochir).pack(side="left", padx=4)
+    rasm_nomi.pack(side="left", padx=6)
+    rasm_yangila()
+
+    # --- Sozlamalar va yaratish
+    pb = ttk.LabelFrame(asosiy, text=" 4) Video ", padding=10)
+    pb.pack(fill="x")
+    ttk.Label(pb, text="Har misolga (soniya):").grid(row=0, column=0, sticky="w")
+    vaqt = tk.DoubleVar(value=s.get("vaqt", 5))
+    ttk.Spinbox(pb, from_=2, to=30, increment=1, textvariable=vaqt, width=6).grid(row=0, column=1,
+                                                                                  sticky="w", padx=6)
+    ttk.Label(pb, text="Sarlavha:").grid(row=0, column=2, sticky="e")
+    sarlavha = ttk.Entry(pb)
+    sarlavha.insert(0, s.get("sarlavha", "Keling, sanaymiz!"))
+    sarlavha.grid(row=0, column=3, sticky="ew", padx=6)
+    pb.columnconfigure(3, weight=1)
+
+    # Video tili
+    ttk.Label(pb, text="Video tili:").grid(row=1, column=0, sticky="w", pady=(8, 0))
+    til = tk.StringVar(value=s.get("til", "uz"))
+    tq = ttk.Frame(pb)
+    tq.grid(row=1, column=1, columnspan=3, sticky="w", padx=6, pady=(8, 0))
+    standart_sarlavhalar = {v["sarlavha"] for v in TILLAR.values()}
+
+    def til_ozgardi():
+        # Sarlavha o'zgartirilmagan bo'lsa, uni ham yangi tilga o'tkazamiz
+        if sarlavha.get().strip() in standart_sarlavhalar or not sarlavha.get().strip():
+            sarlavha.delete(0, "end")
+            sarlavha.insert(0, TILLAR[til.get()]["sarlavha"])
+    for kod, bayroq in (("uz", "🇺🇿 O'zbekcha"), ("en", "🇬🇧 English")):
+        ttk.Radiobutton(tq, text=bayroq, value=kod, variable=til,
+                        command=til_ozgardi).pack(side="left", padx=(0, 18))
+
+    # Format
+    ttk.Label(pb, text="Format:").grid(row=6, column=0, sticky="w", pady=(8, 0))
+    fq = ttk.Frame(pb)
+    fq.grid(row=6, column=1, columnspan=3, sticky="w", padx=6, pady=(8, 0))
+    fmt = tk.StringVar(value=s.get("format", "long"))
+    for kod, nom in (("long", "📺 Long (16:9)"), ("shorts", "📱 Shorts (9:16)"),
+                     ("ikkalasi", "Ikkalasi")):
+        ttk.Radiobutton(fq, text=nom, value=kod, variable=fmt).pack(side="left", padx=(0, 18))
+
+    # Rasmli misollar
+    rasmli = tk.BooleanVar(value=s.get("rasmli", True))
+    ttk.Checkbutton(pb, text="🍎 Rasmli misollar (10 gacha qo'shish va ayirish uchun)",
+                    variable=rasmli).grid(row=7, column=0, columnspan=4, sticky="w", pady=(8, 0))
+
+    # Fon musiqasi
+    ttk.Label(pb, text="Fon musiqasi:").grid(row=2, column=0, sticky="w", pady=(8, 0))
+    mq = ttk.Frame(pb)
+    mq.grid(row=2, column=1, columnspan=3, sticky="w", padx=6, pady=(8, 0))
+    musiqa_bor = tk.BooleanVar(value=s.get("musiqa_bor", True))
+    musiqa_kuch = tk.DoubleVar(value=s.get("musiqa_kuch", 50))
+    ttk.Checkbutton(mq, text="🎵 Yoqilgan", variable=musiqa_bor).pack(side="left")
+    ttk.Label(mq, text="   Balandligi:").pack(side="left")
+    ttk.Scale(mq, from_=10, to=100, variable=musiqa_kuch, length=180).pack(side="left", padx=6)
+
+    yarat_tugma = ttk.Button(pb, text="🎬  VIDEO YARATISH", style="Katta.TButton")
+    yarat_tugma.grid(row=8, column=0, columnspan=4, sticky="ew", pady=(10, 4))
+    jarayon = ttk.Progressbar(pb, mode="determinate")
+    jarayon.grid(row=9, column=0, columnspan=4, sticky="ew")
+    holat = ttk.Label(pb, text="Tayyor.")
+    holat.grid(row=10, column=0, columnspan=4, sticky="w", pady=(4, 0))
+
+    def saqla():
+        sozlama_yoz({"buyruq": buyruq.get(), "api_kalit": kalit.get(), "model": model.get(),
+                     "misollar": matn.get("1.0", "end").strip(), "sarlavha": sarlavha.get(),
+                     "vaqt": vaqt.get(), "til": til.get(),
+                     "kanal_nomi": kanal_nomi.get(), "kanal_user": kanal_user.get(),
+                     "kanal_rasm": rasm_yoli.get(), "musiqa_bor": musiqa_bor.get(),
+                     "musiqa_kuch": musiqa_kuch.get(), "format": fmt.get(),
+                     "rasmli": rasmli.get()})
+
+    def tekshir():
+        royxat = []
+        for q in matn.get("1.0", "end").splitlines():
+            r = misolni_tahlil(q)
+            if r:
+                royxat.append(r)
+        if not royxat:
+            raise ValueError("Hech qanday misol yozilmagan.")
+        return royxat
+
+    def band(ha):
+        for t in (yarat_tugma, gpt_tugma):
+            t.state(["disabled"] if ha else ["!disabled"])
+
+    # GPT
+    def gpt_ishla():
+        if not kalit.get().strip():
+            messagebox.showinfo("API kalit kerak",
+                                "OpenAI API kalitini kiriting.\n\nKalitni bu yerdan olasiz:\n"
+                                "https://platform.openai.com/api-keys")
+            return
+        band(True); holat.config(text="🤖 GPT misollarni yozmoqda...")
+        jarayon.config(mode="indeterminate"); jarayon.start(12)
+
+        def ish():
+            try:
+                royxat = gpt_misollar(buyruq.get(), kalit.get().strip(), model.get().strip())
+                togri = []
+                for m in royxat:
+                    try:
+                        if misolni_tahlil(m):
+                            togri.append(m)
+                    except ValueError:
+                        pass
+                keyin(gpt_tayyor, togri, None)
+            except Exception as e:  # noqa
+                keyin(gpt_tayyor, None, str(e))
+        threading.Thread(target=ish, daemon=True).start()
+
+    def gpt_tayyor(royxat, xato):
+        jarayon.stop(); jarayon.config(mode="determinate", value=0); band(False)
+        if xato:
+            holat.config(text="Xato."); messagebox.showerror("GPT xatosi", xato); return
+        if not royxat:
+            holat.config(text="GPT yaroqli misol qaytarmadi."); return
+        matn.delete("1.0", "end")
+        matn.insert("1.0", "\n".join(royxat))
+        holat.config(text=f"GPT {len(royxat)} ta misol yozdi. Endi «Video yaratish» ni bosing.")
+        saqla()
+    gpt_tugma.config(command=gpt_ishla)
+
+    # Video
+    def yaratish():
+        try:
+            royxat = tekshir()
+            t = float(vaqt.get())
+        except (ValueError, tk.TclError) as e:
+            messagebox.showerror("Xato", str(e)); return
+        yol = filedialog.asksaveasfilename(
+            title="Videoni saqlash", defaultextension=".mp4", initialfile="matematika.mp4",
+            filetypes=[("MP4 video", "*.mp4")])
+        if not yol:
+            return
+        saqla(); band(True)
+        jarayon.config(maximum=len(royxat), value=0)
+        # 50% balandlik = 0.18 (taymer ovozlarini bosib ketmaydi)
+        mus = 0.36 * musiqa_kuch.get() / 100 if musiqa_bor.get() else 0.0
+        kanal = dict(kanal_nomi=kanal_nomi.get(), kanal_user=kanal_user.get(),
+                     kanal_rasm=rasm_yoli.get(), musiqa=mus, format=fmt.get(),
+                     rasmli=rasmli.get())
+        jarayon.config(maximum=len(royxat) * (2 if fmt.get() == "ikkalasi" else 1))
+
+        def prog(i, n, m):
+            keyin(lambda: (jarayon.config(value=i),
+                                   holat.config(text=f"Yaratilmoqda {i}/{n}:  {m}")))
+
+        def ish():
+            try:
+                natija = video_yarat(royxat, yol, t, sarlavha.get().strip() or None, til.get(), prog,
+                                   **kanal)
+                keyin(tayyor, natija, None)
+            except Exception as e:  # noqa
+                keyin(tayyor, None, str(e))
+        threading.Thread(target=ish, daemon=True).start()
+
+    def och(yol):
+        if os.name == "nt":
+            os.startfile(yol)
+        else:
+            subprocess.Popen(["xdg-open", yol])
+
+    def nusxala(s_):
+        root.clipboard_clear()
+        root.clipboard_append(s_)
+        holat.config(text="📋 Nusxalandi.")
+
+    def youtube_oynasi(natija):
+        """Har bir video uchun YouTube nomi, tavsifi va teglari — nusxalash tugmalari bilan."""
+        o = tk.Toplevel(root)
+        o.title("YouTube uchun matn")
+        o.geometry("760x640")
+        o.transient(root)
+        ttk.Label(o, text="✅ Video tayyor! YouTube'ga qo'yish uchun matnni nusxalang:",
+                  font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=12, pady=(12, 6))
+        nb = ttk.Notebook(o)
+        nb.pack(fill="both", expand=True, padx=12)
+        for n in natija:
+            yt = n["youtube"]
+            sarl = ("📱 Shorts" + (f" {n['qism']}" if n["qism"] else "")) if n["turi"] == "shorts" \
+                else "📺 Long"
+            f = ttk.Frame(nb, padding=10)
+            nb.add(f, text=sarl)
+            f.columnconfigure(0, weight=1)
+            ttk.Label(f, text=f"Video: {os.path.basename(n['yol'])}   ({n['davom']:.0f} soniya)",
+                      foreground="#64748b").grid(row=0, column=0, columnspan=2, sticky="w")
+
+            ttk.Label(f, text="Nomi:").grid(row=1, column=0, sticky="w", pady=(8, 2))
+            e = ttk.Entry(f)
+            e.insert(0, yt["nomi"])
+            e.grid(row=2, column=0, sticky="ew")
+            ttk.Button(f, text="📋 Nusxalash", command=lambda e=e: nusxala(e.get())).grid(
+                row=2, column=1, padx=(6, 0))
+
+            ttk.Label(f, text="Tavsif:").grid(row=3, column=0, sticky="w", pady=(8, 2))
+            t = tk.Text(f, height=12, wrap="word", font=("Segoe UI", 10))
+            t.insert("1.0", yt["tavsif"])
+            t.grid(row=4, column=0, sticky="nsew")
+            f.rowconfigure(4, weight=1)
+            ttk.Button(f, text="📋 Nusxalash",
+                       command=lambda t=t: nusxala(t.get("1.0", "end").strip())).grid(
+                row=4, column=1, padx=(6, 0), sticky="n")
+
+            ttk.Label(f, text="Teglar:").grid(row=5, column=0, sticky="w", pady=(8, 2))
+            e2 = ttk.Entry(f)
+            e2.insert(0, yt["teglar"])
+            e2.grid(row=6, column=0, sticky="ew")
+            ttk.Button(f, text="📋 Nusxalash", command=lambda e=e2: nusxala(e.get())).grid(
+                row=6, column=1, padx=(6, 0))
+
+            tq_ = ttk.Frame(f)
+            tq_.grid(row=7, column=0, columnspan=2, sticky="w", pady=(12, 0))
+            ttk.Button(tq_, text="▶ Videoni ochish", command=lambda y=n["yol"]: och(y)).pack(side="left")
+            ttk.Button(tq_, text="🖼 Muqovani ochish",
+                       command=lambda y=n["muqova"]: och(y)).pack(side="left", padx=6)
+            ttk.Button(tq_, text="📂 Papkani ochish",
+                       command=lambda y=n["yol"]: och(os.path.dirname(os.path.abspath(y)))).pack(side="left")
+        ttk.Label(o, text="Bu matnlar video yonidagi «..._youtube.txt» fayliga ham saqlandi.",
+                  foreground="#64748b").pack(anchor="w", padx=12, pady=8)
+
+    def tayyor(natija, xato):
+        band(False)
+        if xato:
+            holat.config(text="Xato."); messagebox.showerror("Xato", xato); return
+        holat.config(text=f"✅ Tayyor: {len(natija)} ta video yaratildi")
+        youtube_oynasi(natija)
+    yarat_tugma.config(command=yaratish)
+
+    root.protocol("WM_DELETE_WINDOW", lambda: (saqla(), root.destroy()))
+    root.mainloop()
+
+
+# =================================================================== KIRISH
+if __name__ == "__main__":
+    # Buyruq qatori: python MatematikaVideo.py misollar.txt video.mp4
+    if len(sys.argv) >= 3:
+        with open(sys.argv[1], encoding="utf-8") as f:
+            ms = [r for r in (misolni_tahlil(q) for q in f) if r]
+        fmt = sys.argv[3] if len(sys.argv) > 3 else "long"
+        for n in video_yarat(ms, sys.argv[2], progress=lambda i, n, m: print(i, n, m), format=fmt):
+            print(n["yol"], f"{n['davom']:.0f} s")
+    else:
+        oyna()
