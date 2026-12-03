@@ -30,6 +30,14 @@
   baland-pastligi va tembri har safar biroz o'zgaradi — bir xil eshitilmaydi
 - To'g'ri javob ovozi ham bir necha xil (qisqa g'alaba kuylari)
 - Shu animatsiya va ovozlar keyinchalik Raqamjon matematika videolariga ham qo'shiladi
+- Savol tartibi: ovoz "N-bayroq qaysi davlatniki? A — ..., B — ..., yoki C — ...?" -> ovoz tugagach taymer
+  (5 s) -> taymer tugagach to'g'ri javob (yashil) + ovoz "To'g'ri javob — C, Kanada!" + poytaxt
+- Ovoz: o'zbekcha va inglizcha nutq (TTS: Microsoft Edge neyron ovozlari uz-UZ Madina/Sardor, en-US),
+  foydalanuvchi kompyuterida yaratiladi va saqlanadi; muqobil — o'z ovozingizni yozib qo'yish
+- Taymer har savolda boshqa uslubda (6+ xil): suyuqlik to'ladigan chiziq, aylana halqa, qum soati,
+  kamayib boruvchi nuqtalar, raketa yo'li, katta sakrovchi raqamlar; ovozi ham uslubga mos
+- Fon: uyg'un rang juftliklari (binafsha-pushti, moviy-firuza, yashil-limon, quyosh-to'q sariq,
+  tun-indigo), yumshoq gradient + sekin harakatlanuvchi naqsh; matn va kartalar har doim aniq o'qiladi
 - Dizayn Raqamjonniki bo'ladi, boshqa kanallar dizayni ko'chirilmaydi
 
 ## Ochiq takliflar (hali tasdiqlanmagan)
