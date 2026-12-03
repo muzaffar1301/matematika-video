@@ -34,7 +34,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "2.3"
+VERSIYA = "2.4"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1253,10 +1253,60 @@ def oyna():
                 pass
         threading.Thread(target=_yorliq, daemon=True).start()
 
+    # ================================================================ USLUB (dizayn)
+    FON_R, OQ_R, CHIZIQ = "#eef2f7", "#ffffff", "#e2e8f0"
+    MATN_R, XIRA_R, OCH_R = "#1e293b", "#64748b", "#94a3b8"
+    KOK, BINAFSHA, SARIQ_R, YASHIL_R = "#2563eb", "#7c3aed", "#ea580c", "#16a34a"
+    SHRIFT = "Segoe UI" if os.name == "nt" else "DejaVu Sans"
+    root.configure(bg=FON_R)
+
     uslub = ttk.Style()
-    if "vista" in uslub.theme_names():
-        uslub.theme_use("vista")
-    uslub.configure("Katta.TButton", font=("Segoe UI", 11, "bold"), padding=8)
+    uslub.theme_use("clam")
+    uslub.configure(".", background=OQ_R, foreground=MATN_R, font=(SHRIFT, 10),
+                    bordercolor=CHIZIQ, lightcolor=CHIZIQ, darkcolor=CHIZIQ, focuscolor=OQ_R)
+    uslub.configure("TFrame", background=OQ_R)
+    uslub.configure("Fon.TFrame", background=FON_R)
+    uslub.configure("TLabel", background=OQ_R, foreground=MATN_R)
+    uslub.configure("Yorliq.TLabel", foreground="#475569", font=(SHRIFT, 10, "bold"))
+    uslub.configure("Izoh.TLabel", foreground=OCH_R, font=(SHRIFT, 9))
+    for nom in ("TEntry", "TSpinbox"):
+        uslub.configure(nom, fieldbackground="#f8fafc", bordercolor="#cbd5e1", lightcolor="#f8fafc",
+                        darkcolor="#f8fafc", padding=7, arrowcolor=XIRA_R)
+        uslub.map(nom, bordercolor=[("focus", KOK)], lightcolor=[("focus", KOK)])
+
+    def tugma_uslubi(nom, fon, rang, faol, chegara=None, shrift=(SHRIFT, 10, "bold"), padding=(14, 8)):
+        uslub.configure(nom, background=fon, foreground=rang, bordercolor=chegara or fon,
+                        lightcolor=fon, darkcolor=fon, font=shrift, padding=padding, relief="flat")
+        uslub.map(nom, background=[("disabled", "#cbd5e1"), ("pressed", faol), ("active", faol)],
+                  lightcolor=[("active", faol)], darkcolor=[("active", faol)],
+                  foreground=[("disabled", "#f8fafc")])
+    tugma_uslubi("TButton", "#f1f5f9", "#334155", "#e2e8f0", CHIZIQ)
+    tugma_uslubi("Kok.TButton", KOK, "#ffffff", "#1d4ed8")
+    tugma_uslubi("Binafsha.TButton", BINAFSHA, "#ffffff", "#6d28d9")
+    tugma_uslubi("Sariq.TButton", "#fff7ed", "#c2410c", "#ffedd5", "#fed7aa")
+    tugma_uslubi("Katta.TButton", YASHIL_R, "#ffffff", "#15803d", shrift=(SHRIFT, 15, "bold"),
+                 padding=(20, 14))
+    tugma_uslubi("Sarlavha.TButton", "#f1f5f9", "#334155", "#e2e8f0", CHIZIQ, padding=(12, 7))
+
+    # Tanlov "chip" tugmalari (til, format) va yoqish/o'chirish tugmachalari
+    uslub.configure("Chip.Toolbutton", background=OQ_R, foreground="#475569", bordercolor=CHIZIQ,
+                    lightcolor=OQ_R, darkcolor=OQ_R, padding=(14, 6), font=(SHRIFT, 10, "bold"))
+    uslub.map("Chip.Toolbutton", background=[("selected", "#eff6ff"), ("active", "#f8fafc")],
+              foreground=[("selected", "#1d4ed8")], bordercolor=[("selected", KOK)],
+              lightcolor=[("selected", "#eff6ff")], darkcolor=[("selected", "#eff6ff")])
+    uslub.configure("Tog.Toolbutton", background="#f1f5f9", foreground=XIRA_R, bordercolor=CHIZIQ,
+                    lightcolor="#f1f5f9", darkcolor="#f1f5f9", padding=(12, 5), font=(SHRIFT, 10, "bold"))
+    uslub.map("Tog.Toolbutton", background=[("selected", YASHIL_R)], foreground=[("selected", "#ffffff")],
+              bordercolor=[("selected", YASHIL_R)], lightcolor=[("selected", YASHIL_R)],
+              darkcolor=[("selected", YASHIL_R)])
+    uslub.configure("Horizontal.TScale", background=YASHIL_R, troughcolor=CHIZIQ, bordercolor=OQ_R,
+                    lightcolor=YASHIL_R, darkcolor=YASHIL_R, sliderthickness=18)
+    uslub.configure("Horizontal.TProgressbar", background=KOK, troughcolor=CHIZIQ, bordercolor=FON_R,
+                    lightcolor=KOK, darkcolor=KOK, thickness=10)
+    uslub.configure("TScrollbar", background="#f1f5f9", troughcolor=OQ_R, bordercolor=OQ_R,
+                    arrowcolor=OCH_R, lightcolor="#f1f5f9", darkcolor="#f1f5f9")
+    uslub.configure("TNotebook", background=OQ_R, bordercolor=CHIZIQ)
+    uslub.configure("TNotebook.Tab", padding=(14, 6), font=(SHRIFT, 10, "bold"))
 
     # Fondagi jarayonlar oynaga faqat shu navbat orqali xabar beradi
     navbat = queue.Queue()
@@ -1274,24 +1324,40 @@ def oyna():
     def keyin(f, *a):
         navbat.put(lambda: f(*a))
 
-    asosiy = ttk.Frame(root, padding=14)
-    asosiy.pack(fill="both", expand=True)
+    from PIL import ImageTk
+    root._rasmlar = []   # Tk rasmlari o'chib ketmasligi uchun
 
-    # --- Yangilanish qatori
-    yq = ttk.Frame(asosiy)
-    yq.pack(fill="x", pady=(0, 8))
-    ttk.Label(yq, text=f"🔢 {DASTUR_NOMI}", font=("Segoe UI", 16, "bold"),
-              foreground="#2563eb").pack(side="left")
-    ttk.Label(yq, text=f"  versiya {VERSIYA}", foreground="#64748b").pack(side="left", pady=(6, 0))
-    yang_tugma = ttk.Button(yq, text="🔄 Yangilanishni tekshirish")
+    def tk_rasm(pil):
+        r = ImageTk.PhotoImage(pil)
+        root._rasmlar.append(r)
+        return r
+
+    # ================================================================ SARLAVHA QATORI
+    sarlavha_q = tk.Frame(root, bg=OQ_R, highlightthickness=0)
+    sarlavha_q.pack(fill="x")
+    tk.Frame(root, bg=CHIZIQ, height=1).pack(fill="x")
+    ichki = tk.Frame(sarlavha_q, bg=OQ_R)
+    ichki.pack(fill="x", padx=22, pady=12)
+    orqaga = ttk.Button(ichki, text="←  Bosh sahifa", style="Sarlavha.TButton")
+    tk.Label(ichki, image=tk_rasm(ikonka_rasm(46)), bg=OQ_R).pack(side="left")
+    nq = tk.Frame(ichki, bg=OQ_R)
+    nq.pack(side="left", padx=12)
+    nq1 = tk.Frame(nq, bg=OQ_R)
+    nq1.pack(anchor="w")
+    tk.Label(nq1, text=DASTUR_NOMI, font=(SHRIFT, 20, "bold"), fg=KOK, bg=OQ_R).pack(side="left")
+    tk.Label(nq1, text=f" v{VERSIYA} ", font=(SHRIFT, 9, "bold"), fg="#4f46e5", bg="#eef2ff").pack(
+        side="left", padx=8, pady=(6, 0))
+    tk.Label(nq, text="Bolalar uchun matematika videolari", font=(SHRIFT, 10), fg=XIRA_R,
+             bg=OQ_R).pack(anchor="w")
+    yang_tugma = ttk.Button(ichki, text="🔄  Yangilanishni tekshirish", style="Sarlavha.TButton")
     yang_tugma.pack(side="right")
-    yang_xabar = ttk.Label(yq, text="", foreground="#16a34a")
-    yang_xabar.pack(side="right", padx=8)
+    yang_xabar = ttk.Label(ichki, text="", foreground=YASHIL_R, font=(SHRIFT, 10, "bold"))
+    yang_xabar.pack(side="right", padx=12)
 
     def yangilash_tekshir(jim=False):
         yang_tugma.state(["disabled"])
         if not jim:
-            yang_xabar.config(text="Tekshirilmoqda...", foreground="#64748b")
+            yang_xabar.config(text="Tekshirilmoqda...", foreground=XIRA_R)
 
         def ish():
             try:
@@ -1306,15 +1372,15 @@ def oyna():
             yang_xabar.config(text="" if jim else "Internetga ulanib bo'lmadi.", foreground="#dc2626")
             return
         if not m:
-            yang_xabar.config(text="" if jim else "✅ Sizda eng yangi versiya.", foreground="#16a34a")
+            yang_xabar.config(text="" if jim else "✓ Sizda eng yangi versiya", foreground=YASHIL_R)
             return
-        yang_xabar.config(text=f"🆕 {m['versiya']} versiya chiqdi!", foreground="#2563eb")
+        yang_xabar.config(text=f"🆕 {m['versiya']} versiya chiqdi!", foreground=KOK)
         izoh = m.get("izoh", "")
         if messagebox.askyesno(
                 "Yangilanish bor",
                 f"Yangi versiya: {m['versiya']}  (sizda: {VERSIYA})\n\n{izoh}\n\nHozir yangilaymi?"):
             yang_tugma.state(["disabled"])
-            yang_xabar.config(text="Yuklanmoqda...", foreground="#64748b")
+            yang_xabar.config(text="Yuklanmoqda...", foreground=XIRA_R)
 
             def ish():
                 try:
@@ -1338,46 +1404,153 @@ def oyna():
     yang_tugma.config(command=yangilash_tekshir)
     root.after(2500, lambda: yangilash_tekshir(jim=True))   # ochilganda jimgina tekshiradi
 
-    # --- GPT bo'limi
-    gpt = ttk.LabelFrame(asosiy, text=" 1) GPT sun'iy intellektdan so'rash (ixtiyoriy) ", padding=10)
-    gpt.pack(fill="x")
-    ttk.Label(gpt, text="Buyruq:").grid(row=0, column=0, sticky="w")
+    # ================================================================ YORDAMCHI: KARTA
+    def doira_raqam(ota, raqam, rang, fon=OQ_R):
+        c = tk.Canvas(ota, width=30, height=30, bg=fon, highlightthickness=0)
+        c.create_oval(1, 1, 29, 29, fill=rang, outline=rang)
+        c.create_text(15, 15, text=str(raqam), fill="#ffffff", font=(SHRIFT, 11, "bold"))
+        return c
+
+    def karta_(ota, raqam, nom, rang, izoh=""):
+        """Oq karta: rangli raqam + sarlavha; ichki (tana) ramkani qaytaradi."""
+        k = tk.Frame(ota, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
+        bosh = tk.Frame(k, bg=OQ_R)
+        bosh.pack(fill="x", padx=16, pady=(12, 10))
+        doira_raqam(bosh, raqam, rang).pack(side="left")
+        tk.Label(bosh, text=nom, font=(SHRIFT, 13, "bold"), fg=MATN_R, bg=OQ_R).pack(side="left", padx=10)
+        if izoh:
+            tk.Label(bosh, text=izoh, font=(SHRIFT, 9), fg=OCH_R, bg=OQ_R).pack(side="right")
+        tk.Frame(k, bg="#f1f5f9", height=1).pack(fill="x")
+        tana = ttk.Frame(k, padding=(16, 12, 16, 14))
+        tana.pack(fill="both", expand=True)
+        return k, tana
+
+    # ================================================================ SAHIFALAR
+    sahifalar = tk.Frame(root, bg=FON_R)
+    sahifalar.pack(fill="both", expand=True)
+    bosh_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    raqamjon_sahifa = tk.Frame(sahifalar, bg=FON_R)
+
+    def sahifa_och(nom):
+        for f in (bosh_sahifa, raqamjon_sahifa):
+            f.pack_forget()
+        if nom == "bosh":
+            orqaga.pack_forget()
+            bosh_sahifa.pack(fill="both", expand=True)
+        else:
+            orqaga.pack(side="right", padx=(12, 0))
+            raqamjon_sahifa.pack(fill="both", expand=True)
+    orqaga.config(command=lambda: sahifa_och("bosh"))
+
+    # ---------------------------------------------------------------- BOSH SAHIFA
+    bi = tk.Frame(bosh_sahifa, bg=FON_R)
+    bi.place(relx=0.5, rely=0.45, anchor="center")
+    tk.Label(bi, text="Bo'limni tanlang", font=(SHRIFT, 22, "bold"), fg=MATN_R, bg=FON_R).pack()
+    tk.Label(bi, text="Qaysi turdagi video yaratamiz?", font=(SHRIFT, 11), fg=XIRA_R,
+             bg=FON_R).pack(pady=(4, 24))
+    kq = tk.Frame(bi, bg=FON_R)
+    kq.pack()
+
+    def bolim_kartasi(ota, raqam, nom, izoh, rasm, rang, faol, belgi=None, buyruq_=None):
+        fon = OQ_R if faol else "#f1f5f9"
+        k = tk.Frame(ota, bg=fon, highlightthickness=2 if faol else 1,
+                     highlightbackground=rang if faol else "#cbd5e1", width=360, height=380)
+        k.pack_propagate(False)
+        bq = tk.Frame(k, bg=fon)
+        bq.pack(fill="x", padx=20, pady=(18, 0))
+        doira_raqam(bq, raqam, rang if faol else "#94a3b8", fon).pack(side="left")
+        if belgi:
+            tk.Label(bq, text=belgi, font=(SHRIFT, 9, "bold"), fg="#92400e", bg="#fef3c7",
+                     padx=8, pady=2).pack(side="right")
+        tk.Label(k, image=rasm, bg=fon).pack(pady=(16, 10))
+        tk.Label(k, text=nom, font=(SHRIFT, 18, "bold"), fg=MATN_R if faol else OCH_R, bg=fon).pack()
+        tk.Label(k, text=izoh, font=(SHRIFT, 10), fg=XIRA_R if faol else OCH_R, bg=fon,
+                 wraplength=300, justify="center").pack(pady=(6, 14))
+        t = ttk.Button(k, text="Ochish  →" if faol else "Tez kunda", style="Kok.TButton",
+                       command=buyruq_)
+        if not faol:
+            t.state(["disabled"])
+        t.pack(side="bottom", pady=(0, 22), ipadx=30)
+        if faol:
+            for w in [k] + list(k.winfo_children()):
+                if not isinstance(w, ttk.Button):
+                    w.bind("<Button-1>", lambda e: buyruq_())
+                    w.configure(cursor="hand2")
+        return k
+
+    def bog_rasm(px=110):
+        """2-bo'lim uchun kulrang belgi (bog' va gul)."""
+        K = 4
+        s_ = px * K
+        im = Image.new("RGBA", (s_, s_), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle([s_ * .04, s_ * .04, s_ * .96, s_ * .96], radius=s_ * .24, fill=(203, 213, 225))
+        d.rectangle([s_ * .04, s_ * .68, s_ * .96, s_ * .96], fill=(148, 163, 184))
+        d.rounded_rectangle([s_ * .04, s_ * .04, s_ * .96, s_ * .96], radius=s_ * .24, outline=(203, 213, 225),
+                            width=int(s_ * .02))
+        d.line([(s_ * .5, s_ * .7), (s_ * .5, s_ * .42)], fill=(100, 116, 139), width=int(s_ * .05))
+        d.ellipse([s_ * .5, s_ * .5, s_ * .7, s_ * .6], fill=(100, 116, 139))
+        for k_ in range(6):
+            a = k_ * math.pi / 3
+            x, y = s_ * .5 + s_ * .12 * math.cos(a), s_ * .32 + s_ * .12 * math.sin(a)
+            d.ellipse([x - s_ * .09, y - s_ * .09, x + s_ * .09, y + s_ * .09], fill=(255, 255, 255))
+        d.ellipse([s_ * .42, s_ * .24, s_ * .58, s_ * .40], fill=(148, 163, 184))
+        return im.resize((px, px), Image.LANCZOS)
+
+    bolim_kartasi(kq, 1, "Raqamjon", "Matematika misollari videosi:\nvariantlar, taymer va tushuntirish",
+                  tk_rasm(ikonka_rasm(110)), KOK, True,
+                  buyruq_=lambda: sahifa_och("raqamjon")).pack(side="left", padx=14)
+    bolim_kartasi(kq, 2, "Raqamjon bog'i", "Bog'ni Xatojonlardan himoya qil!\nMatematik himoya o'yini videosi",
+                  tk_rasm(bog_rasm(110)), "#16a34a", False, belgi="🚧 ISHLOVDA").pack(side="left", padx=14)
+
+    # ---------------------------------------------------------------- RAQAMJON SAHIFASI
+    tana_r = tk.Frame(raqamjon_sahifa, bg=FON_R)
+    tana_r.pack(fill="both", expand=True, padx=22, pady=(16, 0))
+    tana_r.columnconfigure(0, weight=5, uniform="u")
+    tana_r.columnconfigure(1, weight=4, uniform="u")
+    tana_r.rowconfigure(1, weight=1)
+
+    # --- 1. GPT
+    k1, gpt = karta_(tana_r, 1, "GPT yordamchi", BINAFSHA, "ixtiyoriy")
+    k1.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=(0, 14))
+    ttk.Label(gpt, text="Buyruq", style="Yorliq.TLabel", width=12).grid(row=0, column=0, sticky="w")
     buyruq = ttk.Entry(gpt)
     buyruq.insert(0, s.get("buyruq", "1-sinf uchun 15 ta qo'shish va ayirish misoli, 20 gacha"))
-    buyruq.grid(row=0, column=1, columnspan=3, sticky="ew", padx=6, pady=3)
-    ttk.Label(gpt, text="API kalit:").grid(row=1, column=0, sticky="w")
+    buyruq.grid(row=0, column=1, columnspan=2, sticky="ew", pady=4)
+    ttk.Label(gpt, text="API kalit", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
     kalit = ttk.Entry(gpt, show="•")
     kalit.insert(0, s.get("api_kalit", ""))
-    kalit.grid(row=1, column=1, sticky="ew", padx=6, pady=3)
-    ttk.Label(gpt, text="Model:").grid(row=1, column=2, sticky="e")
+    kalit.grid(row=1, column=1, sticky="ew", pady=4)
     model = ttk.Entry(gpt, width=14)
     model.insert(0, s.get("model", "gpt-4o-mini"))
-    model.grid(row=1, column=3, sticky="w", padx=6)
-    gpt_tugma = ttk.Button(gpt, text="🤖  GPT misollarni yozsin")
-    gpt_tugma.grid(row=2, column=1, sticky="w", padx=6, pady=(6, 0))
+    model.grid(row=1, column=2, sticky="w", padx=(8, 0))
+    gpt_tugma = ttk.Button(gpt, text="🤖  GPT misollarni yozsin", style="Binafsha.TButton")
+    gpt_tugma.grid(row=2, column=1, sticky="w", pady=(8, 0))
     gpt.columnconfigure(1, weight=1)
 
-    # --- Misollar
-    mb = ttk.LabelFrame(asosiy, text=" 2) Misollar — har qatorda bittadan (3+4, 12-5, 6*7, 18:3) ",
-                        padding=10)
-    mb.pack(fill="both", expand=True, pady=10)
+    # --- 2. Misollar
+    k2, mb = karta_(tana_r, 2, "Misollar", KOK, "har qatorda bittadan: 3+4, 12-5, 6*7, 18:3")
+    k2.grid(row=1, column=0, sticky="nsew", padx=(0, 10), pady=(0, 14))
     yon = ttk.Frame(mb)
-    yon.pack(side="right", fill="y", padx=(10, 0))
-    matn = tk.Text(mb, font=("Consolas", 14), height=6, undo=True)
+    yon.pack(side="right", fill="y", padx=(12, 0))
+    matn = tk.Text(mb, font=("Consolas", 15), height=6, undo=True, bg="#f8fafc", fg=MATN_R,
+                   relief="flat", highlightthickness=1, highlightbackground="#cbd5e1",
+                   highlightcolor=KOK, padx=14, pady=10, insertbackground=KOK, spacing1=2)
     sb = ttk.Scrollbar(mb, command=matn.yview)
     matn.configure(yscrollcommand=sb.set)
     sb.pack(side="right", fill="y")
     matn.pack(side="left", fill="both", expand=True)
     matn.insert("1.0", s.get("misollar", "3+4\n5+2\n9-3\n8+7\n15-6\n6*7\n24:4"))
 
-    ttk.Label(yon, text="Tasodifiy:").pack(anchor="w")
+    ttk.Label(yon, text="Tasodifiy misollar", style="Izoh.TLabel").pack(anchor="w")
     son = tk.IntVar(value=12)
-    ttk.Spinbox(yon, from_=1, to=100, textvariable=son, width=6).pack(anchor="w", pady=3)
+    ttk.Spinbox(yon, from_=1, to=100, textvariable=son, width=8).pack(fill="x", pady=(2, 6))
 
     def tasodifiy():
         matn.delete("1.0", "end")
         matn.insert("1.0", "\n".join(tasodifiy_royxat(max(1, son.get()))))
-    ttk.Button(yon, text="🎲 Yaratish", command=tasodifiy).pack(fill="x", pady=3)
+        sanoq_yangila()
+    ttk.Button(yon, text="🎲  Yaratish", style="Kok.TButton", command=tasodifiy).pack(fill="x", pady=3)
 
     def tartibla():
         try:
@@ -1388,45 +1561,58 @@ def oyna():
         juft = sorted(zip(royxat, qatorlar), key=lambda x: (qiyinlik(*x[0]), x[0][1]))
         matn.delete("1.0", "end")
         matn.insert("1.0", "\n".join(q for _, q in juft))
-    ttk.Button(yon, text="↕ Osondan\nqiyinga", command=tartibla).pack(fill="x", pady=3)
-    ttk.Button(yon, text="🗑 Tozalash",
-               command=lambda: matn.delete("1.0", "end")).pack(fill="x", pady=3)
+    ttk.Button(yon, text="↕  Osondan qiyinga", command=tartibla).pack(fill="x", pady=3)
+    ttk.Button(yon, text="🗑  Tozalash",
+               command=lambda: (matn.delete("1.0", "end"), sanoq_yangila())).pack(fill="x", pady=3)
+    sanoq = ttk.Label(yon, text="", style="Izoh.TLabel")
+    sanoq.pack(anchor="w", pady=(10, 0))
 
-    # --- Kanal
-    kb = ttk.LabelFrame(asosiy, text=" 3) Kanal (ixtiyoriy) — videoda ko'rinadi ", padding=10)
-    kb.pack(fill="x", pady=(0, 10))
-    ttk.Label(kb, text="Kanal nomi:").grid(row=0, column=0, sticky="w")
+    def sanoq_yangila(_e=None):
+        togri, xato_ = 0, 0
+        for q in matn.get("1.0", "end").splitlines():
+            try:
+                if misolni_tahlil(q):
+                    togri += 1
+            except ValueError:
+                xato_ += 1
+        sanoq.config(text=f"{togri} ta misol ✓" + (f"\n{xato_} ta xato qator ⚠" if xato_ else ""),
+                     foreground=YASHIL_R if togri and not xato_ else ("#dc2626" if xato_ else OCH_R))
+    matn.bind("<KeyRelease>", sanoq_yangila)
+    sanoq_yangila()
+
+    # --- 3. Kanal
+    k3, kb = karta_(tana_r, 3, "Kanal", SARIQ_R, "videoda ko'rinadi")
+    k3.grid(row=0, column=1, sticky="nsew", padx=(10, 0), pady=(0, 14))
+    ttk.Label(kb, text="Kanal nomi", style="Yorliq.TLabel", width=13).grid(row=0, column=0, sticky="w")
     kanal_nomi = ttk.Entry(kb)
     kanal_nomi.insert(0, s.get("kanal_nomi", ""))
-    kanal_nomi.grid(row=0, column=1, sticky="ew", padx=6, pady=3)
-    ttk.Label(kb, text="@username:").grid(row=0, column=2, sticky="e")
-    kanal_user = ttk.Entry(kb, width=22)
+    kanal_nomi.grid(row=0, column=1, sticky="ew", pady=4)
+    ttk.Label(kb, text="@username", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
+    kanal_user = ttk.Entry(kb)
     kanal_user.insert(0, s.get("kanal_user", ""))
-    kanal_user.grid(row=0, column=3, sticky="w", padx=6)
+    kanal_user.grid(row=1, column=1, sticky="ew", pady=4)
     kb.columnconfigure(1, weight=1)
 
-    ttk.Label(kb, text="Kanal rasmi:").grid(row=1, column=0, sticky="w")
+    ttk.Label(kb, text="Kanal rasmi", style="Yorliq.TLabel").grid(row=2, column=0, sticky="w")
     rasm_yoli = tk.StringVar(value=s.get("kanal_rasm", ""))
     rq = ttk.Frame(kb)
-    rq.grid(row=1, column=1, columnspan=3, sticky="ew", padx=6, pady=3)
-    rasm_nomi = ttk.Label(rq, foreground="#64748b")
+    rq.grid(row=2, column=1, sticky="ew", pady=(6, 0))
     rasm_korinish = ttk.Label(rq)
-    rasm_korinish.pack(side="left", padx=(0, 8))
+    rasm_korinish.pack(side="left", padx=(0, 10))
+    rasm_nomi = ttk.Label(kb, style="Izoh.TLabel")
 
     def rasm_yangila():
         y = rasm_yoli.get()
+        kanal_tayyorla(kanal_nomi.get(), kanal_user.get(), y if y and os.path.isfile(y) else "")
+        try:
+            rasm_korinish.img = ImageTk.PhotoImage(kanal_belgisi(40))
+            rasm_korinish.config(image=rasm_korinish.img)
+        except Exception:  # noqa
+            pass
         if y and os.path.isfile(y):
             rasm_nomi.config(text=os.path.basename(y))
-            try:
-                from PIL import ImageTk
-                kanal_tayyorla("", "", y)
-                rasm_korinish.img = ImageTk.PhotoImage(kanal_belgisi(40))
-                rasm_korinish.config(image=rasm_korinish.img)
-            except Exception:  # noqa
-                pass
         else:
-            rasm_nomi.config(text="(tanlanmagan — nom harfi ishlatiladi)")
-            rasm_korinish.config(image="")
+            rasm_nomi.config(text="Rasm tanlanmagan — nomning bosh harfi ishlatiladi")
 
     def rasm_tanla():
         y = filedialog.askopenfilename(
@@ -1437,29 +1623,32 @@ def oyna():
 
     def rasm_ochir():
         rasm_yoli.set(""); rasm_yangila()
-    ttk.Button(rq, text="🖼 Tanlash...", command=rasm_tanla).pack(side="left")
-    ttk.Button(rq, text="O'chirish", command=rasm_ochir).pack(side="left", padx=4)
-    rasm_nomi.pack(side="left", padx=6)
+    ttk.Button(rq, text="🖼  Tanlash...", style="Sariq.TButton", command=rasm_tanla).pack(side="left")
+    ttk.Button(rq, text="O'chirish", command=rasm_ochir).pack(side="left", padx=6)
+    rasm_nomi.grid(row=3, column=1, sticky="w", pady=(4, 0))
+    kanal_nomi.bind("<KeyRelease>", lambda e: rasm_yangila())
     rasm_yangila()
 
-    # --- Sozlamalar va yaratish
-    pb = ttk.LabelFrame(asosiy, text=" 4) Video ", padding=10)
-    pb.pack(fill="x")
-    ttk.Label(pb, text="Har misolga (soniya):").grid(row=0, column=0, sticky="w")
-    vaqt = tk.DoubleVar(value=s.get("vaqt", 5))
-    ttk.Spinbox(pb, from_=2, to=30, increment=1, textvariable=vaqt, width=6).grid(row=0, column=1,
-                                                                                  sticky="w", padx=6)
-    ttk.Label(pb, text="Sarlavha:").grid(row=0, column=2, sticky="e")
+    # --- 4. Video sozlamalari
+    k4, pb = karta_(tana_r, 4, "Video sozlamalari", YASHIL_R)
+    k4.grid(row=1, column=1, sticky="nsew", padx=(10, 0), pady=(0, 14))
+    pb.columnconfigure(1, weight=1)
+    ttk.Label(pb, text="Sarlavha", style="Yorliq.TLabel", width=13).grid(row=0, column=0, sticky="w")
     sarlavha = ttk.Entry(pb)
     sarlavha.insert(0, s.get("sarlavha", "Keling, sanaymiz!"))
-    sarlavha.grid(row=0, column=3, sticky="ew", padx=6)
-    pb.columnconfigure(3, weight=1)
+    sarlavha.grid(row=0, column=1, sticky="ew", pady=4)
 
-    # Video tili
-    ttk.Label(pb, text="Video tili:").grid(row=1, column=0, sticky="w", pady=(8, 0))
+    ttk.Label(pb, text="Har misolga", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
+    vq = ttk.Frame(pb)
+    vq.grid(row=1, column=1, sticky="w", pady=4)
+    vaqt = tk.DoubleVar(value=s.get("vaqt", 5))
+    ttk.Spinbox(vq, from_=2, to=30, increment=1, textvariable=vaqt, width=6).pack(side="left")
+    ttk.Label(vq, text="soniya", style="Izoh.TLabel").pack(side="left", padx=8)
+
+    ttk.Label(pb, text="Video tili", style="Yorliq.TLabel").grid(row=2, column=0, sticky="w")
     til = tk.StringVar(value=s.get("til", "uz"))
     tq = ttk.Frame(pb)
-    tq.grid(row=1, column=1, columnspan=3, sticky="w", padx=6, pady=(8, 0))
+    tq.grid(row=2, column=1, sticky="w", pady=6)
     standart_sarlavhalar = {v["sarlavha"] for v in TILLAR.values()}
 
     def til_ozgardi():
@@ -1467,40 +1656,54 @@ def oyna():
         if sarlavha.get().strip() in standart_sarlavhalar or not sarlavha.get().strip():
             sarlavha.delete(0, "end")
             sarlavha.insert(0, TILLAR[til.get()]["sarlavha"])
-    for kod, bayroq in (("uz", "🇺🇿 O'zbekcha"), ("en", "🇬🇧 English")):
-        ttk.Radiobutton(tq, text=bayroq, value=kod, variable=til,
-                        command=til_ozgardi).pack(side="left", padx=(0, 18))
+    for kod, nom in (("uz", "🇺🇿 O'zbekcha"), ("en", "🇬🇧 English")):
+        ttk.Radiobutton(tq, text=nom, value=kod, variable=til, style="Chip.Toolbutton",
+                        command=til_ozgardi).pack(side="left", padx=(0, 8))
 
-    # Format
-    ttk.Label(pb, text="Format:").grid(row=6, column=0, sticky="w", pady=(8, 0))
+    ttk.Label(pb, text="Format", style="Yorliq.TLabel").grid(row=3, column=0, sticky="w")
     fq = ttk.Frame(pb)
-    fq.grid(row=6, column=1, columnspan=3, sticky="w", padx=6, pady=(8, 0))
+    fq.grid(row=3, column=1, sticky="w", pady=6)
     fmt = tk.StringVar(value=s.get("format", "long"))
-    for kod, nom in (("long", "📺 Long (16:9)"), ("shorts", "📱 Shorts (9:16)"),
-                     ("ikkalasi", "Ikkalasi")):
-        ttk.Radiobutton(fq, text=nom, value=kod, variable=fmt).pack(side="left", padx=(0, 18))
+    for kod, nom in (("long", "📺 Long"), ("shorts", "📱 Shorts"), ("ikkalasi", "Ikkalasi")):
+        ttk.Radiobutton(fq, text=nom, value=kod, variable=fmt, style="Chip.Toolbutton").pack(
+            side="left", padx=(0, 8))
 
-    # Rasmli misollar
-    rasmli = tk.BooleanVar(value=s.get("rasmli", True))
-    ttk.Checkbutton(pb, text="🍎 Rasmli misollar (10 gacha qo'shish va ayirish uchun)",
-                    variable=rasmli).grid(row=7, column=0, columnspan=4, sticky="w", pady=(8, 0))
+    def yoqish_tugmasi(ota, var):
+        t = ttk.Checkbutton(ota, variable=var, style="Tog.Toolbutton")
+        yangi = lambda *_: t.config(text="●  Yoqilgan" if var.get() else "○  O'chiq")
+        var.trace_add("write", yangi)
+        yangi()
+        return t
 
-    # Fon musiqasi
-    ttk.Label(pb, text="Fon musiqasi:").grid(row=2, column=0, sticky="w", pady=(8, 0))
+    ttk.Label(pb, text="Fon musiqasi", style="Yorliq.TLabel").grid(row=4, column=0, sticky="w")
     mq = ttk.Frame(pb)
-    mq.grid(row=2, column=1, columnspan=3, sticky="w", padx=6, pady=(8, 0))
+    mq.grid(row=4, column=1, sticky="ew", pady=6)
     musiqa_bor = tk.BooleanVar(value=s.get("musiqa_bor", True))
     musiqa_kuch = tk.DoubleVar(value=s.get("musiqa_kuch", 50))
-    ttk.Checkbutton(mq, text="🎵 Yoqilgan", variable=musiqa_bor).pack(side="left")
-    ttk.Label(mq, text="   Balandligi:").pack(side="left")
-    ttk.Scale(mq, from_=10, to=100, variable=musiqa_kuch, length=180).pack(side="left", padx=6)
+    yoqish_tugmasi(mq, musiqa_bor).pack(side="left")
+    ttk.Scale(mq, from_=10, to=100, variable=musiqa_kuch).pack(side="left", fill="x", expand=True,
+                                                                 padx=(12, 0))
 
-    yarat_tugma = ttk.Button(pb, text="🎬  VIDEO YARATISH", style="Katta.TButton")
-    yarat_tugma.grid(row=8, column=0, columnspan=4, sticky="ew", pady=(10, 4))
-    jarayon = ttk.Progressbar(pb, mode="determinate")
-    jarayon.grid(row=9, column=0, columnspan=4, sticky="ew")
-    holat = ttk.Label(pb, text="Tayyor.")
-    holat.grid(row=10, column=0, columnspan=4, sticky="w", pady=(4, 0))
+    ttk.Label(pb, text="Rasmli misollar", style="Yorliq.TLabel").grid(row=5, column=0, sticky="w")
+    rq2 = ttk.Frame(pb)
+    rq2.grid(row=5, column=1, sticky="w", pady=6)
+    rasmli = tk.BooleanVar(value=s.get("rasmli", True))
+    yoqish_tugmasi(rq2, rasmli).pack(side="left")
+    ttk.Label(rq2, text="10 gacha qo'shish va ayirish", style="Izoh.TLabel").pack(side="left", padx=10)
+
+    # --- Pastki qism: katta tugma, jarayon, holat
+    past = tk.Frame(raqamjon_sahifa, bg=FON_R)
+    past.pack(fill="x", padx=22, pady=(0, 16))
+    yarat_tugma = ttk.Button(past, text="🎬   VIDEO YARATISH", style="Katta.TButton")
+    yarat_tugma.pack(fill="x")
+    jarayon = ttk.Progressbar(past, mode="determinate")
+    jarayon.pack(fill="x", pady=(10, 0))
+    holat = tk.Label(past, text="Tayyor.", font=(SHRIFT, 10), fg="#475569", bg=FON_R, anchor="w")
+    holat.pack(fill="x", pady=(6, 0))
+
+    root._sah = sahifa_och
+    sahifa_och("bosh")
+
 
     def saqla():
         sozlama_yoz({"yorliq_belgi": s.get("yorliq_belgi"),
