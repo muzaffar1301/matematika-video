@@ -1,23 +1,22 @@
 # Raqamjon — yangilanishlar rejasi
 
-## Hozirgi versiya: 2.3
+## Hozirgi versiya: 2.6
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
-- Javob tushuntirishi, rasmli misollar, maqtov so'zlari
-- Kanal nomi, @username, kanal rasmi; fon musiqasi, 5 xil taymer ovozi
-- YouTube uchun nom, tavsif, teglar va muqova
+- Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
+- Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
+- 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
+- 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 2.6: misollar bazasi `misollar_bazasi.txt` (7 500+ misol, 10 daraja)
 
-## Keyingi yangilanish (2.4) — tasdiqlangan
-1. **Oynaning yangi dizayni** — maket: [`hujjatlar/dizayn_maket_2.4.png`](hujjatlar/dizayn_maket_2.4.png)
-   - Oq sarlavha qatori: belgi, "Raqamjon", versiya belgisi, qisqa izoh
-   - Ikki ustun: chapda GPT va Misollar, o'ngda Kanal va Video sozlamalari
-   - Har bo'lim oq kartada, rangli raqam bilan: 1 binafsha, 2 ko'k, 3 to'q sariq, 4 yashil
-   - Rangli tugmalar; til va format — tugma ko'rinishidagi tanlovlar;
-     musiqa va rasmli misollar — yoqish/o'chirish tugmachalari
-   - Pastda butun kenglikdagi katta yashil "VIDEO YARATISH" tugmasi, ko'k-binafsha jarayon chizig'i
-   - Misollar yonida "N ta misol ✓" hisoblagichi
+## Keyingi qadamlar
+1. **Bepul sun'iy intellekt**: GPT yoniga Google Gemini (bepul API kalit, aistudio.google.com)
+2. **Raqamjon bog'i** — o'ziga xos matematik himoya o'yini (avval video ko'rinishida):
+   bog'ga "Xatojonlar" (misol ko'targan dushmanlar) keladi; himoyachilar
+   "Kungaboqar-Hisobchi", "Sabzi-Qalqon", "Kaktus-Ustoz"; valyuta — yulduzlar; 5 qator.
+   Hech qanday begona o'yin nomi, qahramoni, rasmi yoki musiqasi ishlatilmaydi.
+   Hali hal qilinmagan: faqat video, o'ynaladigan o'yin, yoki ikkalasi.
 
 ## Ochiq takliflar (hali tasdiqlanmagan)
 - "Javobingni izohda yoz!" → "Javobni ovoz chiqarib ayt!"
   (YouTube'da "Made for kids" videolarda izohlar o'chiq bo'ladi)
-- `CLAUDE.md` — loyiha xotirasi va Windows paketini yig'ish skripti

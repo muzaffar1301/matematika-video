@@ -1,0 +1,30 @@
+RAQAMJON — bolalar uchun matematika videolari
+=============================================
+
+O'RNATISH SHART EMAS!
+  1. Bu papkani kompyuteringizdagi istalgan joyga ko'chiring.
+  2. "DASTURNI OCHISH.bat" ni ikki marta bosing.
+  Ish stolida belgi uchun: "Ish stoliga yorliq qoshish.vbs" ni bir marta bosing.
+  Windows "Kompyuteringiz himoyalangan" desa: "More info" -> "Run anyway".
+
+ISHLATISH
+  0. Bosh sahifada "Raqamjon" bo'limini oching.
+  1. Misollarni yozing (har qatorga bittadan: 3+4, 12-5, 6*7, 18:3),
+     yoki "Yaratish" bilan tasodifiy oling, yoki GPT'ga buyruq bering.
+  2. Kanal nomi, @username va kanal rasmini kiriting (ixtiyoriy).
+  3. Tilni (O'zbekcha / English) va formatni (Long / Shorts / Ikkalasi) tanlang.
+  4. "VIDEO YARATISH" ni bosing.
+
+NATIJA (tanlangan papkada)
+  nom.mp4                - Long video (1920x1080, 60 kadr/soniya)
+  nom_shorts.mp4         - Shorts video (1080x1920), 3 daqiqadan oshsa qismlarga bo'linadi
+  nom_muqova.jpg         - YouTube muqovasi
+  nom_youtube.txt        - YouTube uchun nom, tavsif va teglar
+
+  Video tayyor bo'lgach, YouTube matni alohida oynada chiqadi:
+  "Nusxalash" tugmasini bosib, YouTube'ga qo'ying.
+
+"ilova" papkasiga tegmang: dastur shu yerda ishlaydi.
+YANGILANISH
+  Dastur tepasidagi "Yangilanishni tekshirish" tugmasini bosing.
+  Yangi versiya bo'lsa, dastur o'zi yuklab oladi va qayta ochiladi.
