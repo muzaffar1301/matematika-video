@@ -23,6 +23,13 @@
 - Har savol: bitta bayroq + 3 javob (A/B/C davlat nomi) + taymer; to'g'ri javob yashil + qisqa ma'lumot (poytaxt)
 - Osondan qiyinga; Long/Shorts, uz/en, kanal, musiqa, YouTube matni va muqova — Raqamjondagidek
 - Bayroqlar: Wikimedia ochiq fayllari, birinchi ishlatilganda yuklab olinib saqlanadi
+- Savoldan savolga o'tish: 8 xil animatsiya (surilish chap/o'ng, aylanib kirish, kattalashib-kichrayish,
+  parda, bayroq hilpirab kirish, yulduzcha portlash, sakrab tushish, yumshoq so'nish) — tasodifiy, ketma-ket
+  ikki marta bir xili takrorlanmaydi
+- Har animatsiyaga mos ovoz effekti (dastur ichida sintez: "vush", "dzin", "pop", arfa, qo'ng'iroq, ...),
+  baland-pastligi va tembri har safar biroz o'zgaradi — bir xil eshitilmaydi
+- To'g'ri javob ovozi ham bir necha xil (qisqa g'alaba kuylari)
+- Shu animatsiya va ovozlar keyinchalik Raqamjon matematika videolariga ham qo'shiladi
 - Dizayn Raqamjonniki bo'ladi, boshqa kanallar dizayni ko'chirilmaydi
 
 ## Ochiq takliflar (hali tasdiqlanmagan)
