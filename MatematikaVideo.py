@@ -34,7 +34,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "2.5"
+VERSIYA = "2.6"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -256,13 +256,82 @@ def tasodifiy_misol(daraja):
                lambda: f"{r(11, 19)}*{r(2, 5)}", lambda: f"{r(50, 99)}-{r(10, 40)}+{r(1, 20)}"])()
 
 
+BAZA_FAYL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "misollar_bazasi.txt")
+DARAJA_NOMLARI = {
+    1: "5 gacha qo'shish va ayirish", 2: "10 gacha qo'shish va ayirish",
+    3: "Uch sonli misollar (10 gacha)", 4: "20 gacha, o'nlikdan o'tib",
+    5: "O'nliklar", 6: "100 gacha qo'shish va ayirish",
+    7: "Ko'paytirish jadvali (2, 3, 4, 5, 10)", 8: "Ko'paytirish jadvali (6, 7, 8, 9)",
+    9: "Bo'lish", 10: "Aralash misollar",
+}
+
+
+def baza_yarat():
+    """Barcha mos misollarni daraja bo'yicha to'liq sanab chiqadi."""
+    R = range
+    d = {k: [] for k in DARAJA_NOMLARI}
+    d[1] = [f"{a}+{b}" for a in R(1, 5) for b in R(1, 6 - a)] + \
+           [f"{a}-{b}" for a in R(2, 6) for b in R(1, a)]
+    d[2] = [f"{a}+{b}" for a in R(1, 10) for b in R(1, 11 - a) if a + b > 5] + \
+           [f"{a}-{b}" for a in R(6, 11) for b in R(1, a)]
+    d[3] = [f"{a}+{b}+{c}" for a in R(1, 8) for b in R(1, 8) for c in R(1, 8) if a + b + c <= 10] + \
+           [f"{a}+{b}-{c}" for a in R(1, 10) for b in R(1, 10) for c in R(1, 10) if a + b <= 10 and c < a + b] + \
+           [f"{a}-{b}-{c}" for a in R(5, 11) for b in R(1, 8) for c in R(1, 8) if b + c < a]
+    d[4] = [f"{a}+{b}" for a in R(2, 10) for b in R(2, 10) if a + b > 10] + \
+           [f"{a}-{b}" for a in R(11, 19) for b in R(2, 10) if a - b < 10] + \
+           [f"{a}+{b}" for a in R(11, 18) for b in R(1, 10) if a % 10 + b < 10]
+    d[5] = [f"{a * 10}+{b * 10}" for a in R(1, 10) for b in R(1, 10) if a + b <= 10] + \
+           [f"{a * 10}-{b * 10}" for a in R(2, 11) for b in R(1, a)] + \
+           [f"{a * 10}+{b}" for a in R(1, 10) for b in R(1, 10)]
+    d[6] = [f"{a}+{b}" for a in R(11, 90) for b in R(11, 90) if a + b <= 100 and a % 10 and b % 10] + \
+           [f"{a}-{b}" for a in R(21, 100) for b in R(11, a - 5) if a % 10 and b % 10]
+    d[7] = [f"{a}*{b}" for a in (2, 3, 4, 5, 10) for b in R(1, 11)] + \
+           [f"{b}*{a}" for a in (2, 5, 10) for b in R(1, 11)]
+    d[8] = [f"{a}*{b}" for a in R(6, 10) for b in R(2, 11)]
+    d[9] = [f"{a * b}/{a}" for a in R(2, 11) for b in R(1, 11)]
+    d[10] = [f"{a}*{b}+{c}" for a in R(2, 10) for b in R(2, 6) for c in R(1, 11)] + \
+            [f"{a}*{b}-{c}" for a in R(2, 10) for b in R(2, 6) for c in R(1, 10) if c < a * b] + \
+            [f"{a}*{b}" for a in R(11, 20) for b in R(2, 6)] + \
+            [f"{a * b}/{b}+{c}" for a in R(2, 10) for b in R(2, 6) for c in R(1, 10)]
+    q = ["# RAQAMJON — MISOLLAR BAZASI",
+         "# Har bir [raqam] — daraja (1 = eng oson). Har qatorda bitta misol.",
+         "# O'zingiz misol qo'shishingiz yoki o'chirishingiz mumkin. # bilan boshlangan qator — izoh.",
+         "# Faylni o'chirsangiz, dastur uni qaytadan to'liq yaratadi.", ""]
+    for k, ml in d.items():
+        q += [f"[{k}] {DARAJA_NOMLARI[k]}  ({len(ml)} ta)"] + ml + [""]
+    with open(BAZA_FAYL, "w", encoding="utf-8") as f:
+        f.write("\n".join(q))
+
+
+def baza_oqi():
+    if not os.path.isfile(BAZA_FAYL):
+        baza_yarat()
+    d, joriy = {}, None
+    with open(BAZA_FAYL, encoding="utf-8") as f:
+        for q in f:
+            q = q.strip()
+            if not q or q.startswith("#"):
+                continue
+            m = re.match(r"\[(\d+)\]", q)
+            if m:
+                joriy = int(m.group(1)); d.setdefault(joriy, []); continue
+            if joriy is not None:
+                d[joriy].append(q)
+    return {k: v for k, v in d.items() if v}
+
+
 def tasodifiy_royxat(soni):
-    """Osondan qiyinga: misollar 10 daraja bo'ylab taqsimlanadi, takrorlanmaydi."""
+    """Osondan qiyinga: misollar bazadagi darajalar bo'ylab taqsimlanadi, takrorlanmaydi."""
+    try:
+        baza = baza_oqi()
+    except Exception:  # noqa
+        baza = {}
+    darajalar = sorted(baza) or list(range(1, 11))
     royxat = []
     for i in range(soni):
-        d = 1 + i * 10 // soni
+        d = darajalar[i * len(darajalar) // soni]
         for _ in range(100):
-            m = tasodifiy_misol(d)
+            m = random.choice(baza[d]) if d in baza else tasodifiy_misol(d)
             try:
                 if m not in royxat and misolni_tahlil(m):
                     break
@@ -1603,6 +1672,11 @@ def oyna():
         matn.delete("1.0", "end")
         matn.insert("1.0", "\n".join(q for _, q in juft))
     ttk.Button(yon, text="↕  Osondan qiyinga", command=tartibla).pack(fill="x", pady=3)
+    def baza_och():
+        if not os.path.isfile(BAZA_FAYL):
+            baza_yarat()
+        och(BAZA_FAYL)
+    ttk.Button(yon, text="📂  Misollar bazasi", command=baza_och).pack(fill="x", pady=3)
     ttk.Button(yon, text="🗑  Tozalash",
                command=lambda: (matn.delete("1.0", "end"), sanoq_yangila())).pack(fill="x", pady=3)
     sanoq = ttk.Label(yon, text="", style="Izoh.TLabel")
