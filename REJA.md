@@ -17,6 +17,14 @@
    Hech qanday begona o'yin nomi, qahramoni, rasmi yoki musiqasi ishlatilmaydi.
    Hali hal qilinmagan: faqat video, o'ynaladigan o'yin, yoki ikkalasi.
 
+## Yangi bo'lim (rejada): «Bayroqni top»
+- Kirish ekrani: sarlavha «Davlatni bayrog'idan topa olasizmi?», ostida «N ta bayroq • har biriga X soniya»;
+  4 ta namuna bayroq, har birining ostida «?» belgisi; matn: «Har bir bayroq qaysi davlatniki? Topib ko'ring!»
+- Har savol: bitta bayroq + 3 javob (A/B/C davlat nomi) + taymer; to'g'ri javob yashil + qisqa ma'lumot (poytaxt)
+- Osondan qiyinga; Long/Shorts, uz/en, kanal, musiqa, YouTube matni va muqova — Raqamjondagidek
+- Bayroqlar: Wikimedia ochiq fayllari, birinchi ishlatilganda yuklab olinib saqlanadi
+- Dizayn Raqamjonniki bo'ladi, boshqa kanallar dizayni ko'chirilmaydi
+
 ## Ochiq takliflar (hali tasdiqlanmagan)
 - "Javobingni izohda yoz!" → "Javobni ovoz chiqarib ayt!"
   (YouTube'da "Made for kids" videolarda izohlar o'chiq bo'ladi)
