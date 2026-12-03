@@ -1,12 +1,13 @@
 # Raqamjon — yangilanishlar rejasi
 
-## Hozirgi versiya: 2.7
+## Hozirgi versiya: 2.8
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 2.8: bo'lim nomi «Bayroqjon»
 - 2.7: «Bayroqni top» bo'limi (62 bayroq kod ichida chizilgan, 7 xil o'tish, 5 xil taymer, ovoz effektlari)
 - 2.6: misollar bazasi `misollar_bazasi.txt` (7 500+ misol, 10 daraja)
 

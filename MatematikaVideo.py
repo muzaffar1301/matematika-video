@@ -34,7 +34,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "2.7"
+VERSIYA = "2.8"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -2578,7 +2578,7 @@ def oyna():
         d.text((px * 3, px * 3.02), "?", font=shrift(px * .9), fill=(30, 27, 75), anchor="mm")
         im.paste(fon.resize((px, px), Image.LANCZOS), (0, 0), m.resize((px, px), Image.LANCZOS))
         return im
-    bolim_kartasi(kq, 2, "Bayroqni top", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
+    bolim_kartasi(kq, 2, "Bayroqjon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
                   tk_rasm(bayroq_belgi(110)), BINAFSHA, True,
                   buyruq_=lambda: sahifa_och("bayroq")).pack(side="left", padx=10)
     bolim_kartasi(kq, 3, "Raqamjon bog'i", "Bog'ni Xatojonlardan himoya qil!\nMatematik himoya o'yini videosi",
@@ -2800,7 +2800,7 @@ def oyna():
     # ---------------------------------------------------------------- BAYROQNI TOP SAHIFASI
     bt_tana = tk.Frame(bayroq_sahifa, bg=FON_R)
     bt_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
-    kb1, bb = karta_(bt_tana, 1, "Bayroqni top — sozlamalar", BINAFSHA, "kanal va musiqa — Raqamjon sozlamalaridan")
+    kb1, bb = karta_(bt_tana, 1, "Bayroqjon — sozlamalar", BINAFSHA, "kanal va musiqa — Raqamjon sozlamalaridan")
     kb1.pack(fill="x")
     bb.columnconfigure(1, weight=1)
     ttk.Label(bb, text="To'plam", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="w")
