@@ -34,7 +34,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "2.4"
+VERSIYA = "2.5"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -211,32 +211,63 @@ def variantlar(javob):
 
 
 def tasodifiy_misol(daraja):
-    r = random.randint
-    if daraja == 1:
-        a, b = r(1, 5), r(1, 5); return f"{a}+{b}"
-    if daraja == 2:
-        a = r(3, 10); return f"{a}-{r(1, a - 1)}"
-    if daraja == 3:
-        if random.random() < .5:
-            return f"{r(5, 12)}+{r(3, 8)}"
-        return f"{r(11, 20)}-{r(2, 9)}"
-    if daraja == 4:
-        if random.random() < .5:
-            return f"{r(12, 60)}+{r(11, 39)}"
-        a = r(40, 99); return f"{a}-{r(11, a - 10)}"
-    if daraja == 5:
-        return f"{r(2, 9)}*{r(2, 9)}"
-    b, j = r(2, 9), r(2, 9); return f"{b * j}/{b}"
+    """10 daraja, har darajada bir nechta xil tur — misollar takrorlanmaydi."""
+    r, ch = random.randint, random.choice
+    if daraja == 1:      # 5 gacha
+        return ch([lambda: f"{r(1, 4)}+{r(1, 4)}", lambda: (lambda a: f"{a}-{r(1, a - 1)}")(r(2, 5))])()
+    if daraja == 2:      # 10 gacha
+        def q():
+            a = r(1, 9); return f"{a}+{r(1, 10 - a)}"
+        def ay():
+            a = r(4, 10); return f"{a}-{r(1, a - 1)}"
+        def onga():      # 10 ni to'ldirish
+            a = r(1, 9); return f"{a}+{10 - a}"
+        return ch([q, ay, onga])()
+    if daraja == 3:      # uch son, 10 gacha
+        a, b = r(1, 5), r(1, 4)
+        return ch([f"{a}+{b}+{r(1, 10 - a - b) if a + b < 10 else 0}", f"{a + b + 2}-{a}-{r(1, b + 1)}",
+                   f"{a}+{b}-{r(1, a + b - 1)}"]).replace("+0", "+1")
+    if daraja == 4:      # 20 gacha, o'nlikdan o'tish
+        def q():
+            a = r(6, 9); return f"{a}+{r(11 - a, 9)}"
+        def ay():
+            a = r(11, 18); return f"{a}-{r(a - 9, 9)}"
+        def juft():      # ikkilantirish
+            a = r(5, 10); return f"{a}+{a}"
+        return ch([q, ay, juft, lambda: f"{r(10, 15)}+{r(1, 5)}"])()
+    if daraja == 5:      # o'nliklar
+        a, b = r(1, 8), r(1, 9)
+        return ch([f"{a * 10}+{min(b, 9 - a + 1) * 10}", f"{(a + 1) * 10}-{r(1, a) * 10}",
+                   f"{r(2, 8) * 10}+{r(1, 9)}"])
+    if daraja == 6:      # 100 gacha
+        def q():
+            a = r(12, 70); return f"{a}+{r(5, 99 - a)}"
+        def ay():
+            a = r(30, 99); return f"{a}-{r(5, a - 10)}"
+        return ch([q, ay, lambda: f"{r(20, 50)}+{r(10, 30)}-{r(5, 20)}"])()
+    if daraja == 7:      # ko'paytirish jadvali (oson)
+        return f"{ch([2, 3, 4, 5, 10])}*{r(1, 10)}" if random.random() < .5 else f"{r(1, 10)}*{ch([2, 5, 10])}"
+    if daraja == 8:      # ko'paytirish jadvali (qiyin)
+        return f"{r(3, 9)}*{r(6, 9)}"
+    if daraja == 9:      # bo'lish
+        b, j = r(2, 9), r(2, 10); return f"{b * j}/{b}"
+    # 10: aralash
+    return ch([lambda: f"{r(2, 9)}*{r(2, 5)}+{r(1, 20)}", lambda: f"{r(2, 6) * 10}/{ch([2, 5, 10])}",
+               lambda: f"{r(11, 19)}*{r(2, 5)}", lambda: f"{r(50, 99)}-{r(10, 40)}+{r(1, 20)}"])()
 
 
 def tasodifiy_royxat(soni):
+    """Osondan qiyinga: misollar 10 daraja bo'ylab taqsimlanadi, takrorlanmaydi."""
     royxat = []
     for i in range(soni):
-        d = 1 + i * 6 // soni
-        for _ in range(50):
+        d = 1 + i * 10 // soni
+        for _ in range(100):
             m = tasodifiy_misol(d)
-            if m not in royxat:
-                break
+            try:
+                if m not in royxat and misolni_tahlil(m):
+                    break
+            except Exception:  # noqa
+                pass
         royxat.append(m)
     return royxat
 
@@ -1521,6 +1552,16 @@ def oyna():
     kalit = ttk.Entry(gpt, show="•")
     kalit.insert(0, s.get("api_kalit", ""))
     kalit.grid(row=1, column=1, sticky="ew", pady=4)
+
+    def kalit_qoy():
+        try:
+            k_ = root.clipboard_get().strip()
+        except tk.TclError:
+            messagebox.showinfo("API kalit", "Avval kalitni nusxalang (platform.openai.com → API keys)."); return
+        kalit.delete(0, "end"); kalit.insert(0, k_); saqla()
+        messagebox.showinfo("API kalit", "Kalit joylandi va saqlandi ✓" if k_.startswith("sk-")
+                            else "Joylandi, lekin kalit odatda «sk-» bilan boshlanadi — tekshiring.")
+    ttk.Button(gpt, text="📋 Qo'yish", command=kalit_qoy).grid(row=2, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
     model = ttk.Entry(gpt, width=14)
     model.insert(0, s.get("model", "gpt-4o-mini"))
     model.grid(row=1, column=2, sticky="w", padx=(8, 0))
@@ -1702,6 +1743,27 @@ def oyna():
     holat.pack(fill="x", pady=(6, 0))
 
     root._sah = sahifa_och
+
+    # Ctrl+V/C/X/A klaviatura qaysi tilda bo'lsa ham ishlasin, o'ng tugmada menyu
+    def _tugma(e):
+        if e.keycode == 86: e.widget.event_generate("<<Paste>>"); return "break"
+        if e.keycode == 67: e.widget.event_generate("<<Copy>>"); return "break"
+        if e.keycode == 88: e.widget.event_generate("<<Cut>>"); return "break"
+        if e.keycode == 65:
+            w = e.widget
+            try: w.tag_add("sel", "1.0", "end")
+            except Exception: w.select_range(0, "end")  # noqa
+            return "break"
+    menyu = tk.Menu(root, tearoff=0)
+    for nom_, h in (("Qo'yish  (Ctrl+V)", "<<Paste>>"), ("Nusxa olish", "<<Copy>>"), ("Kesish", "<<Cut>>")):
+        menyu.add_command(label=nom_, command=lambda h=h: root.focus_get().event_generate(h))
+
+    def _menyu(e):
+        e.widget.focus_set(); menyu.tk_popup(e.x_root, e.y_root)
+    for sinf in ("TEntry", "Entry", "Text", "TSpinbox"):
+        if os.name == "nt":
+            root.bind_class(sinf, "<Control-KeyPress>", _tugma, add="+")
+        root.bind_class(sinf, "<Button-3>", _menyu, add="+")
     sahifa_och("bosh")
 
 
