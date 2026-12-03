@@ -19,7 +19,8 @@
 - Misollar: `misollar_bazasi.txt` (dastur yonida, birinchi ochilishda `baza_yarat()` yaratadi,
   `[1]`..`[10]` darajalar). `tasodifiy_royxat()` shu bazadan osondan qiyinga tanlaydi.
 - GUI: fon oqimlari oynaga faqat `navbat` (queue.Queue) + `keyin()` orqali xabar beradi
-  (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1-bo'lim "Raqamjon", 2-bo'lim "Raqamjon bog'i" (🚧 ishlovda).
+  (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1 "Raqamjon", 2 "Bayroqni top" (BAYROQNI TOP bo'limi: `BAYROQLAR`, `bayroq_video_yarat`),
+  3 "Raqamjon bog'i" (🚧 ishlovda). Bayroqlar PIL bilan kodda chiziladi (gerbli murakkab bayroqlar qo'shilmaydi).
 - Sozlamalar: `~/.matematika_video.json` (`saqla()` hamma maydonlarni, jumladan `yorliq_belgi` ni yozadi).
 
 ## Yangilanish berish (MUHIM — foydalanuvchi shu yo'l bilan oladi)
