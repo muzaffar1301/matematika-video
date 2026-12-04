@@ -34,7 +34,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "2.9"
+VERSIYA = "3.0"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -908,47 +908,165 @@ def _namuna_misol(misollar):
     return m if len(m) <= 9 else min(ornatilgan, key=lambda x: abs(len(x[0]) - 7))[0]
 
 
-def muqova_yarat(misollar, til, shorts, yol, taymer):
-    """YouTube uchun yorqin, e'tiborni tortadigan muqova (Long: 1280×720, Shorts: 1080×1920).
-    Silliq chiziqlar uchun 2 barobar katta chizilib, keyin kichraytiriladi."""
+VIKTORINA_RANGLAR = [(235, 40, 50), (30, 110, 230), (245, 130, 20)]  # A, B, C doiralari
+MQ_PUSHTI = (232, 0, 120)
+
+
+def _globus(img, cx, cy, r):
+    """Kodda chizilgan kichik yer shari (rangli emoji o'rniga)."""
+    q = Image.new("RGBA", (z(r * 2) + 4, z(r * 2) + 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(q)
+    w = z(r * 2)
+    d.ellipse([0, 0, w, w], fill=(40, 150, 245, 255), outline=MQ_QORA + (255,), width=z(4))
+    yashil = (60, 190, 80, 255)
+    for x, y, a, b in [(.18, .2, .32, .3), (.28, .45, .22, .35), (.6, .15, .3, .25), (.62, .5, .25, .3),
+                       (.45, .72, .2, .15)]:
+        d.ellipse([w * x, w * y, w * (x + a), w * (y + b)], fill=yashil)
+    niqob = Image.new("L", q.size, 0)
+    ImageDraw.Draw(niqob).ellipse([z(4), z(4), w - z(4), w - z(4)], fill=255)
+    ichki = Image.new("RGBA", q.size, (0, 0, 0, 0))
+    ichki.paste(q, (0, 0), niqob)
+    d2 = ImageDraw.Draw(ichki)
+    d2.ellipse([0, 0, w, w], outline=MQ_QORA + (255,), width=z(4))
+    d2.arc([w * .12, w * .1, w * .6, w * .6], 200, 260, fill=(255, 255, 255, 170), width=z(r * .1))
+    img.paste(ichki, (z(cx - r), z(cy - r)), ichki)
+
+
+def _sariq_sarlavha(d, cx, cy, s, ol, eng_keng):
+    ol = sigdir(d, s, ol, eng_keng)
+    _qavariq_matn(d, cx, cy, s, ol, rang=MQ_SARIQ, chuqur=7)
+    return d.textlength(s, font=F(ol)) / R.K
+
+
+def _izoh_pill(d, cx, cy, son, qolgani, ol):
+    """Sariq pill: qizil son + to'q matn ("50 ta davlat")."""
+    s1, s2 = str(son), " " + qolgani
+    w1, w2 = d.textlength(s1, font=F(ol)) / R.K, d.textlength(s2, font=F(ol)) / R.K
+    w, h = w1 + w2 + ol * 1.4, ol * 1.5
+    x0 = cx - w / 2
+    d.rounded_rectangle([z(x0 + 5), z(cy - h / 2 + 7), z(x0 + w + 5), z(cy + h / 2 + 7)], radius=z(h / 2),
+                        fill=MQ_QORA)
+    d.rounded_rectangle([z(x0), z(cy - h / 2), z(x0 + w), z(cy + h / 2)], radius=z(h / 2), fill=MQ_SARIQ,
+                        outline=MQ_QORA, width=z(4))
+    x = x0 + ol * .7
+    matn(d, x, cy + 1, s1, ol, (225, 20, 50), anchor="lm")
+    matn(d, x + w1, cy + 1, s2, ol, MQ_QORA, anchor="lm")
+
+
+def _savol_belgi(img, cx, cy, ol, burchak):
+    q = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    _qavariq_matn(ImageDraw.Draw(q), cx, cy, "?", ol, rang=MQ_SARIQ, chuqur=6)
+    q = q.rotate(burchak, resample=Image.BICUBIC, center=(z(cx), z(cy)))
+    img.paste(q, (0, 0), q)
+
+
+def _javob_pill(d, x0, y0, x1, y1, harf, s, rang):
+    h = y1 - y0
+    d.rounded_rectangle([z(x0 + 5), z(y0 + 7), z(x1 + 5), z(y1 + 7)], radius=z(h / 2), fill=MQ_QORA)
+    d.rounded_rectangle([z(x0), z(y0), z(x1), z(y1)], radius=z(h / 2), fill=OQ, outline=MQ_QORA, width=z(4))
+    r = h / 2 + 4
+    cx, cy = x0 + r - 6, (y0 + y1) / 2
+    d.ellipse([z(cx - r), z(cy - r), z(cx + r), z(cy + r)], fill=OQ, outline=MQ_QORA, width=z(4))
+    d.ellipse([z(cx - r + 7), z(cy - r + 7), z(cx + r - 7), z(cy + r - 7)], fill=rang)
+    matn(d, cx, cy + 1, harf, h * .62, OQ, stroke_width=z(2), stroke_fill=_toqroq(rang, .3))
+    keng = x1 - (cx + r) - 30
+    matn(d, (cx + r + x1) / 2, cy + 1, s, sigdir(d, s, h * .5, keng), MQ_QORA)
+
+
+def _viktorina_muqova(yol, shorts, sarlavha, son, qolgani, belgi, chap, javoblar):
+    """Viktorina uslubidagi muqova: pushti ramka, ko'k quyosh nurlari, sariq 3D sarlavha,
+    sariq pill, chapda katta oq karta (chap(img, x0, y0, x1, y1) chizadi), o'ngda A/B/C javoblar.
+    belgi: "globus" yoki "maskot" — sarlavha yonidagi rasm."""
     rejim(shorts, K=2.0 if not shorts else 3.0)
-    nur1, nur2, mrang = random.choice(MUQOVA_PALITRA)
-    namuna = _namuna_misol(misollar)
-    sorov = "YECHA OLASANMI?" if til == "uz" else "CAN YOU SOLVE IT?"
-    soni = (f"{len(misollar)} TA MISOL" if til == "uz" else f"{len(misollar)} PROBLEMS")
-    vaqt = f"{taymer:g}s"
-    img = Image.new("RGB", (R.W, R.H))
-    if not R.shorts:
-        _quyosh_nurlari(img, 470, 430, 28, nur1, nur2)
+    img = Image.new("RGB", (R.W, R.H), MQ_PUSHTI)
+    ram = 16 if not shorts else 20
+    fon = Image.new("RGB", (R.W, R.H))
+    _quyosh_nurlari(fon, R.LW / 2, R.LH * (.55 if not shorts else .5), 32, (0, 92, 215), (20, 135, 255))
+    niqob = Image.new("L", img.size, 0)
+    ImageDraw.Draw(niqob).rounded_rectangle([z(ram), z(ram), z(R.LW - ram), z(R.LH - ram)], radius=z(34),
+                                            fill=255)
+    img.paste(fon, (0, 0), niqob)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([z(ram), z(ram), z(R.LW - ram), z(R.LH - ram)], radius=z(34), outline=MQ_QORA,
+                        width=z(5))
+
+    def belgi_qoy(x, y, r):
+        if belgi == "globus":
+            _globus(img, x, y, r)
+        else:
+            _maskot(img, x, y + r * .1, r * .72, (255, 200, 30), qarash=-1)
+
+    harflar = "ABC"
+    if not shorts:
+        w = _sariq_sarlavha(d, 600, 78, sarlavha, 96, 900)
+        belgi_qoy(600 + w / 2 + 62, 74, 48)
         d = ImageDraw.Draw(img)
-        _uchqunlar(d, [(90, 250, 22), (680, 110, 18), (1215, 300, 26), (700, 640, 16), (60, 470, 14),
-                       (1180, 590, 14)])
-        _lenta(img, 330, 78, sorov, 62, (240, 30, 60), OQ, 4, 560)
+        _izoh_pill(d, 640, 170, son, qolgani, 48)
+        _savol_belgi(img, 80, 175, 110, 12)
+        _savol_belgi(img, 1200, 175, 110, -12)
         d = ImageDraw.Draw(img)
-        _qavariq_matn(d, 420, 300, namuna, sigdir(d, namuna, 210, 760), chuqur=14)
-        _qavariq_matn(d, 280, 515, "=", 190, chuqur=12)
-        _savol_portlash(d, 490, 520, 125)
-        _maskot(img, 1010, 460, 165, mrang, qarash=-1)
+        cx0, cy0, cx1, cy1 = 50, 240, 650, 660
+        d.rounded_rectangle([z(cx0 + 6), z(cy0 + 9), z(cx1 + 6), z(cy1 + 9)], radius=z(30), fill=MQ_QORA)
+        d.rounded_rectangle([z(cx0), z(cy0), z(cx1), z(cy1)], radius=z(30), fill=OQ, outline=MQ_QORA, width=z(5))
+        chap(img, cx0 + 26, cy0 + 26, cx1 - 26, cy1 - 26)
         d = ImageDraw.Draw(img)
-        _sekundomer(d, 800, 175, 58, vaqt)
-        _lenta(img, 1085, 82, soni, 40, MQ_SARIQ, MQ_QORA, -5, 330)
+        for i, s in enumerate(javoblar):
+            y = 285 + i * 128
+            _javob_pill(d, 700, y, 1235, y + 100, harflar[i], s, VIKTORINA_RANGLAR[i])
     else:
-        _quyosh_nurlari(img, 360, 560, 28, nur1, nur2)
+        _sariq_sarlavha(d, 360, 115, sarlavha, 104, 650)
+        _izoh_pill(d, 360, 245, son, qolgani, 54)
+        belgi_qoy(605, 245, 50)
+        _savol_belgi(img, 90, 250, 100, 12)
         d = ImageDraw.Draw(img)
-        _uchqunlar(d, [(70, 270, 22), (650, 250, 26), (90, 800, 16), (640, 760, 18), (110, 1180, 18)])
-        _lenta(img, 360, 120, sorov, 66, (240, 30, 60), OQ, 4, 640)
+        cx0, cy0, cx1, cy1 = 55, 330, 665, 760
+        d.rounded_rectangle([z(cx0 + 6), z(cy0 + 9), z(cx1 + 6), z(cy1 + 9)], radius=z(30), fill=MQ_QORA)
+        d.rounded_rectangle([z(cx0), z(cy0), z(cx1), z(cy1)], radius=z(30), fill=OQ, outline=MQ_QORA, width=z(5))
+        chap(img, cx0 + 26, cy0 + 26, cx1 - 26, cy1 - 26)
         d = ImageDraw.Draw(img)
-        _qavariq_matn(d, 360, 390, namuna, sigdir(d, namuna, 190, 650), chuqur=14)
-        _qavariq_matn(d, 200, 610, "=", 190, chuqur=12)
-        _savol_portlash(d, 420, 615, 130)
-        _maskot(img, 360, 1015, 150, mrang, qarash=1)
-        d = ImageDraw.Draw(img)
-        _sekundomer(d, 605, 950, 62, vaqt)
-        _lenta(img, 360, 1222, soni, 46, MQ_SARIQ, MQ_QORA, -3, 560)
-    haqiqiy = (1280, 720) if not R.shorts else (1080, 1920)
-    img = img.resize(haqiqiy, Image.LANCZOS)
+        for i, s in enumerate(javoblar):
+            y = 820 + i * 140
+            _javob_pill(d, 85, y, 650, y + 108, harflar[i], s, VIKTORINA_RANGLAR[i])
+    img = img.resize((1280, 720) if not shorts else (1080, 1920), Image.LANCZOS)
     img.save(yol, quality=93)
     return yol
+
+
+def muqova_yarat(misollar, til, shorts, yol, taymer):
+    """YouTube uchun viktorina uslubidagi muqova (Long: 1280×720, Shorts: 1080×1920)."""
+    namuna = _namuna_misol(misollar)
+    javob = dict(misollar)[namuna]
+    sarlavha = "Misolni yeching" if til == "uz" else "Solve it!"
+    qolgani = "ta misol" if til == "uz" else "problems"
+
+    def chap(img, x0, y0, x1, y1):
+        d = ImageDraw.Draw(img)
+        s = namuna + " = ?"
+        ol = sigdir(d, s, 150, x1 - x0 - 20)
+        _qavariq_matn(d, (x0 + x1) / 2, (y0 + y1) / 2 - 10, s, ol, rang=(30, 110, 230), chuqur=8)
+        sek = f"{taymer:g} " + ("soniya" if til == "uz" else "sec")
+        matn(d, (x0 + x1) / 2, y1 - 28, sek, 34, (225, 20, 50))
+
+    return _viktorina_muqova(yol, shorts, sarlavha, len(misollar), qolgani, "maskot", chap,
+                             [str(v) for v in variantlar(javob)])
+
+
+def bayroq_muqova(savollar, til, shorts, yol):
+    """Bayroqjon muqovasi: viktorina uslubi, chapda katta bayroq, o'ngda 3 ta davlat nomi."""
+    kalit, vars_, _ = savollar[0]
+    nom = lambda k: BAYROQ[k][1 if til == "uz" else 2].upper()  # noqa: E731
+    sarlavha = "Bayroqni toping" if til == "uz" else "Guess the flag"
+    qolgani = "ta davlat" if til == "uz" else "countries"
+
+    def chap(img, x0, y0, x1, y1):
+        br = bayroq_rasm(kalit, z(x1 - x0), z(y1 - y0))
+        px, py = z((x0 + x1) / 2) - br.width // 2, z((y0 + y1) / 2) - br.height // 2
+        img.paste(br, (px, py))
+        ImageDraw.Draw(img).rectangle([px, py, px + br.width - 1, py + br.height - 1], outline=(203, 213, 225),
+                                      width=z(2))
+
+    return _viktorina_muqova(yol, shorts, sarlavha, len(savollar), qolgani, "globus", chap,
+                             [nom(k) for k in vars_])
 
 
 # ------------------------------------------------------------ YouTube matni
@@ -2043,64 +2161,6 @@ def bayroq_oxiri_kadri(fon, T, t):
         bel = kanal_belgisi(z(110))
         img.paste(bel, (z(cx - 55), z(cy - 250)), bel)
     return img
-
-
-def _bayroq_karta(kalit, keng, baland, burchak):
-    """Oq ramkali, soyali, qiyshaygan bayroq kartasi (RGBA)."""
-    ch = z(14)
-    k = Image.new("RGBA", (z(keng) + 2 * ch + z(20), z(baland) + 2 * ch + z(20)), (0, 0, 0, 0))
-    kd = ImageDraw.Draw(k)
-    kd.rounded_rectangle([z(12), z(16), z(keng) + 2 * ch + z(12), z(baland) + 2 * ch + z(16)], radius=z(22),
-                         fill=MQ_QORA + (255,))
-    kd.rounded_rectangle([0, 0, z(keng) + 2 * ch, z(baland) + 2 * ch], radius=z(22), fill=OQ + (255,),
-                         outline=MQ_QORA + (255,), width=z(5))
-    br = bayroq_rasm(kalit, z(keng) - z(8), z(baland) - z(8))
-    k.paste(br, (ch + (z(keng) - br.width) // 2, ch + (z(baland) - br.height) // 2))
-    return k.rotate(burchak, resample=Image.BICUBIC, expand=True)
-
-
-def bayroq_muqova(savollar, til, shorts, yol):
-    """Bayroqjon muqovasi: quyosh nurlari, katta bayroq, «?» portlashi va hayratlangan Raqamjon."""
-    rejim(shorts, K=2.0 if not shorts else 3.0)
-    T = BTIL[til]
-    nur1, nur2, mrang = random.choice(MUQOVA_PALITRA)
-    sorov = "QAYSI DAVLAT?" if til == "uz" else "WHICH COUNTRY?"
-    soni = T["kirish3"].format(n=len(savollar), t="").split("•")[0].strip().upper()
-    kalitlar = [s[0] for s in savollar[:3]]
-    kalitlar += [BAYROQLAR[i][0] for i in range(3 - len(kalitlar))]
-    img = Image.new("RGB", (R.W, R.H))
-
-    def qoy(kalit, x, y, keng, baland, burchak):
-        k = _bayroq_karta(kalit, keng, baland, burchak)
-        img.paste(k, (z(x) - k.width // 2, z(y) - k.height // 2), k)
-
-    if not shorts:
-        _quyosh_nurlari(img, 450, 420, 28, nur1, nur2)
-        d = ImageDraw.Draw(img)
-        _uchqunlar(d, [(70, 200, 20), (760, 150, 18), (1215, 330, 24), (60, 640, 16), (820, 650, 14)])
-        qoy(kalitlar[1], 205, 330, 300, 200, 10)
-        qoy(kalitlar[2], 690, 330, 300, 200, -9)
-        qoy(kalitlar[0], 440, 440, 520, 340, -4)
-        d = ImageDraw.Draw(img)
-        _savol_portlash(d, 690, 585, 95)
-        _lenta(img, 360, 78, sorov, 64, (240, 30, 60), OQ, 4, 600)
-        _maskot(img, 1030, 470, 155, mrang, qarash=-1)
-        _lenta(img, 1080, 82, soni, 40, MQ_SARIQ, MQ_QORA, -5, 330)
-    else:
-        _quyosh_nurlari(img, 360, 560, 28, nur1, nur2)
-        d = ImageDraw.Draw(img)
-        _uchqunlar(d, [(70, 270, 22), (650, 250, 26), (90, 840, 16), (640, 800, 18), (110, 1180, 18)])
-        qoy(kalitlar[1], 190, 380, 280, 186, 10)
-        qoy(kalitlar[2], 530, 380, 280, 186, -9)
-        qoy(kalitlar[0], 360, 580, 560, 370, -4)
-        d = ImageDraw.Draw(img)
-        _savol_portlash(d, 585, 765, 105)
-        _lenta(img, 360, 140, sorov, 70, (240, 30, 60), OQ, 4, 640)
-        _maskot(img, 340, 1020, 160, mrang, qarash=1)
-        _lenta(img, 360, 1222, soni, 46, MQ_SARIQ, MQ_QORA, -3, 560)
-    img = img.resize((1280, 720) if not shorts else (1080, 1920), Image.LANCZOS)
-    img.save(yol, quality=93)
-    return yol
 
 
 def bayroq_youtube(savollar, til, shorts, taymer):

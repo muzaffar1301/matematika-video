@@ -1,12 +1,14 @@
 # Raqamjon — yangilanishlar rejasi
 
-## Hozirgi versiya: 2.9
+## Hozirgi versiya: 3.0
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 3.0: muqova viktorina uslubida — pushti ramka, ko'k nurlar, sariq 3D sarlavha, «N ta davlat/misol»,
+  chapda katta bayroq yoki misol, o'ngda A/B/C javoblar (Bayroqjon va Raqamjon)
 - 2.9: yangi yorqin muqova (abloshka) — quyosh nurlari, katta 3D misol, «?» portlashi,
   hayratlangan Raqamjon qahramoni, «YECHA OLASANMI?» lentasi, sekundomer; Bayroqjon muqovasi ham
 - 2.8: bo'lim nomi «Bayroqjon»
@@ -14,7 +16,7 @@
 - 2.6: misollar bazasi `misollar_bazasi.txt` (7 500+ misol, 10 daraja)
 
 ## Keyingi qadamlar
-0. **Muqova (abloshka)** — 2.9 da yangilandi. Keyin: YouTube'dagi ko'rishlar (CTR) ga qarab
+0. **Muqova (abloshka)** — 3.0 da viktorina uslubiga o'tdi. Keyin: YouTube'dagi ko'rishlar (CTR) ga qarab
    bir nechta muqova variantini tanlash imkoni (2–3 xil uslub, foydalanuvchi o'zi tanlaydi)
 1. **Bepul sun'iy intellekt**: GPT yoniga Google Gemini (bepul API kalit, aistudio.google.com)
 2. **Raqamjon bog'i** — o'ziga xos matematik himoya o'yini (avval video ko'rinishida):
