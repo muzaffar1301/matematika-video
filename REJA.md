@@ -1,12 +1,15 @@
 # Raqamjon — yangilanishlar rejasi
 
-## Hozirgi versiya: 3.0
+## Hozirgi versiya: 3.1
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 3.1: «Raqamjon himoyada» (Raqamlar jangi) — 5 qatorli maydon, 5 daraja (oxirida BOSS), 6 xil askar
+  (robot, ritsar, ninja-mushuk, sehrgar, kosmonavt, ayiqcha), har safar yangi maxluqlar (Xatojonlar) va fasl,
+  javobdan keyin askar o'q uzadi; jang musiqasi; muqova va YouTube nomi «RAQAMLAR JANGI #N» (seriya raqami)
 - 3.0: muqova viktorina uslubida — pushti ramka, ko'k nurlar, sariq 3D sarlavha, «N ta davlat/misol»,
   chapda katta bayroq yoki misol, o'ngda A/B/C javoblar (Bayroqjon va Raqamjon)
 - 2.9: yangi yorqin muqova (abloshka) — quyosh nurlari, katta 3D misol, «?» portlashi,
@@ -19,11 +22,9 @@
 0. **Muqova (abloshka)** — 3.0 da viktorina uslubiga o'tdi. Keyin: YouTube'dagi ko'rishlar (CTR) ga qarab
    bir nechta muqova variantini tanlash imkoni (2–3 xil uslub, foydalanuvchi o'zi tanlaydi)
 1. **Bepul sun'iy intellekt**: GPT yoniga Google Gemini (bepul API kalit, aistudio.google.com)
-2. **Raqamjon bog'i** — o'ziga xos matematik himoya o'yini (avval video ko'rinishida):
-   bog'ga "Xatojonlar" (misol ko'targan dushmanlar) keladi; himoyachilar
-   "Kungaboqar-Hisobchi", "Sabzi-Qalqon", "Kaktus-Ustoz"; valyuta — yulduzlar; 5 qator.
-   Hech qanday begona o'yin nomi, qahramoni, rasmi yoki musiqasi ishlatilmaydi.
-   Hali hal qilinmagan: faqat video, o'ynaladigan o'yin, yoki ikkalasi.
+2. **Raqamjon himoyada** — 3.1 da video ko'rinishida chiqdi. Keyin: yangi askar va maxluq turlari,
+   boss uchun maxsus hujum animatsiyasi, A/B/C variantli rejim (ixtiyoriy).
+   Hech qanday begona o'yin nomi, qahramoni, rasmi yoki musiqasi ishlatilmaydi (o'simlik-askarlar ham yo'q).
 
 ## «Bayroqni top» (2.7 da chiqdi; qolgani: ovozli o'qish — TTS, davlat shakli rejimi)
 - Kirish ekrani: sarlavha «Davlatni bayrog'idan topa olasizmi?», ostida «N ta bayroq • har biriga X soniya»;

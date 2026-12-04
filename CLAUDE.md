@@ -20,7 +20,8 @@
   `[1]`..`[10]` darajalar). `tasodifiy_royxat()` shu bazadan osondan qiyinga tanlaydi.
 - GUI: fon oqimlari oynaga faqat `navbat` (queue.Queue) + `keyin()` orqali xabar beradi
   (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1 "Raqamjon", 2 "Bayroqjon" (BAYROQNI TOP bo'limi: `BAYROQLAR`, `bayroq_video_yarat`),
-  3 "Raqamjon bog'i" (🚧 ishlovda). Bayroqlar PIL bilan kodda chiziladi (gerbli murakkab bayroqlar qo'shilmaydi).
+  3 "Raqamjon himoyada" (RAQAMLAR JANGI bo'limi: `himoya_video_yarat`, `_HSahna`, `askar_sprayt`, `maxluq_sprayt`;
+  5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi). Bayroqlar PIL bilan kodda chiziladi (gerbli murakkab bayroqlar qo'shilmaydi).
 - Sozlamalar: `~/.matematika_video.json` (`saqla()` hamma maydonlarni, jumladan `yorliq_belgi` ni yozadi).
 
 ## Yangilanish berish (MUHIM — foydalanuvchi shu yo'l bilan oladi)
