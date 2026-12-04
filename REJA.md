@@ -54,6 +54,13 @@
   tun-indigo), yumshoq gradient + sekin harakatlanuvchi naqsh; matn va kartalar har doim aniq o'qiladi
 - Dizayn Raqamjonniki bo'ladi, boshqa kanallar dizayni ko'chirilmaydi
 
+## Ma'lum kamchiliklar (hali tuzatilmagan)
+- OpenAI kaliti `~/.matematika_video.json` da ochiq holda saqlanadi
+- 🔄 yangilanish kodni imzo/xesh tekshiruvisiz yuklaydi
+- `9:0` kabi nolga bo'lish misoli `ZeroDivisionError` beradi
+- Ovoz/musiqa sintezi sof Python'da — uzun videolarda sekin
+- Diktor ovozlari foydalanuvchi kompyuterida (internet bilan) to'liq sinalmagan
+
 ## Ochiq takliflar (hali tasdiqlanmagan)
 - "Javobingni izohda yoz!" → "Javobni ovoz chiqarib ayt!"
   (YouTube'da "Made for kids" videolarda izohlar o'chiq bo'ladi)
