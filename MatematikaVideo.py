@@ -11,6 +11,7 @@ Imkoniyatlar:
   * Long (16:9) va Shorts (9:16), Full HD 1080p, 60 kadr/soniya.
   * Javob tushuntirishi, rasmli misollar, maqtov so'zlari, "izohda yoz" chaqiruvi.
   * YouTube uchun nom, tavsif, teglar va muqova rasmi (o'zbekcha / inglizcha).
+  * «Raqamjon himoyada»: Raqamlar jangi — askarlar misolni yechib maxluqlarni yengadi (5 daraja).
 
 Kerakli kutubxonalar:  pip install pillow imageio-ffmpeg
 """
@@ -34,7 +35,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Raqamjon"
-VERSIYA = "3.0"
+VERSIYA = "3.1"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1162,17 +1163,20 @@ def ovoz_turi(tur):
     return tik, ding
 
 
-_MUSIQA_KESH = []
+_MUSIQA_KESH = {}
 
 
-def fon_musiqasi():
+def fon_musiqasi(tur="tinch"):
     """
-    Matematikaga mos, diqqatni chalg'itmaydigan tinch musiqa (dastur o'zi yaratadi,
-    mualliflik huquqi muammosi yo'q). Do-major: C – Am – F – G, 100 BPM,
+    Dastur o'zi yaratadigan musiqa (mualliflik huquqi muammosi yo'q).
+    "tinch": matematikaga mos, diqqatni chalg'itmaydigan. Do-major: C – Am – F – G, 100 BPM,
     yumshoq akkord fonida marimba arpedjiosi va past bas.
+    "jang": Raqamlar jangi uchun g'ayratli kuy (124 BPM, pulsli bas, tez arpedjio, baraban).
     """
-    if _MUSIQA_KESH:
-        return _MUSIQA_KESH[0]
+    if tur in _MUSIQA_KESH:
+        return _MUSIQA_KESH[tur]
+    if tur == "jang":
+        return _jang_musiqasi()
     sr = SAMPLE_RATE
     zarb = 60 / 100
     takt = 4 * zarb
@@ -1204,14 +1208,55 @@ def fon_musiqasi():
         for k, idx in enumerate(naqsh):
             qosh(t0 + k * zarb / 2, 0.5, hz(notalar[idx] + 12), 0.09, 7.0, garmonika=0.25)
     eng = max(abs(v) for v in buf) or 1.0
-    _MUSIQA_KESH.append([v / eng for v in buf])
-    return _MUSIQA_KESH[0]
+    _MUSIQA_KESH["tinch"] = [v / eng for v in buf]
+    return _MUSIQA_KESH["tinch"]
 
 
-def ovoz_yoz(yol, voqealar, jami, musiqa=0.0):
+def _jang_musiqasi():
+    sr = SAMPLE_RATE
+    zarb = 60 / 124
+    takt = 4 * zarb
+    hz = lambda n: 440 * 2 ** ((n - 69) / 12)  # noqa: E731
+    # C – G – Am – F (qahramonona, lekin quvnoq)
+    akkordlar = [(48, [60, 64, 67]), (43, [55, 59, 62]), (45, [57, 60, 64]), (41, [53, 57, 60])]
+    naqshlar = [[0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 2, 1], [0, 2, 1, 3, 0, 2, 1, 3, 3, 2, 1, 0, 1, 2, 3, 2]]
+    jami_takt = 8
+    buf = [0.0] * int(sr * takt * jami_takt)
+
+    def qosh(bosh, davom, f, kuch, sondirish, hujum=0.004, garmonika=0.0, f_oxir=None):
+        s0, n = int(bosh * sr), int(davom * sr)
+        faza = 0.0
+        for i in range(n):
+            j = (s0 + i) % len(buf)
+            t = i / sr
+            ff = f if f_oxir is None else f + (f_oxir - f) * i / n
+            faza += 2 * math.pi * ff / sr
+            kon = min(1.0, t / hujum) * math.exp(-t * sondirish)
+            buf[j] += kuch * kon * (math.sin(faza) + garmonika * math.sin(3 * faza))
+
+    for b in range(jami_takt):
+        bas, uch = akkordlar[b % 4]
+        t0 = b * takt
+        for n in uch:
+            qosh(t0, takt + .3, hz(n), .03, .7, hujum=.25)
+        for e in range(8):
+            qosh(t0 + e * zarb / 2, zarb / 2, hz(bas), .2 if e % 2 == 0 else .13, 7, garmonika=.15)
+        notalar = uch + [uch[0] + 12]
+        for k, idx in enumerate(naqshlar[(b // 4) % 2]):
+            qosh(t0 + k * zarb / 4, .22, hz(notalar[idx] + 12), .055, 12, garmonika=.2)
+        for z_ in range(4):
+            qosh(t0 + z_ * zarb, .2, 110, .45, 16, hujum=.002, f_oxir=40)      # baraban (kick)
+        for z_ in (1, 3):
+            qosh(t0 + z_ * zarb, .12, 220, .12, 25, hujum=.002, f_oxir=160)    # qarsak o'rniga yengil zarb
+    eng = max(abs(v) for v in buf) or 1.0
+    _MUSIQA_KESH["jang"] = [v / eng for v in buf]
+    return _MUSIQA_KESH["jang"]
+
+
+def ovoz_yoz(yol, voqealar, jami, musiqa=0.0, musiqa_turi="tinch"):
     buf = [0.0] * int(SAMPLE_RATE * (jami + 1))
     if musiqa > 0:
-        halqa = fon_musiqasi()
+        halqa = fon_musiqasi(musiqa_turi)
         L, n = len(halqa), len(buf)
         sondir = SAMPLE_RATE * 2.0
         oxir = int(jami * SAMPLE_RATE)
@@ -2327,6 +2372,1293 @@ def bayroq_video_yarat(chiqish, toplam="mashhur", soni=20, taymer=5, til="uz", p
     return natija
 
 
+# =================================================================== RAQAMJON HIMOYADA
+# «Raqamlar jangi»: 5 qatorli maydon. Misol ko'targan maxluqlar (Xatojonlar) bostirib keladi,
+# tomoshabin misolni yechadi, so'ng askar to'g'ri javob bilan o'q uzib maxluqni yengadi.
+# Hamma qahramon, rasm, musiqa va ovoz dastur ichida yaratiladi (begona o'yindan hech narsa olinmaydi).
+QR = MQ_QORA
+
+
+def _a(c, al=255):
+    return tuple(c[:3]) + ((c[3],) if len(c) == 4 else (al,))
+
+
+def _yulduz_l(cx, cy, r, ich, n=5, burchak=0.0):
+    """Mahalliy koordinatalarda yulduz uchlari."""
+    return [(cx + (r if i % 2 == 0 else r * ich) * math.cos(burchak + math.pi * i / n - math.pi / 2),
+             cy + (r if i % 2 == 0 else r * ich) * math.sin(burchak + math.pi * i / n - math.pi / 2))
+            for i in range(n * 2)]
+
+
+class _Chiz:
+    """Kichik rasm (sprayt) chizuvchi: mahalliy birliklarda (u — piksel/birlik).
+    3 barobar katta chizib, keyin kichraytiriladi — chiziqlar silliq chiqadi."""
+    SS = 3
+
+    def __init__(s, w, h, u):
+        s.w, s.h, s.u, s.k = w, h, u, u * s.SS
+        s.img = Image.new("RGBA", (max(2, round(w * s.k)), max(2, round(h * s.k))), (0, 0, 0, 0))
+        s.d = ImageDraw.Draw(s.img)
+        s.ch = max(2, round(2.6 * s.k))
+        s.ox = s.oy = 0.0
+
+    def P(s, x, y):
+        return ((x + s.ox) * s.k, (y + s.oy) * s.k)
+
+    def B(s, x0, y0, x1, y1):
+        a, b = s.P(x0, y0), s.P(x1, y1)
+        return [a[0], a[1], max(a[0] + 1, b[0]), max(a[1] + 1, b[1])]
+
+    def _o(s, ol):
+        return (_a(QR), s.ch) if ol else (None, 0)
+
+    def el(s, x0, y0, x1, y1, c, ol=True):
+        o, w = s._o(ol)
+        s.d.ellipse(s.B(x0, y0, x1, y1), fill=_a(c), outline=o, width=w)
+
+    def doira(s, cx, cy, r, c, ol=True):
+        s.el(cx - r, cy - r, cx + r, cy + r, c, ol)
+
+    def rr(s, x0, y0, x1, y1, rad, c, ol=True):
+        o, w = s._o(ol)
+        rad = min(rad, (x1 - x0) / 2, (y1 - y0) / 2)
+        s.d.rounded_rectangle(s.B(x0, y0, x1, y1), radius=max(0, rad * s.k), fill=_a(c), outline=o, width=w)
+
+    def pg(s, pts, c, ol=True):
+        o, w = s._o(ol)
+        s.d.polygon([s.P(x, y) for x, y in pts], fill=_a(c), outline=o, width=w)
+
+    def ln(s, pts, c, w, ol=True):
+        P = [s.P(x, y) for x, y in pts]
+        wk = w * s.k
+        qatlam = ([(QR, wk + 2 * s.ch)] if ol else []) + [(c, wk)]
+        for rang, en in qatlam:
+            s.d.line(P, fill=_a(rang), width=max(1, round(en)), joint="curve")
+            for px, py in (P[0], P[-1]):
+                r = en / 2
+                s.d.ellipse([px - r, py - r, px + r, py + r], fill=_a(rang))
+
+    def yoy(s, x0, y0, x1, y1, a0, a1, c, w):
+        s.d.arc(s.B(x0, y0, x1, y1), a0, a1, fill=_a(c), width=max(1, round(w * s.k)))
+
+    def siluet(s, shakllar, c):
+        """Bir nechta shakl — bitta yaxlit tana (ichki chegara chiziqlarisiz)."""
+        e0 = s.ch / s.k
+        for i in range(2):
+            e = e0 if i == 0 else 0
+            for sh in shakllar:
+                x0, y0, x1, y1 = sh[1:5]
+                b = s.B(x0 - e, y0 - e, x1 + e, y1 + e)
+                rang = _a(QR) if i == 0 else _a(c)
+                if sh[0] == "el":
+                    s.d.ellipse(b, fill=rang)
+                else:
+                    s.d.rounded_rectangle(b, radius=(sh[5] + e) * s.k, fill=rang)
+
+    def tayyor(s):
+        return s.img.resize((max(1, round(s.w * s.u)), max(1, round(s.h * s.u))), Image.LANCZOS)
+
+
+# ------------------------------------------------------------ askarlar (himoyachilar)
+ASKAR_TURLARI = ["robot", "ritsar", "mushuk", "sehrgar", "kosmonavt", "ayiq"]
+ASKAR_OQI = {"robot": "shar", "ritsar": "kamon", "mushuk": "shuriken", "sehrgar": "yulduz",
+             "kosmonavt": "lazer", "ayiq": "yadro"}
+ASKAR_RANGLARI = [(37, 99, 235), (220, 38, 38), (22, 163, 74), (147, 51, 234), (234, 88, 12),
+                  (219, 39, 119), (8, 145, 178), (202, 138, 4)]
+_KUL, _KUL2, _JIGAR = (148, 163, 184), (71, 85, 105), (146, 90, 40)
+
+
+def askar_sprayt(tur, rang, u, urug=0):
+    """Himoyachi askar (o'ngga qaraydi).
+    Qaytaradi: (rasm, (oyoq_x, oyoq_y) piksel, (o'q_x, o'q_y) piksel — oyoqqa nisbatan)."""
+    rnd = random.Random(urug)
+    c = _Chiz(134, 142, u)
+    toq, och = _toqroq(rang, .35), _ochroq(rang, .45)
+    teri = rnd.choice([(255, 214, 170), (241, 194, 150), (224, 172, 125), (198, 140, 100)])
+    if tur == "robot":
+        for x in (38, 60):
+            c.rr(x, 100, x + 14, 126, 4, _KUL)
+        c.rr(31, 120, 57, 136, 7, toq); c.rr(57, 120, 83, 136, 7, toq)
+        c.rr(14, 64, 28, 96, 7, toq)
+        c.rr(26, 58, 90, 108, 14, rang)
+        c.doira(58, 83, 11, och)
+        c.ln([(52, 83), (64, 83)], QR, 3, ol=False); c.ln([(58, 77), (58, 89)], QR, 3, ol=False)
+        c.ln([(58, 16), (58, 5)], _KUL, 3); c.doira(58, 5, 5, (255, 80, 80))
+        c.doira(31, 36, 5, _KUL); c.doira(85, 36, 5, _KUL)
+        c.rr(32, 14, 84, 58, 13, rang)
+        c.rr(38, 24, 78, 47, 9, (30, 41, 59))
+        for x in (50, 67):
+            c.el(x - 5, 29, x + 5, 42, (90, 240, 255), ol=False)
+        c.yoy(46, 40, 70, 52, 30, 150, (90, 240, 255), 2)
+        c.rr(74, 70, 116, 88, 7, _KUL)
+        c.rr(110, 66, 124, 92, 4, _KUL2)
+        muz = (126, 79)
+    elif tur == "ritsar":
+        for x in (40, 60):
+            c.rr(x, 100, x + 13, 126, 4, _KUL)
+        c.el(33, 120, 57, 136, _KUL2); c.el(55, 120, 79, 136, _KUL2)
+        c.pg([(30, 62), (86, 62), (94, 112), (22, 112)], rang)
+        c.rr(26, 94, 90, 102, 3, (120, 72, 20))
+        c.doira(58, 98, 4.5, (250, 204, 21))
+        c.el(54, 0, 92, 20, rang)
+        c.el(28, 10, 88, 70, (226, 232, 240))
+        c.rr(38, 32, 78, 60, 11, teri)
+        c.rr(32, 25, 84, 34, 3, _KUL)
+        c.doira(51, 44, 3.6, QR, ol=False); c.doira(67, 44, 3.6, QR, ol=False)
+        c.yoy(50, 42, 68, 56, 20, 160, QR, 2.2)
+        c.pg([(6, 64), (36, 64), (36, 92), (21, 106), (6, 92)], och)
+        c.ln([(21, 70), (21, 96)], rang, 4, ol=False); c.ln([(10, 80), (32, 80)], rang, 4, ol=False)
+        c.rr(68, 76, 116, 84, 3, _JIGAR)
+        c.ln([(110, 60), (118, 80), (110, 100)], (120, 72, 20), 4)
+        c.ln([(110, 60), (103, 80), (110, 100)], (240, 240, 240), 1.4, ol=False)
+        c.doira(76, 82, 7, teri)
+        muz = (122, 80)
+    elif tur == "mushuk":
+        mo = rnd.choice([(251, 146, 60), (156, 163, 175), (245, 245, 245), (150, 105, 75)])
+        kost = (51, 65, 85)
+        c.ln([(32, 112), (12, 100), (14, 78)], mo, 8)
+        c.el(38, 116, 58, 136, mo); c.el(60, 116, 80, 136, mo)
+        c.el(30, 66, 86, 124, kost)
+        c.rr(31, 92, 85, 100, 3, rang, ol=False)
+        c.pg([(28, 40), (6, 30), (10, 46)], rang); c.pg([(28, 46), (8, 54), (16, 60)], rang)
+        c.pg([(30, 36), (28, 6), (54, 22)], mo); c.pg([(86, 36), (88, 6), (62, 22)], mo)
+        c.el(24, 16, 92, 74, mo)
+        c.pg([(34, 26), (33, 13), (44, 21)], (255, 160, 180), ol=False)
+        c.pg([(82, 26), (83, 13), (72, 21)], (255, 160, 180), ol=False)
+        c.rr(24, 35, 92, 52, 7, rang)
+        c.el(44, 37, 56, 51, OQ); c.el(62, 37, 74, 51, OQ)
+        c.doira(52, 44, 3.4, QR, ol=False); c.doira(70, 44, 3.4, QR, ol=False)
+        c.pg([(55, 56), (63, 56), (59, 61)], (255, 120, 150), ol=False)
+        c.yoy(52, 56, 60, 65, 0, 180, QR, 1.8); c.yoy(58, 56, 66, 65, 0, 180, QR, 1.8)
+        for dy in (-3, 2):
+            c.ln([(70, 60 + dy / 2), (88, 58 + dy)], QR, 1.1, ol=False)
+            c.ln([(46, 60 + dy / 2), (30, 58 + dy)], QR, 1.1, ol=False)
+        c.ln([(76, 86), (102, 76)], kost, 9)
+        c.doira(104, 75, 7, mo)
+        c.pg(_yulduz_l(115, 67, 10, .35, 4), (203, 213, 225))
+        c.doira(115, 67, 2, _KUL2, ol=False)
+        muz = (116, 68)
+    elif tur == "sehrgar":
+        to = _toqroq(rang, .3)
+        c.pg([(38, 60), (78, 60), (98, 136), (16, 136)], rang)
+        for x, y in [(36, 112), (76, 124), (58, 100)]:
+            c.pg(_yulduz_l(x, y, 6, .45), (253, 224, 71), ol=False)
+        c.el(38, 32, 80, 66, teri)
+        c.pg([(40, 54), (78, 54), (59, 98)], OQ)
+        c.doira(51, 46, 3.4, QR, ol=False); c.doira(67, 46, 3.4, QR, ol=False)
+        c.doira(60, 54, 4, (240, 160, 130))
+        c.pg([(30, 38), (88, 38), (72, 14), (64, 0), (54, 16)], to)
+        c.pg(_yulduz_l(60, 26, 6, .45), (253, 224, 71), ol=False)
+        c.el(20, 31, 98, 45, to)
+        c.ln([(78, 94), (112, 70)], (120, 72, 20), 4)
+        c.doira(80, 93, 7, teri)
+        c.pg(_yulduz_l(114, 66, 11, .45), (253, 224, 71))
+        muz = (118, 64)
+    elif tur == "kosmonavt":
+        oq = (241, 245, 249)
+        c.rr(16, 60, 36, 106, 7, (203, 213, 225))
+        for x in (38, 60):
+            c.rr(x, 100, x + 16, 128, 6, oq)
+        c.rr(33, 120, 58, 136, 7, rang); c.rr(57, 120, 82, 136, 7, rang)
+        c.rr(28, 58, 88, 110, 16, oq)
+        c.rr(44, 70, 72, 90, 4, rang)
+        for i, cc in enumerate([(250, 204, 21), (34, 197, 94), (239, 68, 68)]):
+            c.doira(50 + i * 8, 80, 2.8, cc, ol=False)
+        c.ln([(78, 18), (88, 5)], _KUL, 2.5); c.doira(88, 5, 4.5, (239, 68, 68))
+        c.doira(58, 36, 30, oq)
+        c.el(39, 20, 79, 54, teri, ol=False)
+        c.doira(51, 36, 3.6, QR, ol=False); c.doira(67, 36, 3.6, QR, ol=False)
+        c.yoy(50, 36, 68, 48, 20, 160, QR, 2.2)
+        c.el(38, 19, 80, 55, (125, 211, 252, 95))
+        c.yoy(42, 23, 72, 48, 200, 250, (255, 255, 255, 210), 3)
+        c.rr(74, 74, 112, 88, 6, _KUL2); c.rr(108, 72, 122, 90, 4, rang)
+        c.doira(78, 84, 7, oq)
+        muz = (124, 81)
+    else:  # ayiq
+        mo = rnd.choice([(161, 98, 58), (205, 140, 85), (120, 80, 50), (235, 235, 228)])
+        mo2 = _ochroq(mo, .4)
+        c.el(14, 60, 72, 128, mo)
+        c.el(26, 78, 60, 122, mo2, ol=False)
+        c.el(16, 118, 42, 136, mo)
+        c.doira(22, 22, 10, mo); c.doira(66, 22, 10, mo)
+        c.doira(22, 22, 5, mo2, ol=False); c.doira(66, 22, 5, mo2, ol=False)
+        c.el(12, 14, 76, 72, mo)
+        c.rr(14, 13, 74, 27, 7, rang)
+        c.el(31, 44, 61, 67, mo2)
+        c.el(40, 44, 52, 52, QR, ol=False)
+        c.doira(34, 37, 3.6, QR, ol=False); c.doira(56, 37, 3.6, QR, ol=False)
+        c.yoy(40, 52, 52, 63, 20, 160, QR, 2)
+        c.rr(60, 86, 120, 112, 12, _KUL2)
+        c.rr(114, 82, 128, 116, 4, (51, 65, 85))
+        c.ln([(72, 88), (72, 110)], (250, 204, 21), 3, ol=False)
+        c.doira(80, 120, 15, _JIGAR); c.doira(80, 120, 5, (250, 204, 21))
+        c.doira(64, 96, 8, mo)
+        muz = (130, 99)
+    return c.tayyor(), (60 * u, 136 * u), ((muz[0] - 60) * u, (muz[1] - 136) * u)
+
+
+def oq_sprayt(tur, rang, u):
+    """O'q (snaryad) rasmi; markazi — rasm o'rtasi."""
+    c = _Chiz(48, 40, u)
+    och = _ochroq(rang, .5)
+    if tur == "shar":
+        c.doira(24, 20, 17, och + (90,), ol=False)
+        c.doira(24, 20, 10, (165, 243, 252))
+        c.doira(21, 17, 4, OQ, ol=False)
+    elif tur == "kamon":
+        c.ln([(4, 20), (34, 20)], _JIGAR, 3)
+        c.pg([(32, 13), (45, 20), (32, 27)], (203, 213, 225))
+        c.pg([(2, 13), (12, 20), (2, 27), (8, 20)], rang)
+    elif tur == "shuriken":
+        c.pg(_yulduz_l(24, 20, 15, .33, 4), (203, 213, 225))
+        c.doira(24, 20, 3, _KUL2, ol=False)
+    elif tur == "yulduz":
+        c.doira(24, 20, 17, (253, 224, 71, 80), ol=False)
+        c.pg(_yulduz_l(24, 20, 14, .45), (253, 224, 71))
+    elif tur == "lazer":
+        c.rr(0, 13, 48, 27, 7, rang + (150,), ol=False)
+        c.rr(4, 16, 44, 24, 4, och, ol=False)
+        c.rr(10, 18, 38, 22, 2, OQ, ol=False)
+    else:  # yadro (to'p o'qi)
+        c.doira(24, 20, 12, (30, 41, 59))
+        c.doira(20, 16, 4, (148, 163, 184), ol=False)
+    return c.tayyor()
+
+
+# ------------------------------------------------------------ maxluqlar (Xatojonlar)
+MAXLUQ_RANGLARI = [(132, 204, 22), (74, 222, 128), (168, 85, 247), (45, 212, 191), (251, 146, 60),
+                   (244, 114, 182), (96, 165, 250), (234, 179, 8), (163, 177, 120), (129, 140, 248)]
+
+
+def maxluq_turi(rnd, boss=False, eski=None):
+    """Tasodifiy maxluq: rang, shakl, ko'zlar, shox/antenna, og'iz... — har safar boshqacha."""
+    for _ in range(20):
+        p = dict(rang=rnd.choice(MAXLUQ_RANGLARI), shakl=rnd.choice(["dumaloq", "tomchi", "kvadrat", "nok"]),
+                 koz=rnd.choice([1, 2, 2, 3]), tepa=rnd.choice(["shox", "antenna", "tikan", "soch", "yoq"]),
+                 ogiz=rnd.choice(["tish", "bitta", "zigzag"]), dog=rnd.random() < .5, yamoq=rnd.random() < .45,
+                 qovoq=rnd.random() < .4, koz_r=rnd.uniform(9.5, 12.5), boss=boss)
+        if not eski or (p["rang"], p["shakl"]) != (eski["rang"], eski["shakl"]):
+            break
+    if boss:
+        p["rang"] = _toqroq(p["rang"], .15)
+    p["top"] = {"dumaloq": 24, "tomchi": 6, "kvadrat": 22, "nok": 4}[p["shakl"]]
+    return p
+
+
+def maxluq_sprayt(p, u, faza=0.0, holat="yur"):
+    """Maxluq (chapga yuradi). holat: "yur" yoki "qorq" (qo'rqqan). Oyoq nuqtasi: (70, 180) * u."""
+    c = _Chiz(140, 186, u)
+    c.oy = 22
+    rang = p["rang"]
+    toq, och = _toqroq(rang, .3), _ochroq(rang, .35)
+    c.el(24, 150, 116, 164, (0, 0, 0, 55), ol=False)
+    for i, x in enumerate((50, 90)):
+        lift = -8 * max(0.0, math.sin(faza * 2 * math.pi + i * math.pi))
+        c.rr(x - 8, 126 + lift, x + 8, 150 + lift, 6, toq)
+        c.el(x - 15, 144 + lift, x + 11, 158 + lift, toq)
+    c.oy = 22 - 3 * abs(math.sin(faza * 2 * math.pi))
+    top = p["top"]
+    shakl = p["shakl"]
+    if shakl == "dumaloq":
+        sh, ey = [("el", 16, 24, 124, 148)], 52
+    elif shakl == "tomchi":
+        sh, ey = [("el", 28, 6, 112, 84), ("el", 16, 40, 124, 148)], 42
+    elif shakl == "kvadrat":
+        sh, ey = [("rr", 18, 22, 122, 148, 32)], 52
+    else:
+        sh, ey = [("el", 34, 4, 106, 72), ("el", 12, 48, 128, 148)], 36
+    tepa = p["tepa"]
+    if tepa == "shox":
+        for s_ in (-1, 1):
+            bx = 70 + s_ * 24
+            c.pg([(bx - 9, top + 16), (bx + 9, top + 14), (bx + s_ * 12, top - 14)], (254, 243, 199))
+    elif tepa == "antenna":
+        for s_ in (-1, 1):
+            c.ln([(70 + s_ * 12, top + 10), (70 + s_ * 24, top - 10)], toq, 3)
+            c.doira(70 + s_ * 24, top - 12, 6, (250, 204, 21))
+    elif tepa == "tikan":
+        for k in range(3):
+            x = 48 + k * 22
+            c.pg([(x - 10, top + 16), (x + 10, top + 16), (x, top - 12 + (6 if k != 1 else 0))], toq)
+    elif tepa == "soch":
+        for k in range(-2, 3):
+            c.ln([(70 + k * 6, top + 10), (70 + k * 12, top - 10 + abs(k) * 3)], toq, 4)
+    c.siluet(sh, rang)
+    c.yoy(24, top + 8, 116, 146, 200, 245, (255, 255, 255, 130), 5)
+    if p["dog"]:
+        for x, y, r in [(32, 112, 7), (108, 96, 5), (100, 126, 8), (40, 134, 5)]:
+            c.doira(x, y, r, toq, ol=False)
+    if p["yamoq"]:
+        c.rr(88, ey + 30, 110, ey + 48, 3, och)
+        for k in range(4):
+            c.ln([(91 + k * 6, ey + 27), (91 + k * 6, ey + 51)], QR, 1.3, ol=False)
+    n = p["koz"]
+    r0 = p["koz_r"] * (1.3 if n == 1 else 1) * (1.18 if holat == "qorq" else 1)
+    xs = {1: [70], 2: [53, 87], 3: [45, 70, 95]}[n]
+    for i, x in enumerate(xs):
+        y = ey - (7 if n == 3 and i == 1 else 0)
+        c.el(x - r0, y - r0 * 1.1, x + r0, y + r0 * 1.1, OQ)
+        pr = r0 * (.3 if holat == "qorq" else .48)
+        c.doira(x - r0 * .32, y + r0 * .12, pr, QR, ol=False)
+        c.doira(x - r0 * .32 - pr * .35, y + r0 * .12 - pr * .4, max(.8, pr * .35), OQ, ol=False)
+        if p["qovoq"] and holat != "qorq":
+            c.d.chord(c.B(x - r0, y - r0 * 1.1, x + r0, y + r0 * 1.1), 180, 360, fill=_a(toq), outline=_a(QR),
+                      width=c.ch)
+        if p["boss"]:
+            sg = 0 if n == 1 else (1 if x < 70 else -1)
+            c.ln([(x - r0 - 2, y - r0 * 1.3 - 5 * sg - 4), (x + r0 + 2, y - r0 * 1.3 + 5 * sg - 4)], QR, 4.5,
+                 ol=False)
+    my = ey + p["koz_r"] * 1.1 + 18 + (4 if n == 1 else 0)
+    if holat == "qorq":
+        c.el(61, my - 7, 79, my + 11, (120, 20, 40))
+    elif p["ogiz"] == "tish":
+        c.d.chord(c.B(46, my - 14, 94, my + 12), 0, 180, fill=_a((120, 20, 40)), outline=_a(QR), width=c.ch)
+        for x in (56, 68, 80):
+            c.pg([(x - 4, my + 1), (x + 4, my + 1), (x, my + 7)], OQ, ol=False)
+    elif p["ogiz"] == "bitta":
+        c.yoy(50, my - 14, 90, my + 8, 20, 160, QR, 3)
+        c.rr(64, my + 5, 72, my + 13, 2, OQ)
+    else:
+        c.ln([(48 + k * 9, my + (4 if k % 2 else -3)) for k in range(6)], QR, 2.6, ol=False)
+    if p["boss"]:
+        c.pg([(44, top + 10), (44, top - 16), (57, top - 4), (70, top - 21), (83, top - 4), (96, top - 16),
+              (96, top + 10)], (250, 204, 21))
+        for x, cc in ((57, (239, 68, 68)), (70, (59, 130, 246)), (83, (34, 197, 94))):
+            c.doira(x, top + 3, 3.5, cc, ol=False)
+    if holat == "qorq":
+        c.pg([(114, ey - 22), (108, ey - 8), (120, ey - 8)], (125, 211, 252), ol=False)
+        c.doira(114, ey - 7, 6, (125, 211, 252), ol=False)
+    return c.tayyor()
+
+
+# ------------------------------------------------------------ maydon, matnlar, misollar
+HIMOYA_TEMALAR = [
+    dict(nom="yoz", osmon=((96, 190, 255), (196, 236, 255)), yo1=(124, 204, 84), yo2=(104, 186, 70),
+         tepalik=(86, 168, 72), tuproq=(120, 82, 46), bezak="gul"),
+    dict(nom="kuz", osmon=((255, 178, 110), (255, 226, 175)), yo1=(190, 184, 82), yo2=(172, 164, 66),
+         tepalik=(206, 118, 52), tuproq=(122, 76, 40), bezak="barg"),
+    dict(nom="qish", osmon=((130, 175, 235), (215, 232, 255)), yo1=(236, 244, 252), yo2=(214, 228, 245),
+         tepalik=(250, 252, 255), tuproq=(120, 140, 170), bezak="qor"),
+    dict(nom="tun", osmon=((22, 26, 74), (70, 58, 140)), yo1=(62, 124, 92), yo2=(52, 108, 80),
+         tepalik=(38, 78, 66), tuproq=(40, 52, 50), bezak="chiroq"),
+    dict(nom="chol", osmon=((255, 160, 90), (255, 220, 150)), yo1=(234, 200, 124), yo2=(220, 184, 108),
+         tepalik=(214, 140, 80), tuproq=(150, 100, 60), bezak="tosh"),
+]
+
+HTIL = {
+    "uz": dict(sarlavha="RAQAMLAR JANGI!", daraja="{n}-DARAJA", boss="BOSS!", boss2="Kuchli maxluq keldi!",
+               galaba="G'ALABA!", galaba2="Bog' himoya qilindi!", kirish="Misolni yech — askar o'q uzadi!",
+               izoh="daraja • {n} ta misol", qism="{k}-qism", obuna="Obuna bo'ling: {u}",
+               darajalar=["Oson boshlaymiz!", "Qiyinroq!", "Yana qiyinroq!", "Juda qiyin!", "Eng qiyin daraja!"]),
+    "en": dict(sarlavha="NUMBER BATTLE!", daraja="LEVEL {n}", boss="BOSS!", boss2="A strong monster is coming!",
+               galaba="VICTORY!", galaba2="The garden is safe!", kirish="Solve it — the soldier fires!",
+               izoh="levels • {n} problems", qism="Part {k}", obuna="Subscribe: {u}",
+               darajalar=["Easy start!", "Harder!", "Even harder!", "Very hard!", "Hardest level!"]),
+}
+
+# Qiyinlik: har bir video darajasi (1..5) bazaning qaysi darajalaridan olinadi
+HIMOYA_QIYINLIK = {
+    "oson": [(1,), (1, 2), (2,), (2, 3), (3, 4)],
+    "orta": [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10)],
+    "qiyin": [(4, 5), (6,), (7, 8), (8, 9), (9, 10)],
+}
+
+
+def himoya_misollari(har_daraja=4, qiyinlik="orta"):
+    """5 daraja, har birida har_daraja ta misol (oxirgisi — BOSS, eng qiyini). Takrorlanmaydi."""
+    try:
+        baza = baza_oqi()
+    except Exception:  # noqa
+        baza = {}
+    xarita = HIMOYA_QIYINLIK.get(qiyinlik, HIMOYA_QIYINLIK["orta"])
+    ishlatilgan, natija = set(), []
+    for L, bd in enumerate(xarita, 1):
+        ms = []
+        for k in range(har_daraja):
+            boss = k == har_daraja - 1
+            d = bd[-1] if boss else bd[min(len(bd) - 1, k * len(bd) // max(1, har_daraja - 1))]
+            r = None
+            for _ in range(200):
+                q = random.choice(baza[d]) if baza.get(d) else tasodifiy_misol(d)
+                try:
+                    r = misolni_tahlil(q)
+                except Exception:  # noqa
+                    r = None
+                if r and r[0] not in ishlatilgan and len(r[0]) <= 15:
+                    break
+            r = r or ("2 + 2", 4)
+            ishlatilgan.add(r[0])
+            ms.append(r)
+        ms[:-1] = sorted(ms[:-1], key=lambda x: (qiyinlik_(x), x[1]))
+        natija.append((L, ms))
+    return natija
+
+
+def qiyinlik_(x):
+    return qiyinlik(*x)
+
+
+def _hl():
+    """Himoya maydoni joylashuvi (mantiqiy koordinatalar)."""
+    if not R.shorts:
+        return dict(y0=104, lh=121, def_x=100, sc_a=1.0, sc_m=1.0, m_start=1420, m_stop=920, m_creep=760,
+                    font=40, board_max=470, uchish=1800, devor=36, taxta="old",
+                    daraja=(18, 10, 214, 56), ball=(1066, 10, 1262, 56), kanal=(640, 33), shrift=27, kanal_ol=34)
+    return dict(y0=330, lh=170, def_x=84, sc_a=1.15, sc_m=1.25, m_start=880, m_stop=545, m_creep=475,
+                font=48, board_max=420, uchish=1200, devor=20, taxta="tepa",
+                daraja=(24, 126, 300, 190), ball=(436, 126, 696, 190), kanal=(360, 58), shrift=36, kanal_ol=44)
+
+
+class _HSahna:
+    """Himoya videosi sahnasi: fon, askarlar, maxluq, o'qlar va effektlarni bitta kadrga yig'adi."""
+
+    def __init__(s, shorts, tema, til):
+        rejim(shorts)
+        s.L = _hl()
+        s.T = HTIL[til]
+        s.tema = tema
+        s.fon = s._fon()
+        s.askar = []
+        s.m = None
+
+    def oyoq(s, i):
+        L = s.L
+        return L["y0"] + L["lh"] * (i + .5) + L["lh"] * .36
+
+    # --- fon (bir marta chiziladi)
+    def _fon(s):
+        L, t = s.L, s.tema
+        rnd = random.Random()
+        img = Image.new("RGB", (R.W, R.H))
+        d = ImageDraw.Draw(img)
+        y0, lh = L["y0"], L["lh"]
+        y1 = y0 + 5 * lh
+        a, b = t["osmon"]
+        for yy in range(z(y0) + 1):
+            f = yy / max(1, z(y0))
+            d.line([(0, yy), (R.W, yy)], fill=tuple(int(a[i] + (b[i] - a[i]) * f) for i in range(3)))
+        if t["nom"] == "tun":
+            for _ in range(40):
+                x, y = rnd.uniform(0, R.LW), rnd.uniform(4, y0 - 20)
+                r = rnd.uniform(1, 2.6)
+                d.ellipse([z(x - r), z(y - r), z(x + r), z(y + r)], fill=(255, 255, 230))
+            mx, my = R.LW * .82, y0 * .42
+            d.ellipse([z(mx - 26), z(my - 26), z(mx + 26), z(my + 26)], fill=(255, 248, 210))
+            d.ellipse([z(mx - 14), z(my - 30), z(mx + 34), z(my + 18)], fill=a)
+        else:
+            mx, my = R.LW * .8, y0 * .4
+            d.ellipse([z(mx - 40), z(my - 40), z(mx + 40), z(my + 40)], fill=_ochroq(b, .5))
+            d.ellipse([z(mx - 28), z(my - 28), z(mx + 28), z(my + 28)], fill=(255, 236, 120))
+        for k in range(7):
+            cx = R.LW * k / 6 + rnd.uniform(-60, 60)
+            r = rnd.uniform(60, 110) * (1.4 if R.shorts else 1)
+            d.ellipse([z(cx - r * 1.7), z(y0 - r * .5), z(cx + r * 1.7), z(y0 + r)], fill=t["tepalik"])
+        for i in range(5):
+            rang = t["yo1"] if i % 2 == 0 else t["yo2"]
+            d.rectangle([0, z(y0 + i * lh), R.W, z(y0 + (i + 1) * lh)], fill=rang)
+            d.line([(0, z(y0 + i * lh)), (R.W, z(y0 + i * lh))], fill=_toqroq(rang, .12), width=z(3))
+        d.rectangle([0, z(y1), R.W, R.H], fill=t["tuproq"])
+        d.line([(0, z(y1)), (R.W, z(y1))], fill=_toqroq(t["tuproq"], .3), width=z(4))
+        # bezaklar
+        for i in range(5):
+            rang = t["yo1"] if i % 2 == 0 else t["yo2"]
+            for _ in range(14 if not R.shorts else 8):
+                x = rnd.uniform(L["def_x"] + 80, R.LW - 12)
+                y = y0 + i * lh + rnd.uniform(.12, .9) * lh
+                s._bezak(d, x, y, t["bezak"], rnd, rang)
+        # askar turadigan joylar
+        for i in range(5):
+            fy = s.oyoq(i)
+            rang = _toqroq(t["yo1"] if i % 2 == 0 else t["yo2"], .18)
+            w = 54 * L["sc_a"]
+            d.ellipse([z(L["def_x"] - w), z(fy - 12 * L["sc_a"]), z(L["def_x"] + w), z(fy + 10 * L["sc_a"])],
+                      fill=rang)
+        # chapdagi bog' devori
+        dv = L["devor"]
+        yog, yog2 = (196, 134, 72), (150, 96, 50)
+        d.rectangle([0, z(y0 - 10), z(dv), z(y1)], fill=yog)
+        for k in range(int(5 * lh // 30) + 1):
+            yy = y0 - 10 + k * 30
+            d.line([(0, z(yy)), (z(dv), z(yy))], fill=yog2, width=z(3))
+        d.line([(z(dv), z(y0 - 10)), (z(dv), z(y1))], fill=QR, width=z(3))
+        return img
+
+    def _bezak(s, d, x, y, tur, rnd, fon_rang):
+        ot = _toqroq(fon_rang, .22)
+        for k in (-1, 0, 1):
+            d.line([(z(x + k * 4), z(y)), (z(x + k * 6), z(y - 9 + abs(k) * 3))], fill=ot, width=z(2))
+        if rnd.random() < .5:
+            return
+        x += rnd.uniform(-14, 14)
+        if tur == "gul":
+            rr_ = rnd.choice([(255, 255, 255), (250, 204, 21), (244, 114, 182), (248, 113, 113)])
+            for k in range(5):
+                a = k * 2 * math.pi / 5
+                px, py = x + 4.5 * math.cos(a), y + 4.5 * math.sin(a)
+                d.ellipse([z(px - 3.6), z(py - 3.6), z(px + 3.6), z(py + 3.6)], fill=rr_)
+            d.ellipse([z(x - 2.6), z(y - 2.6), z(x + 2.6), z(y + 2.6)], fill=(250, 204, 21))
+        elif tur == "barg":
+            rr_ = rnd.choice([(234, 88, 12), (220, 38, 38), (202, 138, 4)])
+            d.ellipse([z(x - 7), z(y - 3.5), z(x + 7), z(y + 3.5)], fill=rr_)
+        elif tur == "qor":
+            d.ellipse([z(x - 10), z(y - 4), z(x + 10), z(y + 4)], fill=(255, 255, 255))
+            d.ellipse([z(x - 6), z(y - 1), z(x + 8), z(y + 4)], fill=(203, 220, 240))
+        elif tur == "chiroq":
+            d.ellipse([z(x - 5), z(y - 5), z(x + 5), z(y + 5)], fill=_ochroq(fon_rang, .25))
+            d.ellipse([z(x - 2.2), z(y - 2.2), z(x + 2.2), z(y + 2.2)], fill=(254, 240, 138))
+        else:
+            d.ellipse([z(x - 8), z(y - 5), z(x + 8), z(y + 4)], fill=(168, 162, 158))
+            d.ellipse([z(x - 5), z(y - 4), z(x + 2), z(y - 1)], fill=(214, 211, 209))
+
+    # --- qahramonlar
+    def saf(s, rnd):
+        """Yangi askarlar safi: 5 qatorga tasodifiy (har xil) askarlar."""
+        turlar = rnd.sample(ASKAR_TURLARI, 5)
+        ranglar = rnd.sample(ASKAR_RANGLARI, 5)
+        u = R.K * s.L["sc_a"]
+        s.askar = []
+        for tur, rang in zip(turlar, ranglar):
+            img, anc, muz = askar_sprayt(tur, rang, u, rnd.random())
+            s.askar.append(dict(tur=tur, img=img, anc=anc, muz=muz, oq=oq_sprayt(ASKAR_OQI[tur], rang, R.K * s.L["sc_a"] * 1.3)))
+
+    def maxluq(s, p):
+        sc = s.L["sc_m"] * (1.5 if p["boss"] else 1)
+        u = R.K * sc
+        yur = [maxluq_sprayt(p, u, k / 8) for k in range(8)]
+        qorq = maxluq_sprayt(p, u, 0, "qorq")
+        oq = Image.new("RGBA", qorq.size, (255, 255, 255, 0))
+        oq.putalpha(qorq.getchannel("A"))
+        oq = Image.blend(qorq, oq, .75)
+        s.m = dict(p=p, sc=sc, yur=yur, qorq=qorq, oq=oq, anc=(70 * u, 180 * u))
+
+    def muzzle(s, i):
+        a = s.askar[i]
+        return s.L["def_x"] + a["muz"][0] / R.K, s.oyoq(i) + a["muz"][1] / R.K
+
+    def maxluq_nishon(s, x, lane):
+        sc = s.m["sc"]
+        return x - 36 * sc, s.oyoq(lane) - 64 * sc
+
+    # --- kadr
+    def chiz(s, st, vaqt):
+        L = s.L
+        img = s.fon.copy()
+        d = ImageDraw.Draw(img)
+        s._hud(img, d, st)
+        for i, a in enumerate(s.askar):
+            bob = 2.2 * math.sin(2 * math.pi * (vaqt * 1.1 + i * .23))
+            x = L["def_x"] - 9 * st["tepki"][i]
+            y = s.oyoq(i) + bob + st["dy"][i]
+            if y < -40:
+                continue
+            img.paste(a["img"], (z(x) - round(a["anc"][0]), z(y) - round(a["anc"][1])), a["img"])
+        m = st.get("m")
+        if m:
+            s._maxluq_chiz(img, d, m)
+        for o in st["oqlar"]:
+            sp = s.askar[o["lane"]]["oq"]
+            if o.get("aylan"):
+                sp = sp.rotate(o["aylan"], resample=Image.BICUBIC, expand=True)
+            img.paste(sp, (z(o["x"]) - sp.width // 2, z(o["y"]) - sp.height // 2), sp)
+        for e in st["eff"]:
+            s._effekt(img, d, e)
+        return img
+
+    def _hud(s, img, d, st):
+        L = s.L
+        x0, y0, x1, y1 = L["daraja"]
+        d.rounded_rectangle([z(x0), z(y0), z(x1), z(y1)], radius=z((y1 - y0) / 2), fill=QR, outline=OQ, width=z(3))
+        matn(d, (x0 + x1) / 2, (y0 + y1) / 2 + 1, s.T["daraja"].format(n=st["daraja"]), L["shrift"], MQ_SARIQ)
+        x0, y0, x1, y1 = L["ball"]
+        d.rounded_rectangle([z(x0), z(y0), z(x1), z(y1)], radius=z((y1 - y0) / 2), fill=QR, outline=OQ, width=z(3))
+        cy = (y0 + y1) / 2
+        r = (y1 - y0) * .34
+        d.polygon(_yulduz_shakl(x0 + 18 + r, cy, r, r * .45, 5), fill=MQ_SARIQ)
+        matn(d, (x0 + 36 + 2 * r + x1) / 2, cy + 1, f"{st['ball']} / {st['jami']}", L["shrift"], OQ)
+        if kanal_bor():
+            cx, cy = L["kanal"]
+            ko = L["kanal_ol"]
+            sn, su = ko * .6, ko * .5
+            nom, user = KANAL["nomi"][:28], KANAL["user"][:28]
+            w = ko + 14 + (d.textlength(nom, font=F(sn)) / R.K if nom else 0) + \
+                (12 + d.textlength(user, font=F(su)) / R.K if user else 0)
+            h = ko / 2 + 6
+            d.rounded_rectangle([z(cx - w / 2 - 14), z(cy - h), z(cx + w / 2 + 14), z(cy + h)], radius=z(h),
+                                fill=QR)
+            kanal_qatori(img, cx, cy, ko, OQ, (203, 213, 225), sn, su)
+
+    def _maxluq_chiz(s, img, d, m):
+        L, M = s.L, s.m
+        sc = M["sc"]
+        lane = m["lane"]
+        fy = s.oyoq(lane)
+        x = m["x"]
+        if m.get("oq"):
+            sp = M["oq"]
+        elif m.get("holat") == "qorq":
+            sp = M["qorq"]
+        else:
+            sp = M["yur"][int(m.get("faza", 0) * 8) % 8]
+        ax, ay = M["anc"]
+        ol_ = m.get("olcham", 1.0)
+        if ol_ <= .02:
+            return
+        if ol_ < 1:
+            sp = sp.resize((max(1, int(sp.width * ol_)), max(1, int(sp.height * ol_))), Image.BILINEAR)
+            ax, ay = ax * ol_, ay * ol_
+        img.paste(sp, (z(x) - round(ax), z(fy) - round(ay)), sp)
+        if ol_ < 1:
+            return
+        # misol taxtachasi: Long — oldida (chapda), Shorts — boshidan yuqorida
+        boss = M["p"]["boss"]
+        s1 = f"{m['matn']} = "
+        s2 = str(m["javob"]) if m.get("javob") is not None else "?"
+        ol = sigdir(d, s1 + s2, L["font"] * (1.12 if boss else 1), L["board_max"] - 40)
+        w1 = d.textlength(s1, font=F(ol)) / R.K
+        w2 = d.textlength(s2, font=F(ol)) / R.K
+        bw, bh = w1 + w2 + ol * 1.0, ol * 1.6
+        tr = 28 if not R.shorts else 30
+        rang = M["p"]["rang"]
+        if L["taxta"] == "old":
+            bx1 = x - 58 * sc
+            bx0 = max(L["def_x"] + 90, bx1 - bw)
+            bx1 = bx0 + bw
+            bcy = max(fy - 112 * sc, 60 + bh / 2)
+            by0, by1 = bcy - bh / 2, bcy + bh / 2
+            tx = bx1 - 24
+            qy = fy - 70 * sc
+            d.line([(z(x - 46 * sc), z(fy - 82 * sc)), (z(tx), z(qy))], fill=QR, width=z(13 * sc + 4))
+            d.line([(z(x - 46 * sc), z(fy - 82 * sc)), (z(tx), z(qy))], fill=rang, width=z(13 * sc))
+            qollar = [qy]
+            halqa_x = bx0 - tr - 10
+        else:
+            tx = x - 30 * sc
+            bcx = min(max(tx, bw / 2 + 10), R.LW - bw / 2 - 2 * tr - 26)
+            by1 = fy - (182 - M["p"]["top"]) * sc
+            by0 = by1 - bh
+            bx0, bx1 = bcx - bw / 2, bcx + bw / 2
+            qy = fy - 60 * sc
+            qollar = [qy - 4, qy - 26 * sc]
+            halqa_x = bx1 + tr + 10
+        bcx = (bx0 + bx1) / 2
+        d.line([(z(tx), z(by1 - 4)), (z(tx), z(qy))], fill=QR, width=z(9 * sc + 3))
+        d.line([(z(tx), z(by1 - 4)), (z(tx), z(qy))], fill=(180, 120, 60), width=z(9 * sc))
+        d.rounded_rectangle([z(bx0 + 4), z(by0 + 6), z(bx1 + 4), z(by1 + 6)], radius=z(14), fill=(0, 0, 0))
+        d.rounded_rectangle([z(bx0), z(by0), z(bx1), z(by1)], radius=z(14), fill=(255, 248, 232),
+                            outline=(120, 72, 20), width=z(4))
+        cy = (by0 + by1) / 2 + 1
+        tx0 = bcx - (w1 + w2) / 2
+        matn(d, tx0, cy, s1, ol, MATN, anchor="lm")
+        if m.get("javob") is not None:
+            pop = m.get("pop", 1.0)
+            k = 1 + .35 * math.sin(math.pi * min(1, pop))
+            matn(d, tx0 + w1 + w2 / 2, cy, s2, ol * k, YASHIL)
+        else:
+            matn(d, tx0 + w1 + w2 / 2, cy, s2, ol, (225, 29, 72))
+        for hy in qollar:
+            r = 10 * sc
+            d.ellipse([z(tx - r), z(hy - r), z(tx + r), z(hy + r)], fill=rang, outline=QR, width=z(2.5))
+        if m.get("hp") is not None:
+            hx0, hx1 = bx0 + 8, bx1 - 8
+            d.rounded_rectangle([z(hx0), z(by0 - 24), z(hx1), z(by0 - 8)], radius=z(8), fill=QR)
+            if m["hp"] > 0:
+                d.rounded_rectangle([z(hx0 + 3), z(by0 - 21), z(hx0 + 3 + (hx1 - hx0 - 6) * m["hp"]), z(by0 - 11)],
+                                    radius=z(5), fill=(239, 68, 68))
+        if m.get("qolgan") is not None:
+            ulush = m["qolgan"] / m["taymer"]
+            rr_ = YASHIL if ulush > .5 else SARIQ if ulush > .25 else QIZIL
+            cx = halqa_x
+            d.ellipse([z(cx - tr), z(cy - tr), z(cx + tr), z(cy + tr)], fill=OQ, outline=QR, width=z(3))
+            d.arc([z(cx - tr + 5), z(cy - tr + 5), z(cx + tr - 5), z(cy + tr - 5)], -90, -90 + 360 * ulush,
+                  fill=rr_, width=z(6))
+            matn(d, cx, cy + 1, str(max(1, math.ceil(m["qolgan"] - 1e-9))), tr * 1.05, MATN)
+
+    def _effekt(s, img, d, e):
+        tur, age = e[0], e[-1]
+        sc = s.L["sc_a"]
+        if tur == "chaqnash":
+            _, x, y, _ = e
+            r = (10 + 26 * age / .1) * sc
+            d.polygon(_yulduz_shakl(x, y, r, r * .45, 8), fill=(255, 230, 80))
+            d.ellipse([z(x - r * .35), z(y - r * .35), z(x + r * .35), z(y + r * .35)], fill=OQ)
+        elif tur == "zarba":
+            _, x, y, _ = e
+            f = min(1, age / .25)
+            for k in range(8):
+                a = k * math.pi / 4 + .3
+                dd = (12 + 60 * f) * sc
+                r = 10 * (1 - f) * sc + 1
+                d.polygon(_yulduz_shakl(x + dd * math.cos(a), y + dd * math.sin(a), r, r * .4, 4),
+                          fill=(255, 255, 255) if k % 2 else (253, 224, 71))
+        elif tur == "puf":
+            _, x, y, kat, _ = e
+            f = min(1, age / .6)
+            k_ = s.m["sc"] / s.L["sc_m"] if s.m else 1
+            kat *= k_
+            for k in range(7):
+                a = k * 2 * math.pi / 7
+                dd = 34 * f * kat * sc
+                r = 34 * kat * sc * math.sin(math.pi * min(1, f * 1.25)) * (.8 + .2 * (k % 2))
+                if r > 1:
+                    cx, cy = x + dd * math.cos(a), y + dd * math.sin(a) * .8
+                    d.ellipse([z(cx - r), z(cy - r), z(cx + r), z(cy + r)], fill=(255, 255, 255),
+                              outline=(203, 213, 225), width=z(2))
+            for k in range(10):
+                a = k * 2 * math.pi / 10 + .2
+                dd = (40 + 130 * f) * kat * sc
+                r = 13 * (1 - f) * kat * sc
+                if r > 1:
+                    rang = [(253, 224, 71), (244, 114, 182), (96, 165, 250), (74, 222, 128)][k % 4]
+                    d.polygon(_yulduz_shakl(x + dd * math.cos(a), y + dd * math.sin(a), r, r * .45, 5), fill=rang)
+        elif tur == "ball":
+            _, x, y, _ = e
+            f = min(1, age / .9)
+            ol = 46 * (1 - max(0, (f - .75) / .25))
+            if ol > 6:
+                _qavariq_matn(d, x, y - 80 * f, "+1", ol, rang=MQ_SARIQ, chuqur=4)
+        elif tur == "pufak":
+            _, lane, s_, _ = e
+            f = sakrash(min(1, age / .3))
+            if f <= .05:
+                return
+            ol = (40 if not R.shorts else 48) * f
+            w = d.textlength(s_, font=F(ol)) / R.K + ol * .9
+            h = ol * 1.45
+            cx = s.L["def_x"] + 70 * sc + w / 2
+            cy = max(h / 2 + 62, s.oyoq(lane) - 130 * sc)
+            d.polygon([(z(cx - w / 2 + 12), z(cy + h / 2 - 4)), (z(cx - w / 2 + 4), z(cy + h / 2 + 16)),
+                       (z(cx - w / 2 + 30), z(cy + h / 2 - 4))], fill=OQ, outline=QR, width=z(3))
+            d.rounded_rectangle([z(cx - w / 2), z(cy - h / 2), z(cx + w / 2), z(cy + h / 2)], radius=z(h / 2),
+                                fill=OQ, outline=QR, width=z(3))
+            d.line([(z(cx - w / 2 + 13), z(cy + h / 2 - 2)), (z(cx - w / 2 + 28), z(cy + h / 2 - 2))], fill=OQ,
+                   width=z(4))
+            matn(d, cx, cy + 1, s_, ol, YASHIL)
+
+    # --- ustki qatlamlar (kirish, daraja, boss, g'alaba)
+    def _parda(s, img, a):
+        return Image.blend(img, Image.new("RGB", img.size, (12, 10, 40)), max(0.0, min(1.0, a)))
+
+
+def _konvert(t, kir=.12, chiq=.15):
+    """0..1 vaqt bo'yicha paydo bo'lish/yo'qolish kuchi."""
+    return max(0.0, min(1.0, t / kir, (1 - t) / chiq))
+
+
+def _h_kirish(S, img, t, son_daraja, son_misol, seriya, qism):
+    T, cx, cy = S.T, R.LW / 2, R.LH / 2
+    img = S._parda(img, .62 * _konvert(t, .08, .1))
+    d = ImageDraw.Draw(img)
+    if t > .9:
+        return img
+    s = sakrash(min(1, (t - .05) / .2))
+    if s > .05:
+        ol = sigdir(d, T["sarlavha"], (104 if not R.shorts else 92), R.LW - 70) * s
+        _qavariq_matn(d, cx, cy - 70, T["sarlavha"], ol, rang=MQ_SARIQ, chuqur=8)
+    if t > .18:
+        s2 = sakrash(min(1, (t - .18) / .18))
+        r = 46 * s2
+        bx, by = cx, cy - (200 if not R.shorts else 230)
+        if r > 4:
+            d.ellipse([z(bx - r + 4), z(by - r + 6), z(bx + r + 4), z(by + r + 6)], fill=QR)
+            d.ellipse([z(bx - r), z(by - r), z(bx + r), z(by + r)], fill=(239, 38, 60), outline=QR, width=z(4))
+            matn(d, bx, by + 1, f"#{seriya}", r * .8, OQ)
+        if qism:
+            matn(d, cx, cy + 205, T["qism"].format(k=qism), 34, MQ_SARIQ, stroke_width=z(3), stroke_fill=QR)
+    if t > .28:
+        _izoh_pill(d, cx, cy + 40, son_daraja, T["izoh"].format(n=son_misol), 40 if not R.shorts else 38)
+    if t > .4:
+        ol = sigdir(d, T["kirish"], 34, R.LW - 60)
+        matn(d, cx, cy + 125, T["kirish"], ol, OQ, stroke_width=z(3), stroke_fill=QR)
+    return img
+
+
+def _h_daraja(S, img, t, L_, son=5):
+    T, cx, cy = S.T, R.LW / 2, R.LH / 2
+    img = S._parda(img, .5 * _konvert(t, .1, .18))
+    d = ImageDraw.Draw(img)
+    if t > .85:
+        return img
+    s = sakrash(min(1, t / .2))
+    if s > .05:
+        _qavariq_matn(d, cx, cy - 30, T["daraja"].format(n=L_), (110 if not R.shorts else 100) * s,
+                      rang=MQ_SARIQ, chuqur=9)
+    if t > .15:
+        sb = T["darajalar"][min(4, L_ - 1)]
+        matn(d, cx, cy + 70, sb, sigdir(d, sb, 40, R.LW - 60), OQ, stroke_width=z(3), stroke_fill=QR)
+        for k in range(son):
+            x = cx + (k - (son - 1) / 2) * 52
+            y = cy + 140
+            d.polygon(_yulduz_shakl(x, y, 20, 9, 5), fill=MQ_SARIQ if k < L_ else (100, 100, 130), outline=QR,
+                      width=z(2))
+    return img
+
+
+def _h_boss(S, img, t):
+    T, cx, cy = S.T, R.LW / 2, R.LH / 2
+    a = (.3 + .12 * math.sin(t * 30)) * _konvert(t, .1, .2)
+    img = Image.blend(img, Image.new("RGB", img.size, (150, 0, 20)), max(0, a))
+    d = ImageDraw.Draw(img)
+    s = sakrash(min(1, t / .25))
+    if s > .05 and t < .85:
+        sx = 7 * math.sin(t * 55)
+        _qavariq_matn(d, cx + sx, cy - 20, T["boss"], 130 * s, rang=(255, 70, 70), chuqur=9)
+        matn(d, cx, cy + 90, T["boss2"], sigdir(d, T["boss2"], 38, R.LW - 60), OQ, stroke_width=z(3), stroke_fill=QR)
+    return img
+
+
+def _h_oxiri(S, img, t, ball, jami):
+    T, cx, cy = S.T, R.LW / 2, R.LH / 2
+    img = S._parda(img, .62 * min(1, t / .08))
+    d = ImageDraw.Draw(img)
+    s = sakrash(min(1, t / .15))
+    _qavariq_matn(d, cx, cy - 60, T["galaba"], (120 if not R.shorts else 104) * max(.05, s), rang=MQ_SARIQ, chuqur=9)
+    for k in range(3):
+        sk = sakrash(min(1, max(0, (t - .12 - k * .07) / .12)))
+        if sk > .05:
+            x, y = cx + (k - 1) * 110, cy - 200 + (12 if k != 1 else 0)
+            r = (42 if k != 1 else 54) * sk
+            d.polygon(_yulduz_shakl(x + 4, y + 6, r, r * .48, 5), fill=QR)
+            d.polygon(_yulduz_shakl(x, y, r, r * .48, 5), fill=MQ_SARIQ, outline=QR, width=z(4))
+    if t > .2:
+        matn(d, cx, cy + 50, T["galaba2"], sigdir(d, T["galaba2"], 44, R.LW - 60), OQ, stroke_width=z(3),
+             stroke_fill=QR)
+        matn(d, cx, cy + 120, f"{ball} / {jami}", 44, MQ_SARIQ, stroke_width=z(3), stroke_fill=QR)
+    if t > .3 and KANAL["user"]:
+        o = T["obuna"].format(u=KANAL["user"])
+        matn(d, cx, cy + 195, o, sigdir(d, o, 34, R.LW - 80), OQ, stroke_width=z(3), stroke_fill=QR)
+    if kanal_bor() and t > .3 and R.shorts:
+        bel = kanal_belgisi(z(100))
+        img.paste(bel, (z(cx - 50), z(cy + 245 if R.shorts else cy - 330)), bel)
+    return img
+
+
+# ------------------------------------------------------------ ovozlar
+def _h_ovozlar():
+    o = {
+        "qadam": _ton(.09, 95, .4, 35, 60),
+        "qadam_boss": _aralash((0, _ton(.16, 70, .6, 22, 40)), (0, _shovqin_sweep(.1, 400, 120, .2))),
+        "irillash": _ton(.55, 170, .28, 3.5, 95, garm=.6),
+        "irillash_boss": _ton(.9, 120, .38, 2.5, 60, garm=.8),
+        "signal": _aralash(*[(k * .26, _ton(.22, 880 if k % 2 == 0 else 660, .2, 6, garm=.3)) for k in range(4)]),
+        "ding": _aralash((0, _ton(.5, 1047, .2, 5)), (.08, _ton(.5, 1319, .18, 5)), (.16, _ton(.6, 1568, .15, 5))),
+        "zarba": _aralash((0, _ton(.12, 320, .45, 30, 120)), (0, _shovqin_sweep(.1, 2500, 600, .25))),
+        "tushish": otish_ovozi("tushish"),
+    }
+    o["otish"] = {
+        "shar": _ton(.22, 900, .3, 14, 300, garm=.3),
+        "kamon": _shovqin_sweep(.2, 2600, 900, .3),
+        "shuriken": _shovqin_sweep(.25, 1500, 4200, .25),
+        "yulduz": _aralash((0, _ton(.3, 1568, .15, 8)), (.05, _ton(.3, 2093, .12, 8))),
+        "lazer": _ton(.25, 1900, .26, 10, 500),
+        "yadro": _aralash((0, _ton(.3, 110, .6, 12, 50)), (0, _shovqin_sweep(.22, 1600, 300, .3))),
+    }
+    return o
+
+
+# ------------------------------------------------------------ video yozish
+H_YURISH, H_YURISH_BOSS, H_BANNER, H_BOSS_OGOH = 1.7, 2.2, 2.4, 1.2
+
+
+def _himoya_bitta(darajalar, chiqish, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi,
+                  seriya=1, qism=None):
+    rnd = random.Random()
+    S = _HSahna(shorts, rnd.choice(HIMOYA_TEMALAR), til)
+    L = S.L
+    ff = ffmpeg_topish()
+    tmp = tempfile.mkdtemp()
+    v_yol, a_yol = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
+    flags = 0x08000000 if os.name == "nt" else 0
+    p = subprocess.Popen(
+        [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{R.W}x{R.H}", "-r", str(FPS), "-i", "-",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-profile:v", "high",
+         "-pix_fmt", "yuv420p", "-g", str(FPS * 2), v_yol],
+        stdin=subprocess.PIPE, creationflags=flags)
+    vaqt, voqealar = 0.0, []
+    O = _h_ovozlar()
+    tik = taymer_tik(rnd.choice(TAYMER_TURLARI))
+
+    def yoz(img, n=1):
+        nonlocal vaqt
+        b_ = img.tobytes()
+        for _ in range(n):
+            p.stdin.write(b_)
+        vaqt += n / FPS
+
+    def ovoz(sig, kech=0.0):
+        voqealar.append((vaqt + kech, sig))
+
+    jami = sum(len(ms) for _, ms in darajalar)
+    st = dict(daraja=darajalar[0][0], ball=0, jami=jami, dy=[0.0] * 5, tepki=[0.0] * 5, m=None, oqlar=[], eff=[])
+
+    def kadr_(qatlam=None):
+        img = S.chiz(st, vaqt)
+        return qatlam(img) if qatlam else img
+
+    try:
+        # --- kirish
+        S.saf(rnd)
+        ovoz(galaba_ovozi(rnd.randint(0, 4)), .15)
+        n = int(3.6 * FPS)
+        for k in range(n):
+            yoz(kadr_(lambda im: _h_kirish(S, im, k / n, len(darajalar), jami, seriya, qism)))
+        sanoq = 0
+        oldingi_lane, eski_p = None, None
+        for di, (L_, ms) in enumerate(darajalar):
+            st["daraja"] = L_
+            # --- daraja bannerchasi (+ yangi askarlar tepadan tushadi)
+            yangi = di > 0
+            if yangi:
+                S.saf(rnd)
+                ovoz(O["tushish"], .05)
+            ovoz(galaba_ovozi(rnd.randint(0, 4), rnd.uniform(.95, 1.08)), .35)
+            n = int(H_BANNER * FPS)
+            for k in range(n):
+                tt = k / FPS
+                for i in range(5):
+                    st["dy"][i] = -(1 - sakrash((tt - .05 - i * .07) / .45)) * (S.oyoq(i) + 160) if yangi else 0
+                yoz(kadr_(lambda im: _h_daraja(S, im, k / n, L_)))
+            st["dy"] = [0.0] * 5
+            for j, (mt, javob) in enumerate(ms):
+                if progress:
+                    progress(bosh + sanoq, umumiy, f"{belgi}{S.T['daraja'].format(n=L_)}: {mt} = {javob}")
+                sanoq += 1
+                boss = j == len(ms) - 1
+                lane = 2 if boss else rnd.choice([i for i in range(5) if i != oldingi_lane])
+                oldingi_lane = lane
+                pm = maxluq_turi(rnd, boss, eski_p)
+                eski_p = pm
+                S.maxluq(pm)
+                sc = S.m["sc"]
+                m = dict(lane=lane, matn=mt, javob=None, x=L["m_start"] + (60 if boss else 0), faza=0)
+                st["m"] = None
+                if boss:
+                    ovoz(O["signal"])
+                    n = int(H_BOSS_OGOH * FPS)
+                    for k in range(n):
+                        yoz(kadr_(lambda im: _h_boss(S, im, k / n)))
+                st["m"] = m
+                # --- maxluq kirib keladi
+                dur = H_YURISH_BOSS if boss else H_YURISH
+                ovoz(O["irillash_boss" if boss else "irillash"], .1)
+                x0, x1 = m["x"], L["m_stop"] + (30 if boss else 0)
+                qadam = O["qadam_boss" if boss else "qadam"]
+                n = int(dur * FPS)
+                for k in range(n):
+                    tt = k / FPS
+                    if k % int(.38 * FPS) == 0:
+                        ovoz(qadam)
+                    m["x"] = x0 + (x1 - x0) * yumshoq(k / n)
+                    m["faza"] = tt * (1.4 if boss else 1.8)
+                    yoz(kadr_())
+                # --- o'ylash vaqti: maxluq sekin yaqinlashadi, taymer
+                x2 = L["m_creep"] + (30 if boss else 0)
+                n = int(taymer * FPS)
+                f0 = m["faza"]
+                for k in range(n):
+                    if k % FPS == 0:
+                        ovoz(tik)
+                    m["x"] = x1 + (x2 - x1) * k / n
+                    m["faza"] = f0 + k / FPS * .9
+                    m["qolgan"], m["taymer"] = taymer - k / FPS, taymer
+                    yoz(kadr_())
+                m["qolgan"] = None
+                # --- javob: askar o'q uzadi
+                m["javob"], m["holat"] = javob, "qorq"
+                ovoz(O["ding"])
+                zarbalar = (3 + (L_ >= 4)) if boss else 2
+                mx0, my0 = S.muzzle(lane)
+                nx, ny = S.maxluq_nishon(m["x"], lane)
+                uchish = max(.12, (nx - mx0) / L["uchish"])
+                ft = [.45 + i * .3 for i in range(zarbalar)]
+                ht = [f + uchish for f in ft]
+                tur = S.askar[lane]["tur"]
+                for f in ft:
+                    ovoz(O["otish"][ASKAR_OQI[tur]], f)
+                for h in ht[:-1]:
+                    ovoz(O["zarba"], h)
+                ovoz(otish_ovozi("pop", rnd.uniform(.9, 1.1)), ht[-1])
+                ovoz(otish_ovozi("uchqun", rnd.uniform(.95, 1.1)), ht[-1] + .08)
+                if boss:
+                    m["hp"] = 1.0
+                jami_t = ht[-1] + .65 + .4
+                n = int(jami_t * FPS)
+                ball_qoshildi = False
+                for k in range(n):
+                    t = k / FPS
+                    m["pop"] = t / .35
+                    m["oq"] = any(0 <= t - h < .09 for h in ht)
+                    urildi = sum(1 for h in ht if t >= h)
+                    if boss:
+                        m["hp"] = 1 - urildi / zarbalar
+                    st["oqlar"] = []
+                    for f, h in zip(ft, ht):
+                        if f <= t < h:
+                            q = (t - f) / (h - f)
+                            o = dict(lane=lane, x=mx0 + (nx - mx0) * q, y=my0 + (ny - my0) * q)
+                            if ASKAR_OQI[tur] in ("shuriken", "yulduz"):
+                                o["aylan"] = (t * 900) % 360
+                            st["oqlar"].append(o)
+                    otgan = [f for f in ft if f <= t]
+                    st["tepki"][lane] = max(0.0, 1 - (t - otgan[-1]) / .15) if otgan else 0.0
+                    eff = []
+                    if t < 1.3:
+                        eff.append(("pufak", lane, str(javob), t))
+                    for f in otgan:
+                        if t - f < .1:
+                            eff.append(("chaqnash", mx0, my0, t - f))
+                    for h in ht[:-1]:
+                        if 0 <= t - h < .25:
+                            eff.append(("zarba", nx, ny, t - h))
+                    if t >= ht[-1]:
+                        m["olcham"] = 1 - yumshoq((t - ht[-1]) / .3)
+                        if t - ht[-1] < .6:
+                            eff.append(("puf", nx + 30 * sc, ny, 1.5, t - ht[-1]))
+                        if t - ht[-1] < .9:
+                            eff.append(("ball", nx + 30 * sc, ny - 40 * sc, t - ht[-1]))
+                        if not ball_qoshildi:
+                            st["ball"] += 1
+                            ball_qoshildi = True
+                    st["eff"] = eff
+                    yoz(kadr_())
+                st.update(m=None, oqlar=[], eff=[], tepki=[0.0] * 5)
+        # --- g'alaba
+        ovoz(galaba_ovozi(0), .1)
+        ovoz(otish_ovozi("uchqun"), .3)
+        n = int(4.0 * FPS)
+        for k in range(n):
+            yoz(kadr_(lambda im: _h_oxiri(S, im, k / n, st["ball"], jami)))
+        p.stdin.close(); p.wait()
+        if p.returncode:
+            raise RuntimeError("Video kodlashda xato (ffmpeg).")
+        if progress:
+            progress(bosh + sanoq, umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
+        ovoz_yoz(a_yol, voqealar, vaqt, musiqa, "jang")
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
+                        "-movflags", "+faststart", "-shortest", chiqish],
+                       check=True, creationflags=flags)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+    return vaqt
+
+
+def _himoya_davom(darajalar, taymer):
+    return sum(H_BANNER + sum(H_YURISH + taymer + 2.0 for _ in ms) + H_BOSS_OGOH + 1.2 for _, ms in darajalar)
+
+
+def _himoya_bolish(darajalar, taymer):
+    """Shorts 3 daqiqadan oshmasligi uchun darajalarni qismlarga bo'ladi (daraja bo'linmaydi)."""
+    chegara = SHORTS_MAX - 9
+    for k in range(1, len(darajalar) + 1):
+        hajm = math.ceil(len(darajalar) / k)
+        qismlar_ = [darajalar[i:i + hajm] for i in range(0, len(darajalar), hajm)]
+        if all(_himoya_davom(q, taymer) <= chegara for q in qismlar_):
+            return qismlar_
+    return [[d] for d in darajalar]
+
+
+# ------------------------------------------------------------ muqova va YouTube matni
+def himoya_muqova(darajalar, til, shorts, yol, seriya=1):
+    """Raqamlar jangi muqovasi: pushti ramka, ko'k nurlar, sariq 3D sarlavha, jang sahnasi."""
+    rejim(shorts, K=2.0 if not shorts else 3.0)
+    T = HTIL[til]
+    rnd = random.Random()
+    misollar = [x for _, ms in darajalar for x in ms]
+    namuna = _namuna_misol(misollar)
+    img = Image.new("RGB", (R.W, R.H), MQ_PUSHTI)
+    ram = 16 if not shorts else 20
+    fon = Image.new("RGB", (R.W, R.H))
+    _quyosh_nurlari(fon, R.LW / 2, R.LH * (.55 if not shorts else .5), 32, (0, 92, 215), (20, 135, 255))
+    niqob = Image.new("L", img.size, 0)
+    ImageDraw.Draw(niqob).rounded_rectangle([z(ram), z(ram), z(R.LW - ram), z(R.LH - ram)], radius=z(34), fill=255)
+    img.paste(fon, (0, 0), niqob)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([z(ram), z(ram), z(R.LW - ram), z(R.LH - ram)], radius=z(34), outline=MQ_QORA, width=z(5))
+    tema = rnd.choice([t for t in HIMOYA_TEMALAR if t["nom"] != "tun"])
+    if not shorts:
+        _sariq_sarlavha(d, 640, 80, T["sarlavha"], 100, 1000)
+        _izoh_pill(d, 640, 172, len(darajalar), T["izoh"].format(n=len(misollar)), 46)
+        _savol_belgi(img, 85, 170, 100, 12)
+        _savol_belgi(img, 1195, 170, 100, -12)
+        kx0, ky0, kx1, ky1 = 46, 232, 1234, 686
+        bo = 3
+    else:
+        _sariq_sarlavha(d, 360, 120, T["sarlavha"], 100, 640)
+        _izoh_pill(d, 360, 250, len(darajalar), T["izoh"].format(n=len(misollar)), 46)
+        kx0, ky0, kx1, ky1 = 50, 330, 670, 1210
+        bo = 4
+    d = ImageDraw.Draw(img)
+    # sahna kartasi: maydon qatorlari
+    sahna = Image.new("RGB", (z(kx1 - kx0), z(ky1 - ky0)))
+    sd = ImageDraw.Draw(sahna)
+    for i in range(bo):
+        sd.rectangle([0, z((ky1 - ky0) * i / bo), sahna.width, z((ky1 - ky0) * (i + 1) / bo)],
+                     fill=tema["yo1"] if i % 2 == 0 else tema["yo2"])
+    m_ = Image.new("L", sahna.size, 0)
+    ImageDraw.Draw(m_).rounded_rectangle([0, 0, sahna.width - 1, sahna.height - 1], radius=z(30), fill=255)
+    d.rounded_rectangle([z(kx0 + 6), z(ky0 + 9), z(kx1 + 6), z(ky1 + 9)], radius=z(30), fill=MQ_QORA)
+    img.paste(sahna, (z(kx0), z(ky0)), m_)
+    d.rounded_rectangle([z(kx0), z(ky0), z(kx1), z(ky1)], radius=z(30), outline=MQ_QORA, width=z(5))
+    # qahramonlar
+    tur = rnd.choice(ASKAR_TURLARI)
+    rang = rnd.choice(ASKAR_RANGLARI)
+    p_orqa, p_old = maxluq_turi(rnd), None
+    p_old = maxluq_turi(rnd, eski=p_orqa)
+    if not shorts:
+        ax, ay, asc = 240, 640, 2.3
+        mx, my, msc = 960, 655, 1.75
+        ox, oy, osc = 1150, 470, .95
+        font, bmax = 74, 560
+    else:
+        ax, ay, asc = 190, 1180, 2.0
+        mx, my, msc = 470, 960, 2.0
+        ox, oy, osc = 590, 1170, .95
+        font, bmax = 84, 600
+    orqa = maxluq_sprayt(p_orqa, R.K * osc, .25)
+    img.paste(orqa, (z(ox) - round(70 * R.K * osc), z(oy) - round(180 * R.K * osc)), orqa)
+    a_img, anc, muz = askar_sprayt(tur, rang, R.K * asc, rnd.random())
+    img.paste(a_img, (z(ax) - round(anc[0]), z(ay) - round(anc[1])), a_img)
+    mon = maxluq_sprayt(p_old, R.K * msc, .1)
+    img.paste(mon, (z(mx) - round(70 * R.K * msc), z(my) - round(180 * R.K * msc)), mon)
+    d = ImageDraw.Draw(img)
+    # o'q uchmoqda
+    mzx, mzy = ax + muz[0] / R.K, ay + muz[1] / R.K
+    nx, ny = mx - 36 * msc, my - 64 * msc
+    q = .55
+    px, py = mzx + (nx - mzx) * q, mzy + (ny - mzy) * q
+    burchak = -math.degrees(math.atan2(ny - mzy, nx - mzx))
+    for k in range(1, 4):
+        tx, ty = px - (nx - mzx) * .07 * k, py - (ny - mzy) * .07 * k
+        d.line([(z(tx - 18), z(ty)), (z(tx + 10), z(ty))], fill=OQ, width=z(5 - k))
+    o_img = oq_sprayt(ASKAR_OQI[tur], rang, R.K * asc * 1.1).rotate(burchak, resample=Image.BICUBIC, expand=True)
+    img.paste(o_img, (z(px) - o_img.width // 2, z(py) - o_img.height // 2), o_img)
+    d.polygon(_yulduz_shakl(mzx + 6, mzy, 22 * asc / 2, 10 * asc / 2, 8), fill=(255, 230, 80))
+    # misol taxtachasi
+    s1, s2 = f"{namuna} = ", "?"
+    ol = sigdir(d, s1 + s2, font, bmax - 50)
+    w1, w2 = d.textlength(s1, font=F(ol)) / R.K, d.textlength(s2, font=F(ol)) / R.K
+    bw, bh = w1 + w2 + ol * .9, ol * 1.55
+    tx = mx - 30 * msc
+    bcx = min(max(tx, kx0 + bw / 2 + 14), kx1 - bw / 2 - 14)
+    by1 = my - (182 - p_old["top"]) * msc
+    by0 = max(ky0 + 14, by1 - bh)
+    by1 = by0 + bh
+    d.line([(z(tx), z(by1 - 4)), (z(tx), z(my - 60 * msc))], fill=QR, width=z(9 * msc + 4))
+    d.line([(z(tx), z(by1 - 4)), (z(tx), z(my - 60 * msc))], fill=(180, 120, 60), width=z(9 * msc))
+    for hy in (my - 64 * msc, my - 86 * msc):
+        r = 9 * msc
+        d.ellipse([z(tx - r), z(hy - r), z(tx + r), z(hy + r)], fill=p_old["rang"], outline=QR, width=z(3))
+    d.rounded_rectangle([z(bcx - bw / 2 + 6), z(by0 + 8), z(bcx + bw / 2 + 6), z(by1 + 8)], radius=z(18), fill=QR)
+    d.rounded_rectangle([z(bcx - bw / 2), z(by0), z(bcx + bw / 2), z(by1)], radius=z(18), fill=(255, 248, 232),
+                        outline=QR, width=z(5))
+    x0_ = bcx - (w1 + w2) / 2
+    _qavariq_matn(d, x0_ + w1 / 2, (by0 + by1) / 2, s1.strip(), ol, rang=(30, 110, 230), chuqur=5)
+    _qavariq_matn(d, x0_ + w1 + w2 / 2, (by0 + by1) / 2, s2, ol * 1.1, rang=(240, 30, 60), chuqur=5)
+    # seriya raqami
+    sx, sy = (kx1 - 40, ky0 + 2) if not shorts else (kx1 - 44, ky0 + 4)
+    r = 52 if not shorts else 58
+    d.ellipse([z(sx - r + 5), z(sy - r + 7), z(sx + r + 5), z(sy + r + 7)], fill=QR)
+    d.ellipse([z(sx - r), z(sy - r), z(sx + r), z(sy + r)], fill=(239, 38, 60), outline=QR, width=z(5))
+    _qavariq_matn(d, sx, sy, f"#{seriya}", sigdir(d, f"#{seriya}", r * .95, r * 1.6), rang=OQ, chuqur=4)
+    img = img.resize((1280, 720) if not shorts else (1080, 1920), Image.LANCZOS)
+    img.save(yol, quality=93)
+    return yol
+
+
+def himoya_youtube(darajalar, til, shorts, taymer, seriya=1, qism=None, qs=1):
+    ms = [x for _, m in darajalar for x in m]
+    n = len(ms)
+    dl = [L_ for L_, _ in darajalar]
+    mv = mavzu(ms, til)
+    kanal, user = KANAL["nomi"], KANAL["user"]
+    bor = [a for a in ["+", "−", "×", ":"] if any(a in qismlar(m)[1] for m, _ in ms)]
+    if til == "uz":
+        dar = f"{dl[0]}–{dl[-1]}-daraja" if len(dl) > 1 else f"{dl[0]}-daraja"
+        q = f" ({qism}-qism)" if qism and qs > 1 else ""
+        if shorts:
+            nomi = f"Raqamlar jangi #{seriya}{q} ⚔️ Misolni yech — maxluqni yeng! 🧠 #shorts"
+        else:
+            nomi = f"RAQAMLAR JANGI #{seriya} ⚔️ {len(dl)} daraja, {n} ta misol | Bolalar uchun matematika o'yini 🧠"
+        tavsif = (
+            f"⚔️ Raqamlar jangi #{seriya}{q}! Bog'ga misol ko'targan maxluqlar bostirib kelmoqda!\n"
+            f"Har bir misolni {taymer:g} soniyada yech — askar to'g'ri javob bilan o'q uzadi va maxluqni yengadi.\n\n"
+            f"🎮 Videoda: {dar}, {n} ta misol ({mv}). Har darajaning oxirida — BOSS!\n"
+            "📈 Misollar osondan qiyinga: har bir daraja avvalgisidan qiyinroq.\n"
+            "🧠 Foydasi: aqliy hisob, diqqat va tez fikrlash rivojlanadi.\n"
+            "👨‍👩‍👧 Bola bilan birga o'ynang: javobni ovoz chiqarib ayting!\n\n"
+            + (f"📺 {kanal}" + (f" — obuna bo'ling: {user}" if user else "") + "\n" if kanal or user else "")
+            + "👍 Video yoqqan bo'lsa, layk bosing va do'stlaringizga ulashing!\n\n")
+        hesh = (["#shorts"] if shorts else []) + ["#raqamlarjangi", "#matematika", "#bolalaruchun", "#aqliyhisob",
+                                                  "#matematikaoyini", "#misollar", "#talim"]
+        teglar = ["raqamlar jangi", "matematika o'yini", "bolalar uchun matematika", "aqliy hisob", "misollar",
+                  "matematika", "bolalar uchun o'yin", "1-sinf matematika", "2-sinf matematika",
+                  "o'zbekcha darslar"] + [AMAL_NOMI["uz"][a] for a in bor]
+    else:
+        dar = f"levels {dl[0]}–{dl[-1]}" if len(dl) > 1 else f"level {dl[0]}"
+        q = f" (Part {qism})" if qism and qs > 1 else ""
+        if shorts:
+            nomi = f"Number Battle #{seriya}{q} ⚔️ Solve it to beat the monster! 🧠 #shorts"
+        else:
+            nomi = f"NUMBER BATTLE #{seriya} ⚔️ {len(dl)} Levels, {n} Math Problems | Math Game for Kids 🧠"
+        tavsif = (
+            f"⚔️ Number Battle #{seriya}{q}! Monsters carrying math problems are marching into the garden!\n"
+            f"Solve each problem in {taymer:g} seconds — the soldier fires the right answer and beats the monster.\n\n"
+            f"🎮 In this video: {dar}, {n} problems ({mv}). A BOSS at the end of every level!\n"
+            "📈 Easy to hard: every level is harder than the one before.\n"
+            "🧠 Builds mental math, focus and quick thinking.\n"
+            "👨‍👩‍👧 Play together: say the answer out loud!\n\n"
+            + (f"📺 {kanal}" + (f" — subscribe: {user}" if user else "") + "\n" if kanal or user else "")
+            + "👍 If you liked the video, give it a like and share it with friends!\n\n")
+        hesh = (["#shorts"] if shorts else []) + ["#numberbattle", "#math", "#mathforkids", "#mentalmath",
+                                                  "#mathgame", "#kidslearning"]
+        teglar = ["number battle", "math game for kids", "math for kids", "mental math", "math quiz",
+                  "kids math game", "1st grade math", "2nd grade math", "learning for kids"] + \
+                 [AMAL_NOMI["en"][a] for a in bor]
+    tavsif += " ".join(hesh)
+    if len(nomi) > 100:
+        nomi = nomi[:97] + "..."
+    return {"nomi": nomi, "tavsif": tavsif, "teglar": ", ".join(teglar)}
+
+
+def himoya_video_yarat(chiqish, har_daraja=4, taymer=5, til="uz", progress=None, kanal_nomi="", kanal_user="",
+                       kanal_rasm="", musiqa=0.0, format="long", qiyinlik="orta", seriya=1):
+    """Raqamjon himoyada: 5 daraja, har darajada har_daraja ta misol (oxirgisi BOSS)."""
+    kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
+    darajalar = himoya_misollari(har_daraja, qiyinlik)
+    asos = os.path.splitext(chiqish)[0]
+    ishlar = []
+    if format in ("long", "ikkalasi"):
+        ishlar.append((darajalar, asos + ".mp4", False, None, 1))
+    if format in ("shorts", "ikkalasi"):
+        bol = _himoya_bolish(darajalar, taymer)
+        for k, b in enumerate(bol, 1):
+            nom = asos + ("_shorts" if format == "ikkalasi" else "") + (f"_{k}" if len(bol) > 1 else "") + ".mp4"
+            ishlar.append((b, nom, True, k, len(bol)))
+    umumiy = sum(len(ms) for x in ishlar for _, ms in x[0])
+    natija, bosh = [], 0
+    for dar, yol, shorts, qism, qs in ishlar:
+        belgi = ("Shorts" + (f" {qism}/{qs}" if qs > 1 else "") if shorts else "Long") + ":  "
+        davom = _himoya_bitta(dar, yol, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi, seriya,
+                              qism if qs > 1 else None)
+        bosh += sum(len(ms) for _, ms in dar)
+        muq = himoya_muqova(dar, til, shorts, os.path.splitext(yol)[0] + "_muqova.jpg", seriya)
+        natija.append(dict(yol=yol, turi="shorts" if shorts else "long", qism=qism if qs > 1 else None,
+                           davom=davom, muqova=muq,
+                           youtube=himoya_youtube(dar, til, shorts, taymer, seriya, qism, qs)))
+    with open(asos + "_youtube.txt", "w", encoding="utf-8") as f:
+        for n in natija:
+            f.write("=" * 70 + f"\nVIDEO:  {os.path.basename(n['yol'])}\nMUQOVA: {os.path.basename(n['muqova'])}\n"
+                    + "=" * 70 + "\n\n")
+            f.write("NOMI:\n" + n["youtube"]["nomi"] + "\n\nTAVSIF:\n" + n["youtube"]["tavsif"]
+                    + "\n\nTEGLAR:\n" + n["youtube"]["teglar"] + "\n\n\n")
+    if progress:
+        progress(umumiy, umumiy, "Tayyor")
+    return natija
+
+
 # =================================================================== GPT
 SOZLAMA_FAYL = os.path.join(os.path.expanduser("~"), ".matematika_video.json")
 
@@ -2704,16 +4036,18 @@ def oyna():
     bosh_sahifa = tk.Frame(sahifalar, bg=FON_R)
     raqamjon_sahifa = tk.Frame(sahifalar, bg=FON_R)
     bayroq_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    himoya_sahifa = tk.Frame(sahifalar, bg=FON_R)
 
     def sahifa_och(nom):
-        for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa):
+        for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa):
             f.pack_forget()
         if nom == "bosh":
             orqaga.pack_forget()
             bosh_sahifa.pack(fill="both", expand=True)
         else:
             orqaga.pack(side="right", padx=(12, 0))
-            (bayroq_sahifa if nom == "bayroq" else raqamjon_sahifa).pack(fill="both", expand=True)
+            {"bayroq": bayroq_sahifa, "himoya": himoya_sahifa}.get(nom, raqamjon_sahifa).pack(
+                fill="both", expand=True)
     orqaga.config(command=lambda: sahifa_och("bosh"))
 
     # ---------------------------------------------------------------- BOSH SAHIFA
@@ -2794,8 +4128,26 @@ def oyna():
     bolim_kartasi(kq, 2, "Bayroqjon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
                   tk_rasm(bayroq_belgi(110)), BINAFSHA, True,
                   buyruq_=lambda: sahifa_och("bayroq")).pack(side="left", padx=10)
-    bolim_kartasi(kq, 3, "Raqamjon bog'i", "Bog'ni Xatojonlardan himoya qil!\nMatematik himoya o'yini videosi",
-                  tk_rasm(bog_rasm(110)), "#16a34a", False, belgi="🚧 ISHLOVDA").pack(side="left", padx=10)
+    def himoya_belgi(px=110):
+        K = 4
+        im = Image.new("RGBA", (px * K, px * K), (0, 0, 0, 0))
+        m_ = Image.new("L", im.size, 0)
+        ImageDraw.Draw(m_).rounded_rectangle([0, 0, px * K - 1, px * K - 1], radius=px * K // 4, fill=255)
+        fon = Image.new("RGB", im.size, (124, 204, 84))
+        d = ImageDraw.Draw(fon)
+        d.rectangle([0, 0, px * K, px * K * .34], fill=(96, 190, 255))
+        d.rectangle([0, px * K * .67, px * K, px * K], fill=(104, 186, 70))
+        im.paste(fon, (0, 0), m_)
+        a, anc, _ = askar_sprayt("robot", (22, 163, 74), px * K / 175, 1)
+        im.paste(a, (int(px * K * .42 - anc[0]), int(px * K * .9 - anc[1])), a)
+        d = ImageDraw.Draw(im)
+        d.polygon([(px * K * .72 + px * K * .16 * math.cos(k * math.pi / 5 - math.pi / 2) * (1 if k % 2 == 0 else .45),
+                    px * K * .24 + px * K * .16 * math.sin(k * math.pi / 5 - math.pi / 2) * (1 if k % 2 == 0 else .45))
+                   for k in range(10)], fill=(255, 221, 0), outline=(25, 20, 70), width=K * 2)
+        return im.resize((px, px), Image.LANCZOS)
+    bolim_kartasi(kq, 3, "Raqamjon himoyada", "Raqamlar jangi: askarlar misolni\nyechib maxluqlarni yengadi (5 daraja)",
+                  tk_rasm(himoya_belgi(110)), "#16a34a", True, belgi="YANGI",
+                  buyruq_=lambda: sahifa_och("himoya")).pack(side="left", padx=10)
 
     # ---------------------------------------------------------------- RAQAMJON SAHIFASI
     tana_r = tk.Frame(raqamjon_sahifa, bg=FON_R)
@@ -3094,6 +4446,108 @@ def oyna():
     root._bayroq_saqla = lambda: {"b_toplam": b_toplam.get(), "b_soni": b_soni.get(), "b_vaqt": b_vaqt.get(),
                                   "b_til": b_til.get(), "b_format": b_fmt.get()}
 
+    # ---------------------------------------------------------------- RAQAMJON HIMOYADA SAHIFASI
+    h_tana = tk.Frame(himoya_sahifa, bg=FON_R)
+    h_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
+    kh1, hb = karta_(h_tana, 1, "Raqamjon himoyada — Raqamlar jangi", "#16a34a",
+                     "kanal va musiqa — Raqamjon sozlamalaridan")
+    kh1.pack(fill="x")
+    hb.columnconfigure(1, weight=1)
+    ttk.Label(hb, text="Har darajada", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="w")
+    hq1 = ttk.Frame(hb)
+    hq1.grid(row=0, column=1, sticky="w", pady=6)
+    h_soni = tk.IntVar(value=s.get("h_soni", 4))
+    ttk.Spinbox(hq1, from_=2, to=8, textvariable=h_soni, width=6).pack(side="left")
+    ttk.Label(hq1, text="ta misol  (5 daraja, har darajaning oxirgisi — BOSS)", style="Izoh.TLabel").pack(
+        side="left", padx=8)
+    ttk.Label(hb, text="Har misolga", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
+    hq2 = ttk.Frame(hb)
+    hq2.grid(row=1, column=1, sticky="w", pady=6)
+    h_vaqt = tk.DoubleVar(value=s.get("h_vaqt", 5))
+    ttk.Spinbox(hq2, from_=2, to=15, textvariable=h_vaqt, width=6).pack(side="left")
+    ttk.Label(hq2, text="soniya", style="Izoh.TLabel").pack(side="left", padx=8)
+    ttk.Label(hb, text="Qiyinlik", style="Yorliq.TLabel").grid(row=2, column=0, sticky="w")
+    h_qiyin = tk.StringVar(value=s.get("h_qiyin", "orta"))
+    hq3 = ttk.Frame(hb)
+    hq3.grid(row=2, column=1, sticky="w", pady=6)
+    for kod, nom_ in (("oson", "🌱 Oson (4–6 yosh)"), ("orta", "⚔️ O'rta (1–3-sinf)"), ("qiyin", "🔥 Qiyin")):
+        ttk.Radiobutton(hq3, text=nom_, value=kod, variable=h_qiyin, style="Chip.Toolbutton").pack(
+            side="left", padx=(0, 8))
+    ttk.Label(hb, text="Video tili", style="Yorliq.TLabel").grid(row=3, column=0, sticky="w")
+    h_til = tk.StringVar(value=s.get("h_til", "uz"))
+    hq4 = ttk.Frame(hb)
+    hq4.grid(row=3, column=1, sticky="w", pady=6)
+    for kod, nom_ in (("uz", "🇺🇿 O'zbekcha"), ("en", "🇬🇧 English")):
+        ttk.Radiobutton(hq4, text=nom_, value=kod, variable=h_til, style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
+    ttk.Label(hb, text="Format", style="Yorliq.TLabel").grid(row=4, column=0, sticky="w")
+    h_fmt = tk.StringVar(value=s.get("h_format", "long"))
+    hq5 = ttk.Frame(hb)
+    hq5.grid(row=4, column=1, sticky="w", pady=6)
+    for kod, nom_ in (("long", "📺 Long"), ("shorts", "📱 Shorts"), ("ikkalasi", "Ikkalasi")):
+        ttk.Radiobutton(hq5, text=nom_, value=kod, variable=h_fmt, style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
+    ttk.Label(hb, text="Seriya raqami", style="Yorliq.TLabel").grid(row=5, column=0, sticky="w")
+    hq6 = ttk.Frame(hb)
+    hq6.grid(row=5, column=1, sticky="w", pady=6)
+    h_seriya = tk.IntVar(value=s.get("h_seriya", 1))
+    ttk.Spinbox(hq6, from_=1, to=9999, textvariable=h_seriya, width=6).pack(side="left")
+    ttk.Label(hq6, text="«Raqamlar jangi #N» — har videodan keyin o'zi 1 taga oshadi", style="Izoh.TLabel").pack(
+        side="left", padx=8)
+    ttk.Label(hb, text="Har safar yangi: askarlar safi, maxluqlar (rangi, shakli, ko'zlari), maydon fasli va misollar. "
+                       "Hammasi dastur ichida chiziladi, musiqa va ovozlar ham dasturning o'zida yaratiladi.",
+              style="Izoh.TLabel", wraplength=700).grid(row=6, column=0, columnspan=2, sticky="w", pady=(10, 0))
+
+    h_past = tk.Frame(himoya_sahifa, bg=FON_R)
+    h_past.pack(fill="x", padx=22, pady=(0, 16), side="bottom")
+    h_tugma = ttk.Button(h_past, text="🎬   JANG VIDEOSINI YARATISH", style="Katta.TButton")
+    h_tugma.pack(fill="x")
+    h_jarayon = ttk.Progressbar(h_past, mode="determinate")
+    h_jarayon.pack(fill="x", pady=(10, 0))
+    h_holat = tk.Label(h_past, text="Tayyor.", font=(SHRIFT, 10), fg="#475569", bg=FON_R, anchor="w")
+    h_holat.pack(fill="x", pady=(6, 0))
+
+    def himoya_yaratish():
+        try:
+            soni_, t_, ser_ = int(h_soni.get()), float(h_vaqt.get()), int(h_seriya.get())
+        except (ValueError, tk.TclError):
+            messagebox.showerror("Xato", "Son noto'g'ri kiritilgan."); return
+        yol = filedialog.asksaveasfilename(title="Videoni saqlash", defaultextension=".mp4",
+                                           initialfile=f"raqamlar_jangi_{ser_}.mp4", filetypes=[("MP4 video", "*.mp4")])
+        if not yol:
+            return
+        saqla()
+        for t__ in (h_tugma, b_tugma, yarat_tugma):
+            t__.state(["disabled"])
+        mus = 0.36 * musiqa_kuch.get() / 100 if musiqa_bor.get() else 0.0
+        h_jarayon.config(maximum=soni_ * 5 * (2 if h_fmt.get() == "ikkalasi" else 1), value=0)
+
+        def prog(i, n, m):
+            keyin(lambda: (h_jarayon.config(maximum=n, value=i), h_holat.config(text=f"Yaratilmoqda {i}/{n}:  {m}")))
+
+        def ish():
+            try:
+                natija = himoya_video_yarat(yol, soni_, t_, h_til.get(), prog, kanal_nomi.get(), kanal_user.get(),
+                                            rasm_yoli.get(), mus, h_fmt.get(), h_qiyin.get(), ser_)
+                keyin(h_tayyor, natija, None)
+            except Exception as e:  # noqa
+                keyin(h_tayyor, None, str(e))
+        threading.Thread(target=ish, daemon=True).start()
+
+    def h_tayyor(natija, xato):
+        for t__ in (h_tugma, b_tugma, yarat_tugma):
+            t__.state(["!disabled"])
+        if xato:
+            h_holat.config(text="Xato."); messagebox.showerror("Xato", xato); return
+        h_holat.config(text=f"✅ Tayyor: {len(natija)} ta video yaratildi")
+        try:
+            h_seriya.set(int(h_seriya.get()) + 1)
+        except (ValueError, tk.TclError):
+            pass
+        saqla()
+        youtube_oynasi(natija)
+    h_tugma.config(command=himoya_yaratish)
+    root._himoya_saqla = lambda: {"h_soni": h_soni.get(), "h_vaqt": h_vaqt.get(), "h_qiyin": h_qiyin.get(),
+                                  "h_til": h_til.get(), "h_format": h_fmt.get(), "h_seriya": h_seriya.get()}
+
     root._sah = sahifa_och
 
     # Ctrl+V/C/X/A klaviatura qaysi tilda bo'lsa ham ishlasin, o'ng tugmada menyu
@@ -3127,7 +4581,7 @@ def oyna():
                      "kanal_nomi": kanal_nomi.get(), "kanal_user": kanal_user.get(),
                      "kanal_rasm": rasm_yoli.get(), "musiqa_bor": musiqa_bor.get(),
                      "musiqa_kuch": musiqa_kuch.get(), "format": fmt.get(),
-                     "rasmli": rasmli.get(), **root._bayroq_saqla()})
+                     "rasmli": rasmli.get(), **root._bayroq_saqla(), **root._himoya_saqla()})
 
     def tekshir():
         royxat = []
@@ -3293,7 +4747,14 @@ def oyna():
 # =================================================================== KIRISH
 if __name__ == "__main__":
     # Buyruq qatori: python MatematikaVideo.py misollar.txt video.mp4
-    if len(sys.argv) >= 3:
+    if len(sys.argv) >= 3 and sys.argv[1] == "--himoya":
+        # python MatematikaVideo.py --himoya jang.mp4 [long|shorts|ikkalasi] [har_daraja] [soniya]
+        a_ = sys.argv
+        for n in himoya_video_yarat(a_[2], int(a_[4]) if len(a_) > 4 else 4, float(a_[5]) if len(a_) > 5 else 5,
+                                    progress=lambda i, n, m: print(i, n, m),
+                                    format=a_[3] if len(a_) > 3 else "long", musiqa=.18):
+            print(n["yol"], f"{n['davom']:.0f} s", n["muqova"])
+    elif len(sys.argv) >= 3:
         with open(sys.argv[1], encoding="utf-8") as f:
             ms = [r for r in (misolni_tahlil(q) for q in f) if r]
         fmt = sys.argv[3] if len(sys.argv) > 3 else "long"
