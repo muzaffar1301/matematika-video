@@ -1,12 +1,16 @@
 # Raqamjon — yangilanishlar rejasi
 
-## Hozirgi versiya: 3.1
+## Hozirgi versiya: 3.2
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 3.2: Raqamjonga kirishda tanlovlar oynasi (5 qadam): format, til, diktor ovozi (Microsoft Edge neyron ovozlari,
+  `edge-tts` birinchi ishlatilganda `raqamjon_kesh/kutubxona` ga o'rnatiladi; uz: Madina/Sardor + balandlik/tezlik
+  variantlari = 5 qiz + 5 o'g'il; en: 10 ta alohida ovoz), 30 ta fon musiqasi (dastur ichida sintez, `MUSIQALAR`,
+  `raqamjon_kesh/musiqa` ga keshlanadi), 7 ta mayin pastel fon (`FON_MAVZULARI`). Diktor gapirganda musiqa pasayadi.
 - 3.1: «Raqamjon himoyada» (Raqamlar jangi) — 5 qatorli maydon, 5 daraja (oxirida BOSS), 6 xil askar
   (robot, ritsar, ninja-mushuk, sehrgar, kosmonavt, ayiqcha), har safar yangi maxluqlar (Xatojonlar) va fasl,
   javobdan keyin askar o'q uzadi; jang musiqasi; muqova va YouTube nomi «RAQAMLAR JANGI #N» (seriya raqami)
@@ -19,6 +23,7 @@
 - 2.6: misollar bazasi `misollar_bazasi.txt` (7 500+ misol, 10 daraja)
 
 ## Keyingi qadamlar
+- **Tanlovlar oynasini Bayroqjon va Raqamjon himoyada bo'limlariga ham qo'shish** (diktor, musiqa, fon) — 3.2 da faqat Raqamjon
 0. **Muqova (abloshka)** — 3.0 da viktorina uslubiga o'tdi. Keyin: YouTube'dagi ko'rishlar (CTR) ga qarab
    bir nechta muqova variantini tanlash imkoni (2–3 xil uslub, foydalanuvchi o'zi tanlaydi)
 1. **Bepul sun'iy intellekt**: GPT yoniga Google Gemini (bepul API kalit, aistudio.google.com)
