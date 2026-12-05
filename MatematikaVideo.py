@@ -38,7 +38,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "3.3"
+VERSIYA = "3.4"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -2435,6 +2435,46 @@ PALITRALAR = [
     ((49, 46, 129), (14, 116, 144)),    # tun — moviy
     ((22, 163, 74), (13, 148, 136)),    # yashil — firuza
 ]
+# Tanlovlar oynasidagi nomlar (PALITRALAR bilan bir xil tartibda)
+BAYROQ_FONLARI = {
+    "binafsha": ("Binafsha", 0), "firuza": ("Dengiz", 1), "kok": ("Ko'k osmon", 2),
+    "quyosh": ("Quyosh", 3), "tun": ("Tungi osmon", 4), "yashil": ("Yashil", 5),
+}
+BAYROQ_SAVOL_GAPLARI = {
+    "uz": ["Bu qaysi davlat bayrog'i?", "Bu bayroq qaysi davlatniki?", "Qani, bu qaysi davlat?",
+           "Bu bayroqni taniysizmi?"],
+    "en": ["Which country's flag is this?", "Whose flag is this?", "Can you name this country?",
+           "Do you know this flag?"],
+}
+
+
+def bayroq_fon_namuna(kalit, px_w=176, px_h=99):
+    """Tanlov oynasi uchun kichik namuna: gradient fon + oq karta ichida bayroq + 3 javob."""
+    if kalit in BAYROQ_FONLARI:
+        a, b = PALITRALAR[BAYROQ_FONLARI[kalit][1]]
+    else:
+        a, b = PALITRALAR[0]
+    W, H = px_w * 2, px_h * 2
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    for y in range(H):
+        t = y / max(1, H - 1)
+        d.line([(0, y), (W, y)], fill=tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+    q = int(H * .2)
+    naqsh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dn = ImageDraw.Draw(naqsh)
+    for x in range(-H, W + H, q * 2):
+        dn.polygon([(x, H), (x + q, H), (x + q + H, 0), (x + H, 0)], fill=(255, 255, 255, 16))
+    img.paste(naqsh, (0, 0), naqsh)
+    d.rounded_rectangle([W * .06, H * .14, W * .54, H * .86], radius=H * .06, fill=(255, 255, 255))
+    rejim(False)
+    br = bayroq_rasm("uz", int(W * .4), int(H * .5))
+    img.paste(br, (int(W * .3 - br.width / 2), int(H * .5 - br.height / 2)))
+    for i in range(3):
+        y0 = H * (.16 + i * .25)
+        d.rounded_rectangle([W * .6, y0, W * .94, y0 + H * .18], radius=H * .09,
+                            fill=(34, 197, 94) if i == 1 else (255, 255, 255))
+    return img.resize((px_w, px_h), Image.LANCZOS)
 
 
 def bayroq_savollari(toplam="mashhur", soni=20, til="uz"):
@@ -2845,10 +2885,47 @@ def bayroq_youtube(savollar, til, shorts, taymer):
 BAYROQ_JAVOB = 2.6
 
 
-def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi):
+def _bayroq_gaplari(savollar, til, T, taymer):
+    """Diktor o'qiydigan gaplar: {kalit: matn}."""
+    n = len(savollar)
+    son = son_uz if til == "uz" else str
+    if til == "uz":
+        g = {"kirish": f"{T['kirish1']} {T['kirish2']} {son(n).capitalize()} ta bayroq, har biriga {son(int(taymer))} soniya. "
+                       "Keling, boshladik!"}
+    else:
+        g = {"kirish": f"{T['kirish1']} {T['kirish2']} {n} flags, {int(taymer)} seconds each. Let's start!"}
+    savol_gaplari = BAYROQ_SAVOL_GAPLARI[til]
+    for i, (kalit, _v, _t) in enumerate(savollar, 1):
+        b = BAYROQ[kalit]
+        g[("s", i)] = savol_gaplari[(i - 1) % len(savol_gaplari)]
+        if til == "uz":
+            g[("j", i)] = f"To'g'ri javob: {b[1]}! Poytaxti — {b[3]}."
+        else:
+            g[("j", i)] = f"It's {b[2]}! The capital is {b[4]}."
+    g["oxiri"] = f"{T['oxiri']} {T['oxiri2']}"
+    return g
+
+
+def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi,
+                  diktor=None, musiqa_trek=None, fon=None):
     rejim(shorts)
     T = BTIL[til]
     ff = ffmpeg_topish()
+    # --- diktor gaplari oldindan tayyorlanadi (uzunligiga qarab video vaqti cho'ziladi)
+    gap, nutq = {}, []
+    if diktor is not None:
+        gaplar = _bayroq_gaplari(savollar, til, T, taymer)
+        kalitlar = list(gaplar)
+
+        def xabar_(x):
+            if progress:
+                progress(bosh, umumiy, f"{belgi}{x}")
+        fayllar = tts_fayllar([gaplar[k] for k in kalitlar], til, diktor, xabar_)
+        dekod = {}
+        for k, (_g, yol_) in zip(kalitlar, fayllar):
+            if yol_ not in dekod:
+                dekod[yol_] = _ffmpeg_dekod(yol_)
+            gap[k] = dekod[yol_]
     tmp = tempfile.mkdtemp()
     v_yol, a_yol = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
     flags = 0x08000000 if os.name == "nt" else 0
@@ -2871,8 +2948,20 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
     def ovoz(sig):
         voqealar.append((vaqt, sig))
 
-    pal = PALITRALAR[:]
-    random.shuffle(pal)
+    def gapir(k, vaqt_):
+        """k-gapni vaqt_ da boshlaydi; davomiyligini qaytaradi (diktor yo'q bo'lsa 0)."""
+        if k not in gap:
+            return 0.0
+        voqealar.append((vaqt_, gap[k]))
+        d_ = len(gap[k]) / SAMPLE_RATE
+        nutq.append((vaqt_, vaqt_ + d_))
+        return d_
+
+    if fon in BAYROQ_FONLARI:
+        pal = [PALITRALAR[BAYROQ_FONLARI[fon][1]]]          # tanlangan bitta fon
+    else:
+        pal = PALITRALAR[:]                                   # har 5 savolda boshqa fon
+        random.shuffle(pal)
     fon = _fon_bayroq(pal[0])
     try:
         namunalar = random.sample([b[0] for b in BAYROQLAR if b[5] == 1], 4)
@@ -2885,6 +2974,9 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 if abs(t * 4.5 - pv) < 0.5 / FPS * 4.5 / kirish_d:
                     ovoz(otish_ovozi("pop", 0.9 + i * 0.1))
             yoz(bayroq_kirish_kadri(fon, T, len(savollar), taymer, t, namunalar))
+        d_ = gapir("kirish", .3)
+        if d_ and .3 + d_ + .4 > vaqt:
+            yoz(bayroq_kirish_kadri(fon, T, len(savollar), taymer, 1.0, namunalar), .3 + d_ + .4 - vaqt)
 
         oldingi_otish, oldingi_taymer = None, None
         ovoz_n = 0
@@ -2905,7 +2997,8 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 yoz(_qatlam_otish(asos, q, otish, (k + 1) / n))
             statik = asos.copy()
             statik.paste(q, (0, 0), q)
-            yoz(statik, 0.4)
+            d_ = gapir(("s", i), vaqt + .05)                    # diktor savolni o'qiydi
+            yoz(statik, max(0.4, d_ + .3))
             pt = random.uniform(.92, 1.1)
             tik = taymer_tik(tt, pt)
             for k in range(int(taymer * FPS)):
@@ -2916,6 +3009,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 yoz(im)
             ovoz(galaba_ovozi(ovoz_n, random.uniform(.95, 1.06)))
             ovoz_n += 1
+            d_ = gapir(("j", i), vaqt + .35)                    # diktor javobni aytadi
             n = int(.8 * FPS)
             for k in range(n):
                 im = asos.copy()
@@ -2924,7 +3018,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 yoz(im)
             oxirgi = asos.copy()
             oxirgi.paste(qq, (0, 0), qq)
-            yoz(oxirgi, BAYROQ_JAVOB - .8)
+            yoz(oxirgi, max(BAYROQ_JAVOB - .8, .35 + d_ + .4 - .8))
             chiq = random.choice(["chap", "ong", "pop", "sonish"])
             n = int(.35 * FPS)
             for k in range(n):
@@ -2932,13 +3026,14 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
         for k in range(int(.6 * FPS)):
             yoz(bayroq_oxiri_kadri(fon, T, k / (.6 * FPS)))
         ovoz(galaba_ovozi(0))
-        yoz(bayroq_oxiri_kadri(fon, T, 1.0), 2.4 if shorts else 3.2)
+        d_ = gapir("oxiri", vaqt + .2)
+        yoz(bayroq_oxiri_kadri(fon, T, 1.0), max(2.4 if shorts else 3.2, d_ + .9))
         p.stdin.close(); p.wait()
         if p.returncode:
             raise RuntimeError("Video kodlashda xato (ffmpeg).")
         if progress:
             progress(bosh + len(savollar), umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
-        ovoz_yoz(a_yol, voqealar, vaqt, musiqa)
+        ovoz_yoz(a_yol, voqealar, vaqt, musiqa, "tinch" if musiqa_trek is None else musiqa_trek, nutq)
         subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
                         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
                         "-movflags", "+faststart", "-shortest", chiqish],
@@ -2951,15 +3046,20 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
 
 
 def bayroq_video_yarat(chiqish, toplam="mashhur", soni=20, taymer=5, til="uz", progress=None,
-                       kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.0, format="long"):
+                       kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.0, format="long",
+                       diktor=None, musiqa_trek=None, fon=None):
+    """diktor: None yoki DIKTORLAR[til] dagi raqam; musiqa_trek: MUSIQALAR raqami yoki None (tasodifiy);
+    fon: BAYROQ_FONLARI kaliti yoki None/"tasodifiy" (har 5 savolda boshqa rang)."""
     kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
     savollar = bayroq_savollari(toplam, soni, til)
+    if not isinstance(musiqa_trek, int) or not 0 <= musiqa_trek < len(MUSIQALAR):
+        musiqa_trek = random.randrange(len(MUSIQALAR))
     asos = os.path.splitext(chiqish)[0]
     ishlar = []
     if format in ("long", "ikkalasi"):
         ishlar.append((savollar, asos + ".mp4", False, None, 1))
     if format in ("shorts", "ikkalasi"):
-        bittasi = .6 + .4 + taymer + BAYROQ_JAVOB + .35
+        bittasi = .6 + .4 + taymer + BAYROQ_JAVOB + .35 + (3.2 if diktor is not None else 0)
         sig = max(1, int((SHORTS_MAX - 7) // bittasi))
         bol = [savollar[i:i + sig] for i in range(0, len(savollar), sig)]
         for k, b in enumerate(bol, 1):
@@ -2967,9 +3067,12 @@ def bayroq_video_yarat(chiqish, toplam="mashhur", soni=20, taymer=5, til="uz", p
             ishlar.append((b, nom, True, k, len(bol)))
     umumiy = sum(len(x[0]) for x in ishlar)
     natija, bosh = [], 0
+    if musiqa > 0 and progress:
+        progress(0, umumiy, f"Musiqa tayyorlanmoqda: «{MUSIQALAR[musiqa_trek][0]}»...")
     for sv, yol, shorts, qism, qs in ishlar:
         belgi = ("Shorts" + (f" {qism}/{qs}" if qs > 1 else "") if shorts else "Long") + ":  "
-        davom = _bayroq_bitta(sv, yol, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi)
+        davom = _bayroq_bitta(sv, yol, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi,
+                              diktor, musiqa_trek, fon)
         bosh += len(sv)
         muq = bayroq_muqova(sv, til, shorts, os.path.splitext(yol)[0] + "_muqova.jpg")
         natija.append(dict(yol=yol, turi="shorts" if shorts else "long", qism=qism if qs > 1 else None,
@@ -4680,14 +4783,15 @@ def oyna():
     bayroq_sahifa = tk.Frame(sahifalar, bg=FON_R)
     himoya_sahifa = tk.Frame(sahifalar, bg=FON_R)
     tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    b_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
 
     def sahifa_och(nom):
-        for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa, tanlov_sahifa):
+        for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa, tanlov_sahifa, b_tanlov_sahifa):
             f.pack_forget()
-        if nom == "tanlov":
+        if nom in ("tanlov", "b_tanlov"):
             orqaga.pack(side="right", padx=(12, 0))
-            root._tanlov_boshla()
-            tanlov_sahifa.pack(fill="both", expand=True)
+            root._tanlovlar[nom]()
+            (tanlov_sahifa if nom == "tanlov" else b_tanlov_sahifa).pack(fill="both", expand=True)
             return
         if nom == "bosh":
             orqaga.pack_forget()
@@ -4775,7 +4879,7 @@ def oyna():
         return im
     bolim_kartasi(kq, 2, "Bayroqjon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
                   tk_rasm(bayroq_belgi(110)), BINAFSHA, True,
-                  buyruq_=lambda: sahifa_och("bayroq")).pack(side="left", padx=10)
+                  buyruq_=lambda: sahifa_och("b_tanlov")).pack(side="left", padx=10)
     def himoya_belgi(px=110):
         K = 4
         im = Image.new("RGBA", (px * K, px * K), (0, 0, 0, 0))
@@ -5015,275 +5119,287 @@ def oyna():
     uslub.map("Ovoz.TRadiobutton", foreground=[("selected", "#1d4ed8")], background=[("active", "#f8fafc")])
     uslub.configure("Tingla.TButton", padding=(8, 3), font=(SHRIFT, 9, "bold"))
 
-    QADAMLAR = ["Format", "Til", "Diktor ovozi", "Musiqa", "Fon rangi"]
-    qadam = tk.IntVar(value=0)
-    tw = tk.Frame(tanlov_sahifa, bg=FON_R)
-    tw.pack(fill="both", expand=True, padx=22, pady=(14, 0))
-    # qadamlar chizig'i
-    qator_q = tk.Frame(tw, bg=FON_R)
-    qator_q.pack(fill="x", pady=(0, 12))
-    qadam_belgilar = []
-    for i_, nom_ in enumerate(QADAMLAR):
-        f_ = tk.Frame(qator_q, bg=FON_R)
-        f_.pack(side="left", expand=True)
-        c_ = tk.Canvas(f_, width=34, height=34, bg=FON_R, highlightthickness=0)
-        c_.pack(side="left")
-        l_ = tk.Label(f_, text=nom_, font=(SHRIFT, 10, "bold"), bg=FON_R)
-        l_.pack(side="left", padx=6)
-        qadam_belgilar.append((c_, l_))
+    def tanlov_qur(sahifa, v, fon_tanlovlari, fon_izoh, QADAM_MATNI, tayyor_matn, keyingi_sahifa, xulosa_lbl):
+        """Qadamma-qadam tanlovlar oynasi (format, til, diktor, musiqa, fon). Raqamjon va Bayroqjon uchun.
+        v — tk o'zgaruvchilari: fmt, til, diktor_bor, diktor, musiqa_bor, musiqa_kuch, musiqa_trek, fon.
+        Boshlash funksiyasini qaytaradi."""
+        fmt, til, diktor_bor, diktor = v["fmt"], v["til"], v["diktor_bor"], v["diktor"]
+        musiqa_bor, musiqa_kuch, musiqa_trek, fon_mavzu = v["musiqa_bor"], v["musiqa_kuch"], v["musiqa_trek"], v["fon"]
+        QADAMLAR = ["Format", "Til", "Diktor ovozi", "Musiqa", "Fon rangi"]
+        qadam = tk.IntVar(value=0)
+        tw = tk.Frame(sahifa, bg=FON_R)
+        tw.pack(fill="both", expand=True, padx=22, pady=(14, 0))
+        # qadamlar chizig'i
+        qator_q = tk.Frame(tw, bg=FON_R)
+        qator_q.pack(fill="x", pady=(0, 12))
+        qadam_belgilar = []
+        for i_, nom_ in enumerate(QADAMLAR):
+            f_ = tk.Frame(qator_q, bg=FON_R)
+            f_.pack(side="left", expand=True)
+            c_ = tk.Canvas(f_, width=34, height=34, bg=FON_R, highlightthickness=0)
+            c_.pack(side="left")
+            l_ = tk.Label(f_, text=nom_, font=(SHRIFT, 10, "bold"), bg=FON_R)
+            l_.pack(side="left", padx=6)
+            qadam_belgilar.append((c_, l_))
 
-    t_karta = tk.Frame(tw, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
-    t_karta.pack(fill="both", expand=True)
-    t_sarlavha = tk.Label(t_karta, text="", font=(SHRIFT, 17, "bold"), fg=MATN_R, bg=OQ_R)
-    t_sarlavha.pack(anchor="w", padx=24, pady=(18, 0))
-    t_izoh = tk.Label(t_karta, text="", font=(SHRIFT, 10), fg=XIRA_R, bg=OQ_R, justify="left", wraplength=900)
-    t_izoh.pack(anchor="w", padx=24, pady=(4, 10))
-    t_tana = tk.Frame(t_karta, bg=OQ_R)
-    t_tana.pack(fill="both", expand=True, padx=24, pady=(0, 16))
-    qadam_ramkalari = [ttk.Frame(t_tana) for _ in QADAMLAR]
+        t_karta = tk.Frame(tw, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
+        t_karta.pack(fill="both", expand=True)
+        t_sarlavha = tk.Label(t_karta, text="", font=(SHRIFT, 17, "bold"), fg=MATN_R, bg=OQ_R)
+        t_sarlavha.pack(anchor="w", padx=24, pady=(18, 0))
+        t_izoh = tk.Label(t_karta, text="", font=(SHRIFT, 10), fg=XIRA_R, bg=OQ_R, justify="left", wraplength=900)
+        t_izoh.pack(anchor="w", padx=24, pady=(4, 10))
+        t_tana = tk.Frame(t_karta, bg=OQ_R)
+        t_tana.pack(fill="both", expand=True, padx=24, pady=(0, 16))
+        qadam_ramkalari = [ttk.Frame(t_tana) for _ in QADAMLAR]
 
-    t_past = tk.Frame(tanlov_sahifa, bg=FON_R)
-    t_past.pack(fill="x", padx=22, pady=12)
-    t_orqaga = ttk.Button(t_past, text="←  Orqaga")
-    t_orqaga.pack(side="left")
-    t_keyingi = ttk.Button(t_past, text="Keyingi  →", style="Kok.TButton")
-    t_keyingi.pack(side="right", ipadx=20)
-    t_holat = tk.Label(t_past, text="", font=(SHRIFT, 10, "bold"), fg=KOK, bg=FON_R)
-    t_holat.pack(side="left", padx=16)
+        t_past = tk.Frame(sahifa, bg=FON_R)
+        t_past.pack(fill="x", padx=22, pady=12)
+        t_orqaga = ttk.Button(t_past, text="←  Orqaga")
+        t_orqaga.pack(side="left")
+        t_keyingi = ttk.Button(t_past, text="Keyingi  →", style="Kok.TButton")
+        t_keyingi.pack(side="right", ipadx=20)
+        t_holat = tk.Label(t_past, text="", font=(SHRIFT, 10, "bold"), fg=KOK, bg=FON_R)
+        t_holat.pack(side="left", padx=16)
 
-    # --- 1. Format
-    f1 = qadam_ramkalari[0]
-    for kod, nom_ in (("long", "📺  Long\n16:9 — oddiy YouTube video"),
-                      ("shorts", "📱  Shorts\n9:16 — telefon uchun, 3 daqiqagacha"),
-                      ("ikkalasi", "📺 + 📱  Ikkalasi\nbir yo'la ikkala format")):
-        ttk.Radiobutton(f1, text=nom_, value=kod, variable=fmt, style="KChip.Toolbutton").pack(
-            side="left", anchor="n", padx=(0, 14), pady=10)
+        # --- 1. Format
+        f1 = qadam_ramkalari[0]
+        for kod, nom_ in (("long", "📺  Long\n16:9 — oddiy YouTube video"),
+                          ("shorts", "📱  Shorts\n9:16 — telefon uchun, 3 daqiqagacha"),
+                          ("ikkalasi", "📺 + 📱  Ikkalasi\nbir yo'la ikkala format")):
+            ttk.Radiobutton(f1, text=nom_, value=kod, variable=fmt, style="KChip.Toolbutton").pack(
+                side="left", anchor="n", padx=(0, 14), pady=10)
 
-    # --- 2. Til
-    f2 = qadam_ramkalari[1]
-    for kod, nom_ in (("uz", "🇺🇿  O'zbekcha"), ("en", "🇬🇧  English")):
-        ttk.Radiobutton(f2, text=nom_, value=kod, variable=til, style="KChip.Toolbutton",
-                        command=til_ozgardi).pack(side="left", anchor="n", padx=(0, 14), pady=10)
+        # --- 2. Til
+        f2 = qadam_ramkalari[1]
+        for kod, nom_ in (("uz", "🇺🇿  O'zbekcha"), ("en", "🇬🇧  English")):
+            ttk.Radiobutton(f2, text=nom_, value=kod, variable=til, style="KChip.Toolbutton").pack(
+                side="left", anchor="n", padx=(0, 14), pady=10)
 
-    # --- eshitib ko'rish (fon oqimida tayyorlanadi, oynaga navbat orqali)
-    ijro_raqam = [0]
+        # --- eshitib ko'rish (fon oqimida tayyorlanadi, oynaga navbat orqali)
+        ijro_raqam = [0]
 
-    def eshit(tayyorla, nom_):
-        ijro_raqam[0] += 1
-        r_ = ijro_raqam[0]
-        ovoz_ijro(None)
-        t_holat.config(text=f"⏳ «{nom_}» tayyorlanmoqda...", fg=XIRA_R)
+        def eshit(tayyorla, nom_):
+            ijro_raqam[0] += 1
+            r_ = ijro_raqam[0]
+            ovoz_ijro(None)
+            t_holat.config(text=f"⏳ «{nom_}» tayyorlanmoqda...", fg=XIRA_R)
 
-        def xabar_(x):
-            keyin(lambda: t_holat.config(text="⏳ " + x, fg=XIRA_R))
+            def xabar_(x):
+                keyin(lambda: t_holat.config(text="⏳ " + x, fg=XIRA_R))
 
-        def ish():
-            try:
-                yol_ = tayyorla(xabar_)
-                keyin(ijro_tayyor, r_, yol_, nom_, None)
-            except Exception as e:  # noqa
-                keyin(ijro_tayyor, r_, None, nom_, str(e))
-        threading.Thread(target=ish, daemon=True).start()
+            def ish():
+                try:
+                    yol_ = tayyorla(xabar_)
+                    keyin(ijro_tayyor, r_, yol_, nom_, None)
+                except Exception as e:  # noqa
+                    keyin(ijro_tayyor, r_, None, nom_, str(e))
+            threading.Thread(target=ish, daemon=True).start()
 
-    def ijro_tayyor(r_, yol_, nom_, xato):
-        if xato:
-            t_holat.config(text="⚠ Eshittirib bo'lmadi", fg="#dc2626")
-            messagebox.showerror("Ovoz", xato)
-            return
-        if r_ != ijro_raqam[0]:
-            return          # foydalanuvchi bu orada boshqasini bosdi
-        ovoz_ijro(yol_)
-        t_holat.config(text=f"🔊 Eshitilmoqda: {nom_}", fg=KOK)
+        def ijro_tayyor(r_, yol_, nom_, xato):
+            if xato:
+                t_holat.config(text="⚠ Eshittirib bo'lmadi", fg="#dc2626")
+                messagebox.showerror("Ovoz", xato)
+                return
+            if r_ != ijro_raqam[0]:
+                return          # foydalanuvchi bu orada boshqasini bosdi
+            ovoz_ijro(yol_)
+            t_holat.config(text=f"🔊 Eshitilmoqda: {nom_}", fg=KOK)
 
-    def toxtat():
-        ijro_raqam[0] += 1
-        ovoz_ijro(None)
-        t_holat.config(text="")
+        def toxtat():
+            ijro_raqam[0] += 1
+            ovoz_ijro(None)
+            t_holat.config(text="")
 
-    # --- 3. Diktor ovozi
-    f3 = qadam_ramkalari[2]
-    tk.Label(f3, text="Videodagi matnni ustoz kabi ovoz chiqarib o'qib bersinmi?", font=(SHRIFT, 12, "bold"),
-             fg=MATN_R, bg=OQ_R).pack(anchor="w")
-    hq_ = ttk.Frame(f3)
-    hq_.pack(anchor="w", pady=(8, 12))
-    diktor_royxat = ttk.Frame(f3)
+        # --- 3. Diktor ovozi
+        f3 = qadam_ramkalari[2]
+        tk.Label(f3, text="Videodagi matnni ustoz kabi ovoz chiqarib o'qib bersinmi?", font=(SHRIFT, 12, "bold"),
+                 fg=MATN_R, bg=OQ_R).pack(anchor="w")
+        hq_ = ttk.Frame(f3)
+        hq_.pack(anchor="w", pady=(8, 12))
+        diktor_royxat = ttk.Frame(f3)
 
-    def diktor_korinish(*_):
-        if diktor_bor.get():
-            diktor_royxat.pack(fill="both", expand=True)
-        else:
-            diktor_royxat.pack_forget()
-            toxtat()
-        xulosa_yangila()
-    for kod, nom_ in ((True, "✅  Ha, ovoz qo'shilsin"), (False, "🔇  Yo'q, ovozsiz")):
-        ttk.Radiobutton(hq_, text=nom_, value=kod, variable=diktor_bor, style="KChip.Toolbutton",
-                        command=diktor_korinish).pack(side="left", padx=(0, 14))
-
-    def diktorlarni_chiz():
-        for w in diktor_royxat.winfo_children():
-            w.destroy()
-        til_ = til.get()
-        royxat = DIKTORLAR.get(til_, DIKTORLAR["uz"])
-        for ustun, (jins, sarl) in enumerate((("q", "👧  Qizlar ovozi"), ("o", "👦  O'g'il bolalar ovozi"))):
-            u_ = ttk.Frame(diktor_royxat)
-            u_.grid(row=0, column=ustun, sticky="nw", padx=(0, 40))
-            tk.Label(u_, text=sarl, font=(SHRIFT, 11, "bold"), fg="#475569", bg=OQ_R).pack(anchor="w", pady=(0, 4))
-            for n_, (ism, j_, _o, _t, _b, tavsif) in enumerate(royxat):
-                if j_ != jins:
-                    continue
-                r_ = ttk.Frame(u_)
-                r_.pack(fill="x", pady=3)
-                ttk.Button(r_, text="▶ Eshitish", style="Tingla.TButton",
-                           command=lambda n_=n_, ism=ism: eshit(
-                               lambda x, n_=n_: diktor_namuna_yoli(til.get(), n_, x), ism)).pack(side="left")
-                ttk.Radiobutton(r_, text=f"{ism}", value=n_, variable=diktor, style="Ovoz.TRadiobutton",
-                                command=lambda: xulosa_yangila()).pack(side="left", padx=(10, 4))
-                ttk.Label(r_, text=f"— {tavsif}", style="Izoh.TLabel").pack(side="left")
-        iz = ("🌐 Ovozlar Microsoft Edge neyron ovozlari (bepul). Internet kerak. Birinchi marta ovoz kutubxonasi "
-              "o'rnatiladi (1–2 daqiqa), keyin eshitilgan gaplar kompyuterda saqlanadi.")
-        if til_ == "uz":
-            iz += ("\nO'zbek tilida Microsoft'da 2 ta asl ovoz bor (Madina va Sardor); qolganlari ularning "
-                   "balandligi va tezligi o'zgartirilgan variantlari.")
-        p_ = ttk.Frame(diktor_royxat)
-        p_.grid(row=1, column=0, columnspan=2, sticky="w", pady=(14, 0))
-        ttk.Label(p_, text=iz, style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w")
-        t2_ = ttk.Frame(p_)
-        t2_.pack(anchor="w", pady=(6, 0))
-        ttk.Button(t2_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="left")
-
-        def kutubxona_yangila():
-            eshit(lambda x: (tts_yangila(x), diktor_namuna_yoli(til.get(), diktor.get(), x))[1],
-                  "kutubxona yangilandi")
-        ttk.Button(t2_, text="🔧 Ovoz kutubxonasini yangilash", style="Tingla.TButton",
-                   command=kutubxona_yangila).pack(side="left", padx=8)
-    til.trace_add("write", lambda *_: diktorlarni_chiz())
-    diktorlarni_chiz()
-
-    # --- 4. Musiqa
-    f4 = qadam_ramkalari[3]
-    mq_ = ttk.Frame(f4)
-    mq_.pack(fill="x", pady=(0, 8))
-    ttk.Label(mq_, text="Fon musiqasi", style="Yorliq.TLabel").pack(side="left")
-    yoqish_tugmasi(mq_, musiqa_bor).pack(side="left", padx=10)
-    ttk.Label(mq_, text="Balandligi", style="Izoh.TLabel").pack(side="left", padx=(16, 6))
-    ttk.Scale(mq_, from_=10, to=100, variable=musiqa_kuch, length=200).pack(side="left")
-    ttk.Button(mq_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="right")
-    m_kanva = tk.Canvas(f4, bg=OQ_R, highlightthickness=0, height=330)
-    m_sb = ttk.Scrollbar(f4, command=m_kanva.yview)
-    m_kanva.configure(yscrollcommand=m_sb.set)
-    m_sb.pack(side="right", fill="y")
-    m_kanva.pack(side="left", fill="both", expand=True)
-    m_ichki = ttk.Frame(m_kanva)
-    m_kanva.create_window((0, 0), window=m_ichki, anchor="nw")
-    m_ichki.bind("<Configure>", lambda e: m_kanva.configure(scrollregion=m_kanva.bbox("all")))
-    m_kanva.bind_all("<MouseWheel>", lambda e: m_kanva.yview_scroll(-e.delta // 120, "units")
-                     if str(tanlov_sahifa) in str(e.widget) and qadam.get() == 3 else None)
-    ttk.Radiobutton(m_ichki, text="🎲  Har safar boshqa kuy (tasodifiy)", value=-1, variable=musiqa_trek,
-                    style="Ovoz.TRadiobutton", command=lambda: xulosa_yangila()).grid(
-        row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
-    for n_, mz in enumerate(MUSIQALAR):
-        r_ = ttk.Frame(m_ichki)
-        r_.grid(row=1 + n_ // 3, column=n_ % 3, sticky="w", padx=(0, 26), pady=3)
-        ttk.Button(r_, text="▶", width=3, style="Tingla.TButton",
-                   command=lambda n_=n_, nm=mz[0]: eshit(lambda x, n_=n_: musiqa_namuna_yoli(n_), nm)).pack(
-            side="left")
-        ttk.Radiobutton(r_, text=f"{n_ + 1}. {mz[0]}", value=n_, variable=musiqa_trek, style="Ovoz.TRadiobutton",
-                        command=lambda: xulosa_yangila()).pack(side="left", padx=(8, 4))
-        ttk.Label(r_, text=mz[1], style="Izoh.TLabel").pack(side="left")
-    ttk.Label(m_ichki, text="🎵 Hamma 30 kuyni dastur o'zi yaratadi (begona musiqa yo'q) — YouTube'da "
-                            "mualliflik da'vosi bo'lmaydi. Birinchi eshitishda 1–2 soniya tayyorlanadi.",
-              style="Izoh.TLabel", wraplength=820, justify="left").grid(row=12, column=0, columnspan=3,
-                                                                        sticky="w", pady=(12, 0))
-
-    # --- 5. Fon rangi
-    f5 = qadam_ramkalari[4]
-    fq_ = ttk.Frame(f5)
-    fq_.pack(anchor="w")
-    tanlovlar_ = [("tasodifiy", "🎲 Har safar boshqacha", None)] + \
-                 [(k_, m_["nomi"], tk_rasm(fon_namuna(k_, 176, 99))) for k_, m_ in FON_MAVZULARI.items()]
-    for n_, (k_, nom_, rasm_) in enumerate(tanlovlar_):
-        kw_ = dict(image=rasm_, compound="top") if rasm_ else {}
-        ttk.Radiobutton(fq_, text=nom_, value=k_, variable=fon_mavzu, style="Chip.Toolbutton",
-                        command=lambda: xulosa_yangila(), **kw_).grid(
-            row=n_ // 4, column=n_ % 4, padx=(0, 12), pady=8, sticky="nsew")
-    ttk.Label(f5, text="Hamma fonlar mayin, ko'zga yoqimli pastel ranglarda — misol va javoblar aniq ko'rinadi.",
-              style="Izoh.TLabel").pack(anchor="w", pady=(10, 0))
-
-    QADAM_MATNI = [
-        ("1. Video formati", "Qaysi formatda video yaratamiz?"),
-        ("2. Video tili", "Videodagi yozuvlar, diktor ovozi va YouTube matni shu tilda bo'ladi."),
-        ("3. Diktor ovozi", "Ustoz kabi o'qib beradi: sarlavha, har bir misol va to'g'ri javob. "
-                            "▶ Eshitish tugmasi bilan namunani tinglab tanlang."),
-        ("4. Fon musiqasi", "30 ta kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
-        ("5. Fon rangi", "Misollar orqasidagi mayin rang. Har safar boshqacha bo'lsa, videolar bir xil ko'rinmaydi."),
-    ]
-
-    def qadam_och(n):
-        qadam.set(n)
-        for i_, f_ in enumerate(qadam_ramkalari):
-            if i_ == n:
-                f_.pack(fill="both", expand=True)
+        def diktor_korinish(*_):
+            if diktor_bor.get():
+                diktor_royxat.pack(fill="both", expand=True)
             else:
-                f_.pack_forget()
-        for i_, (c_, l_) in enumerate(qadam_belgilar):
-            c_.delete("all")
-            rang_ = YASHIL_R if i_ < n else KOK if i_ == n else "#cbd5e1"
-            c_.create_oval(2, 2, 32, 32, fill=rang_, outline=rang_)
-            c_.create_text(17, 17, text="✓" if i_ < n else str(i_ + 1), fill="#ffffff", font=(SHRIFT, 11, "bold"))
-            l_.config(fg=MATN_R if i_ <= n else OCH_R)
-        t_sarlavha.config(text=QADAM_MATNI[n][0])
-        t_izoh.config(text=QADAM_MATNI[n][1])
-        t_orqaga.config(text="←  Orqaga" if n else "←  Bosh sahifa")
-        t_keyingi.config(text="✓  Tayyor — misollarga o'tish" if n == len(QADAMLAR) - 1 else "Keyingi  →")
-        if n == 2:
-            diktor_korinish()
-
-    def t_oldinga():
-        n = qadam.get()
-        if n < len(QADAMLAR) - 1:
-            qadam_och(n + 1)
-        else:
-            toxtat()
-            saqla()
+                diktor_royxat.pack_forget()
+                toxtat()
             xulosa_yangila()
-            sahifa_och("raqamjon")
+        for kod, nom_ in ((True, "✅  Ha, ovoz qo'shilsin"), (False, "🔇  Yo'q, ovozsiz")):
+            ttk.Radiobutton(hq_, text=nom_, value=kod, variable=diktor_bor, style="KChip.Toolbutton",
+                            command=diktor_korinish).pack(side="left", padx=(0, 14))
 
-    def t_ortga():
-        n = qadam.get()
-        if n:
-            qadam_och(n - 1)
-        else:
-            toxtat()
-            sahifa_och("bosh")
-    t_keyingi.config(command=t_oldinga)
-    t_orqaga.config(command=t_ortga)
+        def diktorlarni_chiz():
+            for w in diktor_royxat.winfo_children():
+                w.destroy()
+            til_ = til.get()
+            royxat = DIKTORLAR.get(til_, DIKTORLAR["uz"])
+            for ustun, (jins, sarl) in enumerate((("q", "👧  Qizlar ovozi"), ("o", "👦  O'g'il bolalar ovozi"))):
+                u_ = ttk.Frame(diktor_royxat)
+                u_.grid(row=0, column=ustun, sticky="nw", padx=(0, 40))
+                tk.Label(u_, text=sarl, font=(SHRIFT, 11, "bold"), fg="#475569", bg=OQ_R).pack(anchor="w", pady=(0, 4))
+                for n_, (ism, j_, _o, _t, _b, tavsif) in enumerate(royxat):
+                    if j_ != jins:
+                        continue
+                    r_ = ttk.Frame(u_)
+                    r_.pack(fill="x", pady=3)
+                    ttk.Button(r_, text="▶ Eshitish", style="Tingla.TButton",
+                               command=lambda n_=n_, ism=ism: eshit(
+                                   lambda x, n_=n_: diktor_namuna_yoli(til.get(), n_, x), ism)).pack(side="left")
+                    ttk.Radiobutton(r_, text=f"{ism}", value=n_, variable=diktor, style="Ovoz.TRadiobutton",
+                                    command=lambda: xulosa_yangila()).pack(side="left", padx=(10, 4))
+                    ttk.Label(r_, text=f"— {tavsif}", style="Izoh.TLabel").pack(side="left")
+            iz = ("🌐 Ovozlar Microsoft Edge neyron ovozlari (bepul). Internet kerak. Birinchi marta ovoz kutubxonasi "
+                  "o'rnatiladi (1–2 daqiqa), keyin eshitilgan gaplar kompyuterda saqlanadi.")
+            if til_ == "uz":
+                iz += ("\nO'zbek tilida Microsoft'da 2 ta asl ovoz bor (Madina va Sardor); qolganlari ularning "
+                       "balandligi va tezligi o'zgartirilgan variantlari.")
+            p_ = ttk.Frame(diktor_royxat)
+            p_.grid(row=1, column=0, columnspan=2, sticky="w", pady=(14, 0))
+            ttk.Label(p_, text=iz, style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w")
+            t2_ = ttk.Frame(p_)
+            t2_.pack(anchor="w", pady=(6, 0))
+            ttk.Button(t2_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="left")
 
-    def xulosa_yangila(*_):
-        f_ = {"long": "📺 Long", "shorts": "📱 Shorts", "ikkalasi": "📺 Long + 📱 Shorts"}.get(fmt.get(), fmt.get())
-        t_ = "🇺🇿 O'zbekcha" if til.get() == "uz" else "🇬🇧 English"
-        if diktor_bor.get():
-            ism = _diktor(til.get(), diktor.get())[0]
-            d_ = f"🎙 Diktor: {ism}"
-        else:
-            d_ = "🔇 Diktorsiz"
-        if not musiqa_bor.get():
-            m_ = "🎵 Musiqa: o'chiq"
-        elif 0 <= musiqa_trek.get() < len(MUSIQALAR):
-            m_ = f"🎵 {musiqa_trek.get() + 1}. {MUSIQALAR[musiqa_trek.get()][0]}"
-        else:
-            m_ = "🎵 Har safar boshqa kuy"
-        fn_ = "🎨 Fon: har safar boshqacha" if fon_mavzu.get() not in FON_MAVZULARI else \
-            f"🎨 Fon: {FON_MAVZULARI[fon_mavzu.get()]['nomi']}"
-        tanlov_xulosa.config(text=f"{f_}   •   {t_}\n{d_}\n{m_}\n{fn_}")
-    for v_ in (fmt, til, musiqa_bor):
-        v_.trace_add("write", xulosa_yangila)
-    xulosa_yangila()
-    root._tanlov_boshla = lambda: qadam_och(0)
+            def kutubxona_yangila():
+                eshit(lambda x: (tts_yangila(x), diktor_namuna_yoli(til.get(), diktor.get(), x))[1],
+                      "kutubxona yangilandi")
+            ttk.Button(t2_, text="🔧 Ovoz kutubxonasini yangilash", style="Tingla.TButton",
+                       command=kutubxona_yangila).pack(side="left", padx=8)
+        til.trace_add("write", lambda *_: diktorlarni_chiz())
+        diktorlarni_chiz()
+
+        # --- 4. Musiqa
+        f4 = qadam_ramkalari[3]
+        mq_ = ttk.Frame(f4)
+        mq_.pack(fill="x", pady=(0, 8))
+        ttk.Label(mq_, text="Fon musiqasi", style="Yorliq.TLabel").pack(side="left")
+        yoqish_tugmasi(mq_, musiqa_bor).pack(side="left", padx=10)
+        ttk.Label(mq_, text="Balandligi", style="Izoh.TLabel").pack(side="left", padx=(16, 6))
+        ttk.Scale(mq_, from_=10, to=100, variable=musiqa_kuch, length=200).pack(side="left")
+        ttk.Button(mq_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="right")
+        m_kanva = tk.Canvas(f4, bg=OQ_R, highlightthickness=0, height=330)
+        m_sb = ttk.Scrollbar(f4, command=m_kanva.yview)
+        m_kanva.configure(yscrollcommand=m_sb.set)
+        m_sb.pack(side="right", fill="y")
+        m_kanva.pack(side="left", fill="both", expand=True)
+        m_ichki = ttk.Frame(m_kanva)
+        m_kanva.create_window((0, 0), window=m_ichki, anchor="nw")
+        m_ichki.bind("<Configure>", lambda e: m_kanva.configure(scrollregion=m_kanva.bbox("all")))
+        m_kanva.bind_all("<MouseWheel>", lambda e: m_kanva.yview_scroll(-e.delta // 120, "units")
+                         if str(sahifa) in str(e.widget) and qadam.get() == 3 else None, add="+")
+        ttk.Radiobutton(m_ichki, text="🎲  Har safar boshqa kuy (tasodifiy)", value=-1, variable=musiqa_trek,
+                        style="Ovoz.TRadiobutton", command=lambda: xulosa_yangila()).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        for n_, mz in enumerate(MUSIQALAR):
+            r_ = ttk.Frame(m_ichki)
+            r_.grid(row=1 + n_ // 3, column=n_ % 3, sticky="w", padx=(0, 26), pady=3)
+            ttk.Button(r_, text="▶", width=3, style="Tingla.TButton",
+                       command=lambda n_=n_, nm=mz[0]: eshit(lambda x, n_=n_: musiqa_namuna_yoli(n_), nm)).pack(
+                side="left")
+            ttk.Radiobutton(r_, text=f"{n_ + 1}. {mz[0]}", value=n_, variable=musiqa_trek, style="Ovoz.TRadiobutton",
+                            command=lambda: xulosa_yangila()).pack(side="left", padx=(8, 4))
+            ttk.Label(r_, text=mz[1], style="Izoh.TLabel").pack(side="left")
+        ttk.Label(m_ichki, text="🎵 Hamma 30 kuyni dastur o'zi yaratadi (begona musiqa yo'q) — YouTube'da "
+                                "mualliflik da'vosi bo'lmaydi. Birinchi eshitishda 1–2 soniya tayyorlanadi.",
+                  style="Izoh.TLabel", wraplength=820, justify="left").grid(row=12, column=0, columnspan=3,
+                                                                            sticky="w", pady=(12, 0))
+
+        # --- 5. Fon rangi
+        f5 = qadam_ramkalari[4]
+        fq_ = ttk.Frame(f5)
+        fq_.pack(anchor="w")
+        for n_, (k_, nom_, rasm_) in enumerate(fon_tanlovlari):
+            kw_ = dict(image=rasm_, compound="top") if rasm_ else {}
+            ttk.Radiobutton(fq_, text=nom_, value=k_, variable=fon_mavzu, style="Chip.Toolbutton",
+                            command=lambda: xulosa_yangila(), **kw_).grid(
+                row=n_ // 4, column=n_ % 4, padx=(0, 12), pady=8, sticky="nsew")
+        ttk.Label(f5, text=fon_izoh, style="Izoh.TLabel").pack(anchor="w", pady=(10, 0))
+
+        def qadam_och(n):
+            qadam.set(n)
+            for i_, f_ in enumerate(qadam_ramkalari):
+                if i_ == n:
+                    f_.pack(fill="both", expand=True)
+                else:
+                    f_.pack_forget()
+            for i_, (c_, l_) in enumerate(qadam_belgilar):
+                c_.delete("all")
+                rang_ = YASHIL_R if i_ < n else KOK if i_ == n else "#cbd5e1"
+                c_.create_oval(2, 2, 32, 32, fill=rang_, outline=rang_)
+                c_.create_text(17, 17, text="✓" if i_ < n else str(i_ + 1), fill="#ffffff", font=(SHRIFT, 11, "bold"))
+                l_.config(fg=MATN_R if i_ <= n else OCH_R)
+            t_sarlavha.config(text=QADAM_MATNI[n][0])
+            t_izoh.config(text=QADAM_MATNI[n][1])
+            t_orqaga.config(text="←  Orqaga" if n else "←  Bosh sahifa")
+            t_keyingi.config(text=tayyor_matn if n == len(QADAMLAR) - 1 else "Keyingi  →")
+            if n == 2:
+                diktor_korinish()
+
+        def t_oldinga():
+            n = qadam.get()
+            if n < len(QADAMLAR) - 1:
+                qadam_och(n + 1)
+            else:
+                toxtat()
+                saqla()
+                xulosa_yangila()
+                sahifa_och(keyingi_sahifa)
+
+        def t_ortga():
+            n = qadam.get()
+            if n:
+                qadam_och(n - 1)
+            else:
+                toxtat()
+                sahifa_och("bosh")
+        t_keyingi.config(command=t_oldinga)
+        t_orqaga.config(command=t_ortga)
+
+        def xulosa_yangila(*_):
+            f_ = {"long": "📺 Long", "shorts": "📱 Shorts", "ikkalasi": "📺 Long + 📱 Shorts"}.get(fmt.get(), fmt.get())
+            t_ = "🇺🇿 O'zbekcha" if til.get() == "uz" else "🇬🇧 English"
+            if diktor_bor.get():
+                ism = _diktor(til.get(), diktor.get())[0]
+                d_ = f"🎙 Diktor: {ism}"
+            else:
+                d_ = "🔇 Diktorsiz"
+            if not musiqa_bor.get():
+                m_ = "🎵 Musiqa: o'chiq"
+            elif 0 <= musiqa_trek.get() < len(MUSIQALAR):
+                m_ = f"🎵 {musiqa_trek.get() + 1}. {MUSIQALAR[musiqa_trek.get()][0]}"
+            else:
+                m_ = "🎵 Har safar boshqa kuy"
+            fon_nomlari = {k_: nom_ for k_, nom_, _r in fon_tanlovlari}
+            fn_ = "🎨 Fon: " + fon_nomlari.get(fon_mavzu.get(), fon_nomlari["tasodifiy"]).replace("🎲 ", "").lower()
+            xulosa_lbl.config(text=f"{f_}   •   {t_}\n{d_}\n{m_}\n{fn_}")
+        for v_ in (fmt, til, musiqa_bor):
+            v_.trace_add("write", xulosa_yangila)
+        xulosa_yangila()
+        return lambda: qadam_och(0)
+
+    til.trace_add("write", lambda *_: til_ozgardi())
+    root._tanlovlar = {}
+    root._tanlovlar["tanlov"] = tanlov_qur(
+        tanlov_sahifa,
+        dict(fmt=fmt, til=til, diktor_bor=diktor_bor, diktor=diktor, musiqa_bor=musiqa_bor,
+             musiqa_kuch=musiqa_kuch, musiqa_trek=musiqa_trek, fon=fon_mavzu),
+        [("tasodifiy", "🎲 Har safar boshqacha", None)] +
+        [(k_, m_["nomi"], tk_rasm(fon_namuna(k_, 176, 99))) for k_, m_ in FON_MAVZULARI.items()],
+        "Hamma fonlar mayin, ko'zga yoqimli pastel ranglarda — misol va javoblar aniq ko'rinadi.",
+        [("1. Video formati", "Qaysi formatda video yaratamiz?"),
+         ("2. Video tili", "Videodagi yozuvlar, diktor ovozi va YouTube matni shu tilda bo'ladi."),
+         ("3. Diktor ovozi", "Ustoz kabi o'qib beradi: sarlavha, har bir misol va to'g'ri javob. "
+                             "▶ Eshitish tugmasi bilan namunani tinglab tanlang."),
+         ("4. Fon musiqasi", "30 ta kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
+         ("5. Fon rangi", "Misollar orqasidagi mayin rang. Har safar boshqacha bo'lsa, videolar bir xil "
+                          "ko'rinmaydi.")],
+        "✓  Tayyor — misollarga o'tish", "raqamjon", tanlov_xulosa)
 
     # ---------------------------------------------------------------- BAYROQNI TOP SAHIFASI
     bt_tana = tk.Frame(bayroq_sahifa, bg=FON_R)
     bt_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
-    kb1, bb = karta_(bt_tana, 1, "Bayroqjon — sozlamalar", BINAFSHA, "kanal va musiqa — Raqamjon sozlamalaridan")
+    kb1, bb = karta_(bt_tana, 1, "Bayroqjon — sozlamalar", BINAFSHA, "kanal nomi va logosi — Raqamjon sozlamalaridan")
     kb1.pack(fill="x")
     bb.columnconfigure(1, weight=1)
     ttk.Label(bb, text="To'plam", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="w")
@@ -5303,18 +5419,22 @@ def oyna():
     b_vaqt = tk.DoubleVar(value=s.get("b_vaqt", 5))
     ttk.Spinbox(vq_b, from_=3, to=15, textvariable=b_vaqt, width=6).pack(side="left")
     ttk.Label(vq_b, text="soniya", style="Izoh.TLabel").pack(side="left", padx=8)
-    ttk.Label(bb, text="Video tili", style="Yorliq.TLabel").grid(row=3, column=0, sticky="w")
     b_til = tk.StringVar(value=s.get("b_til", "uz"))
-    tl_b = ttk.Frame(bb)
-    tl_b.grid(row=3, column=1, sticky="w", pady=6)
-    for kod, nom_ in (("uz", "🇺🇿 O'zbekcha"), ("en", "🇬🇧 English")):
-        ttk.Radiobutton(tl_b, text=nom_, value=kod, variable=b_til, style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
-    ttk.Label(bb, text="Format", style="Yorliq.TLabel").grid(row=4, column=0, sticky="w")
     b_fmt = tk.StringVar(value=s.get("b_format", "long"))
-    fm_b = ttk.Frame(bb)
-    fm_b.grid(row=4, column=1, sticky="w", pady=6)
-    for kod, nom_ in (("long", "📺 Long"), ("shorts", "📱 Shorts"), ("ikkalasi", "Ikkalasi")):
-        ttk.Radiobutton(fm_b, text=nom_, value=kod, variable=b_fmt, style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
+    b_diktor_bor = tk.BooleanVar(value=s.get("b_diktor_bor", False))
+    b_diktor = tk.IntVar(value=s.get("b_diktor", 0))
+    b_musiqa_bor = tk.BooleanVar(value=s.get("b_musiqa_bor", s.get("musiqa_bor", True)))
+    b_musiqa_kuch = tk.DoubleVar(value=s.get("b_musiqa_kuch", s.get("musiqa_kuch", 50)))
+    b_musiqa_trek = tk.IntVar(value=s.get("b_musiqa_trek", -1))
+    b_fon = tk.StringVar(value=s.get("b_fon", "tasodifiy"))
+    ttk.Label(bb, text="Tanlovlar", style="Yorliq.TLabel").grid(row=3, column=0, sticky="nw", pady=6)
+    btq_ = ttk.Frame(bb)
+    btq_.grid(row=3, column=1, sticky="nsew", pady=6)
+    b_xulosa = tk.Label(btq_, text="", font=(SHRIFT, 10), fg="#334155", bg="#f8fafc", justify="left",
+                        anchor="w", padx=10, pady=8, highlightthickness=1, highlightbackground=CHIZIQ)
+    b_xulosa.pack(fill="x")
+    ttk.Button(btq_, text="✏  Tanlovlarni o'zgartirish", style="Sariq.TButton",
+               command=lambda: sahifa_och("b_tanlov")).pack(anchor="w", pady=(8, 0))
     ttk.Label(bb, text="Har savolda boshqacha o'tish animatsiyasi, ovoz effekti va taymer uslubi. "
                        "Bayroqlar dastur ichida chiziladi — internet kerak emas.",
               style="Izoh.TLabel", wraplength=700).grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 0))
@@ -5339,7 +5459,7 @@ def oyna():
             return
         saqla()
         b_tugma.state(["disabled"]); yarat_tugma.state(["disabled"])
-        mus = 0.36 * musiqa_kuch.get() / 100 if musiqa_bor.get() else 0.0
+        mus = 0.36 * b_musiqa_kuch.get() / 100 if b_musiqa_bor.get() else 0.0
         b_jarayon.config(maximum=soni_ * (2 if b_fmt.get() == "ikkalasi" else 1), value=0)
 
         def prog(i, n, m):
@@ -5348,7 +5468,9 @@ def oyna():
         def ish():
             try:
                 natija = bayroq_video_yarat(yol, b_toplam.get(), soni_, t_, b_til.get(), prog,
-                                            kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), mus, b_fmt.get())
+                                            kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), mus, b_fmt.get(),
+                                            diktor=b_diktor.get() if b_diktor_bor.get() else None,
+                                            musiqa_trek=b_musiqa_trek.get(), fon=b_fon.get())
                 keyin(b_tayyor, natija, None)
             except Exception as e:  # noqa
                 keyin(b_tayyor, None, str(e))
@@ -5362,7 +5484,26 @@ def oyna():
         youtube_oynasi(natija)
     b_tugma.config(command=bayroq_yaratish)
     root._bayroq_saqla = lambda: {"b_toplam": b_toplam.get(), "b_soni": b_soni.get(), "b_vaqt": b_vaqt.get(),
-                                  "b_til": b_til.get(), "b_format": b_fmt.get()}
+                                  "b_til": b_til.get(), "b_format": b_fmt.get(),
+                                  "b_diktor_bor": b_diktor_bor.get(), "b_diktor": b_diktor.get(),
+                                  "b_musiqa_bor": b_musiqa_bor.get(), "b_musiqa_kuch": b_musiqa_kuch.get(),
+                                  "b_musiqa_trek": b_musiqa_trek.get(), "b_fon": b_fon.get()}
+    # Bayroqjonga kirganda ham avval qadamma-qadam tanlovlar oynasi chiqadi
+    root._tanlovlar["b_tanlov"] = tanlov_qur(
+        b_tanlov_sahifa,
+        dict(fmt=b_fmt, til=b_til, diktor_bor=b_diktor_bor, diktor=b_diktor, musiqa_bor=b_musiqa_bor,
+             musiqa_kuch=b_musiqa_kuch, musiqa_trek=b_musiqa_trek, fon=b_fon),
+        [("tasodifiy", "🎲 Har 5 savolda boshqa", None)] +
+        [(k_, nom_, tk_rasm(bayroq_fon_namuna(k_, 176, 99))) for k_, (nom_, _i) in BAYROQ_FONLARI.items()],
+        "Bayroqlar oq kartada turadi — har qanday fonda aniq ko'rinadi.",
+        [("1. Video formati", "Qaysi formatda bayroq videosi yaratamiz?"),
+         ("2. Video tili", "Videodagi yozuvlar, davlat nomlari, diktor ovozi va YouTube matni shu tilda bo'ladi."),
+         ("3. Diktor ovozi", "Ustoz kabi o'qib beradi: «Bu qaysi davlat bayrog'i?» va to'g'ri javob — "
+                             "davlat nomi va poytaxti. ▶ Eshitish bilan namunani tinglab tanlang."),
+         ("4. Fon musiqasi", "30 ta kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
+         ("5. Fon rangi", "Bayroqlar orqasidagi yorqin rang. «Har 5 savolda boshqa» — video davomida rang "
+                          "almashib turadi.")],
+        "✓  Tayyor — bayroq sozlamalariga o'tish", "bayroq", b_xulosa)
 
     # ---------------------------------------------------------------- RAQAMJON HIMOYADA SAHIFASI
     h_tana = tk.Frame(himoya_sahifa, bg=FON_R)

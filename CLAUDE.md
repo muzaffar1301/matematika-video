@@ -25,7 +25,7 @@
   (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1 "Raqamjon", 2 "Bayroqjon" (BAYROQNI TOP bo'limi: `BAYROQLAR`, `bayroq_video_yarat`),
   3 "Raqamjon himoyada" (RAQAMLAR JANGI bo'limi: `himoya_video_yarat`, `_HSahna`, `askar_sprayt`, `maxluq_sprayt`;
   5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi). Bayroqlar PIL bilan kodda chiziladi (gerbli murakkab bayroqlar qo'shilmaydi).
-- Raqamjonga kirishda tanlovlar oynasi (`tanlov_sahifa`, 5 qadam: format, til, diktor, musiqa, fon).
+- Raqamjon va Bayroqjonga kirishda tanlovlar oynasi (`tanlov_qur()`, sahifalar `tanlov` va `b_tanlov`, 5 qadam: format, til, diktor, musiqa, fon).
   Diktor: `DIKTORLAR`, `tts_fayllar` (edge-tts, `raqamjon_kesh/kutubxona` ga pip bilan o'rnatiladi, internet kerak).
   Musiqa: `MUSIQALAR` (30 ta, `musiqa_trek(n)` sintez qiladi). Fon: `FON_MAVZULARI`, `mavzu_tanla()`.
 - Sozlamalar: `~/.matematika_video.json` (`saqla()` hamma maydonlarni, jumladan `yorliq_belgi` ni yozadi).
@@ -116,6 +116,9 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 - 3.2 (PR #4): Raqamjon setup wizard; 7 pastel backgrounds (`FON_MAVZULARI`); 10 narrator voices via edge-tts
   (Uzbek has only 2 real Microsoft voices, Madina/Sardor — the other uz voices are pitch/rate variants;
   English has 10 distinct voices); 30 synthesized music tracks (`MUSIQALAR`); music ducks under the narrator.
+- 3.4: Bayroqjon gets the same 5-step wizard. Wizard GUI refactored into `tanlov_qur(sahifa, vars, fon_tanlovlari, ...)`
+  (pages `tanlov` and `b_tanlov`); Bayroqjon backgrounds `BAYROQ_FONLARI` (6 vivid gradients from `PALITRALAR`),
+  narrator lines in `_bayroq_gaplari` (intro, question, "answer: country + capital", outro).
 
 ## Known issues (not fixed yet)
 - OpenAI API key is stored in plaintext in `~/.matematika_video.json`.
@@ -126,6 +129,6 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 - Narrator voices were not tested end-to-end against the Microsoft service from the cloud (needs internet on the PC).
 
 ## Next steps (see REJA.md)
-- Apply the setup wizard (narrator, music, background) to Bayroqjon and Raqamjon himoyada too
+- Apply the setup wizard to Raqamjon himoyada too (Raqamjon 3.2 and Bayroqjon 3.4 have it; reuse `tanlov_qur()`)
   (user: "start with Raqamjon, others later").
 - Thumbnail style variants, free Gemini as GPT alternative, more heroes/monsters for Raqamlar jangi.
