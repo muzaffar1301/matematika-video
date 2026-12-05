@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Raqamjon — bolalar uchun matematika misollari videosini yaratuvchi
-Windows dasturi (oynali).
+Bilimjon Studio — bolalar uchun bilim videolarini yaratuvchi Windows dasturi (oynali).
+Bo'limlar: Raqamjon (matematika), Bayroqjon (bayroqlar), Raqamjon himoyada (Raqamlar jangi).
 
 Imkoniyatlar:
   * Misollarni o'zingiz yozasiz (har qatorda bittadan: 3+4, 12-5, 6*7, 18:3).
@@ -11,6 +11,7 @@ Imkoniyatlar:
   * Long (16:9) va Shorts (9:16), Full HD 1080p, 60 kadr/soniya.
   * Javob tushuntirishi, rasmli misollar, maqtov so'zlari, "izohda yoz" chaqiruvi.
   * YouTube uchun nom, tavsif, teglar va muqova rasmi (o'zbekcha / inglizcha).
+  * 3.3: dastur nomi «Bilimjon Studio» (bo'limlar nomi o'zgarmadi), yangi belgi.
   * 3.2: Raqamjonga kirishda tanlovlar — format, til, diktor ovozi (10 ta, eshitib tanlash),
     30 ta fon musiqasi (dastur o'zi yaratadi), mayin pastel fon ranglari (7 xil).
   * «Raqamjon himoyada»: Raqamlar jangi — askarlar misolni yechib maxluqlarni yengadi (5 daraja).
@@ -36,8 +37,8 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-DASTUR_NOMI = "Raqamjon"
-VERSIYA = "3.2"
+DASTUR_NOMI = "Bilimjon Studio"
+VERSIYA = "3.4"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1347,9 +1348,9 @@ def _jang_musiqasi():
 
 # ------------------------------------------------------------ musiqa kutubxonasi (30 ta kuy)
 # Hamma kuylar shu dasturning o'zida, sinus tonlardan yaratiladi: hech qanday begona fayl, namuna
-# yoki yozuv ishlatilmaydi. Litsenziya: Raqamjon o'zi yaratgan original musiqa — videolaringizda
+# yoki yozuv ishlatilmaydi. Litsenziya: Bilimjon Studio o'zi yaratgan original musiqa — videolaringizda
 # (YouTube ham) erkin ishlatasiz, Content ID da da'vo bo'lmaydi.
-MUSIQA_LITSENZIYA = "Raqamjon ichida yaratilgan original kuy — erkin foydalanish (mualliflik muammosi yo'q)"
+MUSIQA_LITSENZIYA = "Bilimjon Studio ichida yaratilgan original kuy — erkin foydalanish (mualliflik muammosi yo'q)"
 KESH_PAPKA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "raqamjon_kesh")
 
 # tembrlar: (garmonikalar [(ko'paytma, kuch)], hujum, so'nish, vibrato)
@@ -2388,16 +2389,199 @@ BAYROQLAR = [
      _h([(237, 41, 57), OQB, (0, 161, 222)]), 5 / 3, "h3"),
     ("pa", "Panama", "Panama", "Panama", "Panama City", 3, _panama, 1.5, "yulduz"),
 ]
+# Qolgan davlatlar: rasmi bir marta internetdan (dastur GitHub omboridan) yuklanadi va raqamjon_kesh/bayroqlar ga saqlanadi.
+# Rasmlar Wikimedia asosidagi ochiq to'plamdan (bayroqlar jamoat mulki). Oxirgi ustun — mintaqa (o'xshash javob uchun).
+BAYROQLAR_YUKLANADI = [
+    ("af", "Afg'oniston", "Afghanistan", "Kobul", "Kabul", 2, None, 1.5, "r_a"),
+    ("al", "Albaniya", "Albania", "Tirana", "Tirana", 3, None, 1.4, "r_e"),
+    ("dz", "Jazoir", "Algeria", "Jazoir", "Algiers", 2, None, 1.5, "r_f"),
+    ("ad", "Andorra", "Andorra", "Andorra-la-Velya", "Andorra la Vella", 3, None, 1.427, "r_e"),
+    ("ao", "Angola", "Angola", "Luanda", "Luanda", 3, None, 1.5, "r_f"),
+    ("ag", "Antigua va Barbuda", "Antigua and Barbuda", "Sent-Jons", "Saint John's", 3, None, 1.5, "r_m"),
+    ("ar", "Argentina", "Argentina", "Buenos-Ayres", "Buenos Aires", 1, None, 1.6, "r_m"),
+    ("au", "Avstraliya", "Australia", "Kanberra", "Canberra", 1, None, 2, "r_o"),
+    ("bs", "Bagama orollari", "Bahamas", "Nassau", "Nassau", 3, None, 2, "r_m"),
+    ("bh", "Bahrayn", "Bahrain", "Manama", "Manama", 3, None, 1.667, "r_a"),
+    ("bb", "Barbados", "Barbados", "Bridjtaun", "Bridgetown", 3, None, 1.5, "r_m"),
+    ("by", "Belarus", "Belarus", "Minsk", "Minsk", 2, None, 2, "r_e"),
+    ("bz", "Beliz", "Belize", "Belmopan", "Belmopan", 3, None, 1.667, "r_m"),
+    ("bt", "Butan", "Bhutan", "Thimpxu", "Thimphu", 3, None, 1.5, "r_a"),
+    ("bo", "Boliviya", "Bolivia", "Sukre", "Sucre", 3, None, 1.467, "r_m"),
+    ("ba", "Bosniya va Gertsegovina", "Bosnia and Herzegovina", "Sarayevo", "Sarajevo", 3, None, 2, "r_e"),
+    ("bw", "Botsvana", "Botswana", "Gaborone", "Gaborone", 3, None, 1.5, "r_f"),
+    ("br", "Braziliya", "Brazil", "Braziliya", "Brasilia", 1, None, 1.427, "r_m"),
+    ("bn", "Bruney", "Brunei", "Bandar-Seri-Begavan", "Bandar Seri Begawan", 3, None, 2, "r_a"),
+    ("bf", "Burkina-Faso", "Burkina Faso", "Uagadugu", "Ouagadougou", 3, None, 1.5, "r_f"),
+    ("bi", "Burundi", "Burundi", "Gitega", "Gitega", 3, None, 1.667, "r_f"),
+    ("cv", "Kabo-Verde", "Cabo Verde", "Praya", "Praia", 3, None, 1.7, "r_f"),
+    ("kh", "Kambodja", "Cambodia", "Pnompen", "Phnom Penh", 3, None, 1.56, "r_a"),
+    ("cm", "Kamerun", "Cameroon", "Yaunde", "Yaounde", 3, None, 1.5, "r_f"),
+    ("ca", "Kanada", "Canada", "Ottava", "Ottawa", 1, None, 2, "r_m"),
+    ("cf", "Markaziy Afrika Respublikasi", "Central African Republic", "Bangi", "Bangui", 3, None, 1.5, "r_f"),
+    ("km", "Komor orollari", "Comoros", "Moroni", "Moroni", 3, None, 1.667, "r_f"),
+    ("cg", "Kongo Respublikasi", "Republic of the Congo", "Brazzavil", "Brazzaville", 3, None, 1.5, "r_f"),
+    ("cd", "Kongo Demokratik Respublikasi", "DR Congo", "Kinshasa", "Kinshasa", 3, None, 1.333, "r_f"),
+    ("cr", "Kosta-Rika", "Costa Rica", "San-Xose", "San Jose", 3, None, 1.667, "r_m"),
+    ("hr", "Xorvatiya", "Croatia", "Zagreb", "Zagreb", 2, None, 2, "r_e"),
+    ("cy", "Kipr", "Cyprus", "Nikosiya", "Nicosia", 3, None, 1.5, "r_e"),
+    ("dj", "Jibuti", "Djibouti", "Jibuti", "Djibouti", 3, None, 1.5, "r_f"),
+    ("dm", "Dominika", "Dominica", "Rozo", "Roseau", 3, None, 2, "r_m"),
+    ("do", "Dominikan Respublikasi", "Dominican Republic", "Santo-Domingo", "Santo Domingo", 3, None, 1.5, "r_m"),
+    ("ec", "Ekvador", "Ecuador", "Kito", "Quito", 3, None, 1.5, "r_m"),
+    ("eg", "Misr", "Egypt", "Qohira", "Cairo", 2, None, 1.5, "r_f"),
+    ("sv", "Salvador", "El Salvador", "San-Salvador", "San Salvador", 3, None, 1.773, "r_m"),
+    ("gq", "Ekvatorial Gvineya", "Equatorial Guinea", "Malabo", "Malabo", 3, None, 1.5, "r_f"),
+    ("er", "Eritreya", "Eritrea", "Asmera", "Asmara", 3, None, 2, "r_f"),
+    ("sz", "Esvatini", "Eswatini", "Mbabane", "Mbabane", 3, None, 1.5, "r_f"),
+    ("et", "Efiopiya", "Ethiopia", "Addis-Abeba", "Addis Ababa", 3, None, 2, "r_f"),
+    ("fj", "Fiji", "Fiji", "Suva", "Suva", 3, None, 2, "r_o"),
+    ("gm", "Gambiya", "Gambia", "Banjul", "Banjul", 3, None, 1.5, "r_f"),
+    ("ge", "Gruziya", "Georgia", "Tbilisi", "Tbilisi", 2, None, 1.5, "r_a"),
+    ("gh", "Gana", "Ghana", "Akkra", "Accra", 3, None, 1.5, "r_f"),
+    ("gd", "Grenada", "Grenada", "Sent-Jorjes", "Saint George's", 3, None, 1.667, "r_m"),
+    ("gt", "Gvatemala", "Guatemala", "Gvatemala", "Guatemala City", 3, None, 1.6, "r_m"),
+    ("gw", "Gvineya-Bisau", "Guinea-Bissau", "Bisau", "Bissau", 3, None, 2, "r_f"),
+    ("gy", "Gayana", "Guyana", "Jorjtaun", "Georgetown", 3, None, 1.667, "r_m"),
+    ("ht", "Gaiti", "Haiti", "Port-o-Prens", "Port-au-Prince", 3, None, 1.667, "r_m"),
+    ("hn", "Gonduras", "Honduras", "Tegusigalpa", "Tegucigalpa", 3, None, 2, "r_m"),
+    ("in", "Hindiston", "India", "Nyu-Dehli", "New Delhi", 1, None, 1.5, "r_a"),
+    ("ir", "Eron", "Iran", "Tehron", "Tehran", 2, None, 1.753, "r_a"),
+    ("iq", "Iroq", "Iraq", "Bag'dod", "Baghdad", 2, None, 1.5, "r_a"),
+    ("il", "Isroil", "Israel", "", "", 3, None, 1.373, "r_a"),
+    ("jo", "Iordaniya", "Jordan", "Ammon", "Amman", 3, None, 2, "r_a"),
+    ("kz", "Qozog'iston", "Kazakhstan", "Astana", "Astana", 1, None, 2, "r_a"),
+    ("ke", "Keniya", "Kenya", "Nayrobi", "Nairobi", 2, None, 1.5, "r_f"),
+    ("ki", "Kiribati", "Kiribati", "Janubiy Tarava", "South Tarawa", 3, None, 2, "r_o"),
+    ("kp", "Shimoliy Koreya", "North Korea", "Pxenyan", "Pyongyang", 2, None, 2, "r_a"),
+    ("kr", "Janubiy Koreya", "South Korea", "Seul", "Seoul", 1, None, 1.5, "r_a"),
+    ("kg", "Qirg'iziston", "Kyrgyzstan", "Bishkek", "Bishkek", 1, None, 1.667, "r_a"),
+    ("lb", "Livan", "Lebanon", "Bayrut", "Beirut", 2, None, 1.5, "r_a"),
+    ("ls", "Lesoto", "Lesotho", "Maseru", "Maseru", 3, None, 1.5, "r_f"),
+    ("lr", "Liberiya", "Liberia", "Monroviya", "Monrovia", 3, None, 1.9, "r_f"),
+    ("ly", "Liviya", "Libya", "Tripoli", "Tripoli", 3, None, 2, "r_f"),
+    ("li", "Lixtenshteyn", "Liechtenstein", "Vaduts", "Vaduz", 3, None, 1.667, "r_e"),
+    ("mg", "Madagaskar", "Madagascar", "Antananarivu", "Antananarivo", 3, None, 1.5, "r_f"),
+    ("mw", "Malavi", "Malawi", "Lilongve", "Lilongwe", 3, None, 1.5, "r_f"),
+    ("my", "Malayziya", "Malaysia", "Kuala-Lumpur", "Kuala Lumpur", 2, None, 2, "r_a"),
+    ("mv", "Maldiv orollari", "Maldives", "Male", "Male", 3, None, 1.5, "r_a"),
+    ("mt", "Malta", "Malta", "Valletta", "Valletta", 3, None, 1.5, "r_e"),
+    ("mh", "Marshall orollari", "Marshall Islands", "Majuro", "Majuro", 3, None, 1.9, "r_o"),
+    ("mr", "Mavritaniya", "Mauritania", "Nuakshot", "Nouakchott", 3, None, 1.5, "r_f"),
+    ("mx", "Meksika", "Mexico", "Mexiko", "Mexico City", 1, None, 1.753, "r_m"),
+    ("fm", "Mikroneziya", "Micronesia", "Palikir", "Palikir", 3, None, 1.9, "r_o"),
+    ("md", "Moldova", "Moldova", "Kishinyov", "Chisinau", 3, None, 2, "r_e"),
+    ("mn", "Mo'g'uliston", "Mongolia", "Ulan-Bator", "Ulaanbaatar", 2, None, 2, "r_a"),
+    ("me", "Chernogoriya", "Montenegro", "Podgoritsa", "Podgorica", 3, None, 2, "r_e"),
+    ("ma", "Marokash", "Morocco", "Rabot", "Rabat", 2, None, 1.5, "r_f"),
+    ("mz", "Mozambik", "Mozambique", "Maputu", "Maputo", 3, None, 1.5, "r_f"),
+    ("mm", "Myanma", "Myanmar", "Neypido", "Naypyidaw", 3, None, 1.5, "r_a"),
+    ("na", "Namibiya", "Namibia", "Vindxuk", "Windhoek", 3, None, 1.5, "r_f"),
+    ("nr", "Nauru", "Nauru", "Yaren", "Yaren", 3, None, 2, "r_o"),
+    ("np", "Nepal", "Nepal", "Katmandu", "Kathmandu", 2, None, 0.82, "r_a"),
+    ("nz", "Yangi Zelandiya", "New Zealand", "Vellington", "Wellington", 2, None, 2, "r_o"),
+    ("ni", "Nikaragua", "Nicaragua", "Managua", "Managua", 3, None, 1.667, "r_m"),
+    ("ne", "Niger", "Niger", "Niamey", "Niamey", 3, None, 1.167, "r_f"),
+    ("mk", "Shimoliy Makedoniya", "North Macedonia", "Skopye", "Skopje", 3, None, 2, "r_e"),
+    ("om", "Ummon", "Oman", "Masqat", "Muscat", 3, None, 2, "r_a"),
+    ("pg", "Papua — Yangi Gvineya", "Papua New Guinea", "Port-Morsbi", "Port Moresby", 3, None, 1.333, "r_o"),
+    ("py", "Paragvay", "Paraguay", "Asunson", "Asuncion", 3, None, 1.82, "r_m"),
+    ("pe", "Peru", "Peru", "Lima", "Lima", 2, None, 1.5, "r_m"),
+    ("ph", "Filippin", "Philippines", "Manila", "Manila", 2, None, 2, "r_a"),
+    ("pt", "Portugaliya", "Portugal", "Lissabon", "Lisbon", 1, None, 1.5, "r_e"),
+    ("qa", "Qatar", "Qatar", "Doha", "Doha", 2, None, 2.542, "r_a"),
+    ("rw", "Ruanda", "Rwanda", "Kigali", "Kigali", 3, None, 1.5, "r_f"),
+    ("kn", "Sent-Kits va Nevis", "Saint Kitts and Nevis", "Basster", "Basseterre", 3, None, 1.5, "r_m"),
+    ("lc", "Sent-Lyusiya", "Saint Lucia", "Kastri", "Castries", 3, None, 2, "r_m"),
+    ("vc", "Sent-Vinsent va Grenadinlar", "Saint Vincent and the Grenadines", "Kingstaun", "Kingstown", 3, None, 1.5, "r_m"),
+    ("ws", "Samoa", "Samoa", "Apia", "Apia", 3, None, 2, "r_o"),
+    ("sm", "San-Marino", "San Marino", "San-Marino", "San Marino", 3, None, 1.333, "r_e"),
+    ("st", "San-Tome va Prinsipi", "Sao Tome and Principe", "San-Tome", "Sao Tome", 3, None, 2, "r_f"),
+    ("sa", "Saudiya Arabistoni", "Saudi Arabia", "Ar-Riyod", "Riyadh", 1, None, 1.5, "r_a"),
+    ("sn", "Senegal", "Senegal", "Dakar", "Dakar", 3, None, 1.5, "r_f"),
+    ("rs", "Serbiya", "Serbia", "Belgrad", "Belgrade", 2, None, 1.5, "r_e"),
+    ("sc", "Seyshel orollari", "Seychelles", "Viktoriya", "Victoria", 3, None, 2, "r_f"),
+    ("sg", "Singapur", "Singapore", "Singapur", "Singapore", 2, None, 1.5, "r_a"),
+    ("sk", "Slovakiya", "Slovakia", "Bratislava", "Bratislava", 3, None, 1.5, "r_e"),
+    ("si", "Sloveniya", "Slovenia", "Lyublyana", "Ljubljana", 3, None, 2, "r_e"),
+    ("sb", "Solomon orollari", "Solomon Islands", "Xoniara", "Honiara", 3, None, 2, "r_o"),
+    ("za", "Janubiy Afrika", "South Africa", "Pretoriya", "Pretoria", 2, None, 1.5, "r_f"),
+    ("ss", "Janubiy Sudan", "South Sudan", "Juba", "Juba", 3, None, 2, "r_f"),
+    ("es", "Ispaniya", "Spain", "Madrid", "Madrid", 1, None, 1.5, "r_e"),
+    ("lk", "Shri-Lanka", "Sri Lanka", "Shri-Jayavardenepura-Kotte", "Sri Jayawardenepura Kotte", 3, None, 2, "r_a"),
+    ("sr", "Surinam", "Suriname", "Paramaribo", "Paramaribo", 3, None, 1.5, "r_m"),
+    ("sy", "Suriya", "Syria", "Damashq", "Damascus", 3, None, 1.5, "r_a"),
+    ("tj", "Tojikiston", "Tajikistan", "Dushanbe", "Dushanbe", 1, None, 2, "r_a"),
+    ("tl", "Sharqiy Timor", "Timor-Leste", "Dili", "Dili", 3, None, 2, "r_a"),
+    ("tg", "Togo", "Togo", "Lome", "Lome", 3, None, 1.62, "r_f"),
+    ("to", "Tonga", "Tonga", "Nukualofa", "Nuku'alofa", 3, None, 2, "r_o"),
+    ("tt", "Trinidad va Tobago", "Trinidad and Tobago", "Port-of-Speyn", "Port of Spain", 3, None, 1.667, "r_m"),
+    ("tm", "Turkmaniston", "Turkmenistan", "Ashxobod", "Ashgabat", 1, None, 1.5, "r_a"),
+    ("tv", "Tuvalu", "Tuvalu", "Funafuti", "Funafuti", 3, None, 2, "r_o"),
+    ("ug", "Uganda", "Uganda", "Kampala", "Kampala", 3, None, 1.5, "r_f"),
+    ("uy", "Urugvay", "Uruguay", "Montevideo", "Montevideo", 3, None, 1.5, "r_m"),
+    ("vu", "Vanuatu", "Vanuatu", "Port-Vila", "Port Vila", 3, None, 1.667, "r_o"),
+    ("ve", "Venesuela", "Venezuela", "Karakas", "Caracas", 2, None, 1.5, "r_m"),
+    ("zm", "Zambiya", "Zambia", "Lusaka", "Lusaka", 3, None, 1.5, "r_f"),
+    ("zw", "Zimbabve", "Zimbabwe", "Xarare", "Harare", 3, None, 2, "r_f"),
+    ("va", "Vatikan", "Vatican City", "Vatikan", "Vatican City", 3, None, 1, "r_e"),
+    ("ps", "Falastin", "Palestine", "", "", 3, None, 2, "r_a"),
+]
+BAYROQLAR = BAYROQLAR + BAYROQLAR_YUKLANADI   # jami 195 ta: BMT a'zolari + Vatikan + Falastin
 BAYROQ = {b[0]: b for b in BAYROQLAR}
 TOPLAMLAR = {
     "mashhur": ("Mashhur bayroqlar", "Famous flags", lambda b: b[5] <= 2),
     "hammasi": ("Hamma bayroqlar", "All flags", lambda b: True),
 }
 _BAYROQ_KESH = {}
+BAYROQ_PAPKA = os.path.join(KESH_PAPKA, "bayroqlar")
+_BAYROQ_YUKLASH_QULF = threading.Lock()
+
+
+def _bayroq_fayl(kalit):
+    return os.path.join(BAYROQ_PAPKA, kalit + ".png")
+
+
+def bayroq_bor(kalit):
+    """Bayroq rasmi tayyormi: kodda chiziladi yoki allaqachon yuklab olingan."""
+    return BAYROQ[kalit][6] is not None or os.path.isfile(_bayroq_fayl(kalit))
+
+
+def bayroqlar_yukla(kalitlar=None, xabar=None):
+    """Yetishmayotgan bayroq rasmlarini (dastur omboridagi bayroqlar/ papkasidan) bir marta yuklab saqlaydi.
+    xabar(tayyor, jami). Yuklab bo'lmaganlar ro'yxatini qaytaradi."""
+    import io
+    from concurrent.futures import ThreadPoolExecutor
+    with _BAYROQ_YUKLASH_QULF:
+        kerak = [k for k in (kalitlar if kalitlar is not None else list(BAYROQ)) if k in BAYROQ and not bayroq_bor(k)]
+        if not kerak:
+            return []
+        os.makedirs(BAYROQ_PAPKA, exist_ok=True)
+
+        def bitta(k):
+            try:
+                data = _yuklab_ol(f"bayroqlar/{k}.png", timeout=25)
+                if not data.startswith(b"\x89PNG"):
+                    raise ValueError("PNG emas")
+                Image.open(io.BytesIO(data)).verify()
+                vaqtincha = _bayroq_fayl(k) + ".tmp"
+                with open(vaqtincha, "wb") as f:
+                    f.write(data)
+                os.replace(vaqtincha, _bayroq_fayl(k))
+                return None
+            except Exception:  # noqa
+                return k
+        xato = []
+        with ThreadPoolExecutor(6) as ex:
+            for i, natija_ in enumerate(ex.map(bitta, kerak), 1):
+                if natija_:
+                    xato.append(natija_)
+                if xabar:
+                    xabar(i, len(kerak))
+        return xato
 
 
 def bayroq_rasm(kalit, eng_w, eng_h):
-    """Bayroqni (eng_w x eng_h) ichiga sig'adigan o'lchamda, silliq qilib chizadi."""
+    """Bayroqni (eng_w x eng_h) ichiga sig'adigan o'lchamda, silliq qilib chizadi (yoki yuklangan rasmdan)."""
     b = BAYROQ[kalit]
     nisbat = b[7]
     w = min(eng_w, eng_h * nisbat)
@@ -2405,10 +2589,21 @@ def bayroq_rasm(kalit, eng_w, eng_h):
     w, h = max(2, int(w)), max(2, int(h))
     k = (kalit, w, h)
     if k not in _BAYROQ_KESH:
-        S = 3
-        im = Image.new("RGB", (w * S, h * S), OQB)
-        b[6](ImageDraw.Draw(im), w * S, h * S)
-        _BAYROQ_KESH[k] = im.resize((w, h), Image.LANCZOS)
+        if b[6] is None:
+            try:
+                with Image.open(_bayroq_fayl(kalit)) as f_:
+                    im = f_.convert("RGB")
+            except (OSError, ValueError):
+                im = Image.new("RGB", (w, h), (226, 232, 240))     # hali yuklanmagan: kulrang «?»
+                d = ImageDraw.Draw(im)
+                d.text((w / 2, h / 2), "?", font=shrift(max(8, h * .6)), fill=(148, 163, 184), anchor="mm")
+                return im
+            _BAYROQ_KESH[k] = im.resize((w, h), Image.LANCZOS)
+        else:
+            S = 3
+            im = Image.new("RGB", (w * S, h * S), OQB)
+            b[6](ImageDraw.Draw(im), w * S, h * S)
+            _BAYROQ_KESH[k] = im.resize((w, h), Image.LANCZOS)
     return _BAYROQ_KESH[k]
 
 
@@ -2434,13 +2629,83 @@ PALITRALAR = [
     ((49, 46, 129), (14, 116, 144)),    # tun — moviy
     ((22, 163, 74), (13, 148, 136)),    # yashil — firuza
 ]
+# Tanlovlar oynasidagi nomlar (PALITRALAR bilan bir xil tartibda)
+BAYROQ_FONLARI = {
+    "binafsha": ("Binafsha", 0), "firuza": ("Dengiz", 1), "kok": ("Ko'k osmon", 2),
+    "quyosh": ("Quyosh", 3), "tun": ("Tungi osmon", 4), "yashil": ("Yashil", 5),
+}
+BAYROQ_SAVOL_GAPLARI = {
+    "uz": ["Bu qaysi davlat bayrog'i?", "Bu bayroq qaysi davlatniki?", "Qani, bu qaysi davlat?",
+           "Bu bayroqni taniysizmi?"],
+    "en": ["Which country's flag is this?", "Whose flag is this?", "Can you name this country?",
+           "Do you know this flag?"],
+}
 
 
-def bayroq_savollari(toplam="mashhur", soni=20, til="uz"):
-    """[(kalit, [3 variant kaliti], to'g'ri indeks), ...] — osondan qiyinga."""
-    tanlov = [b for b in BAYROQLAR if TOPLAMLAR.get(toplam, TOPLAMLAR["mashhur"])[2](b)]
-    random.shuffle(tanlov)
-    tanlov = sorted(tanlov[:max(1, min(soni, len(tanlov)))], key=lambda b: b[5])
+def bayroq_fon_namuna(kalit, px_w=176, px_h=99):
+    """Tanlov oynasi uchun kichik namuna: gradient fon + oq karta ichida bayroq + 3 javob."""
+    if kalit in BAYROQ_FONLARI:
+        a, b = PALITRALAR[BAYROQ_FONLARI[kalit][1]]
+    else:
+        a, b = PALITRALAR[0]
+    W, H = px_w * 2, px_h * 2
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    for y in range(H):
+        t = y / max(1, H - 1)
+        d.line([(0, y), (W, y)], fill=tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+    q = int(H * .2)
+    naqsh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dn = ImageDraw.Draw(naqsh)
+    for x in range(-H, W + H, q * 2):
+        dn.polygon([(x, H), (x + q, H), (x + q + H, 0), (x + H, 0)], fill=(255, 255, 255, 16))
+    img.paste(naqsh, (0, 0), naqsh)
+    d.rounded_rectangle([W * .06, H * .14, W * .54, H * .86], radius=H * .06, fill=(255, 255, 255))
+    rejim(False)
+    br = bayroq_rasm("uz", int(W * .4), int(H * .5))
+    img.paste(br, (int(W * .3 - br.width / 2), int(H * .5 - br.height / 2)))
+    for i in range(3):
+        y0 = H * (.16 + i * .25)
+        d.rounded_rectangle([W * .6, y0, W * .94, y0 + H * .18], radius=H * .09,
+                            fill=(34, 197, 94) if i == 1 else (255, 255, 255))
+    return img.resize((px_w, px_h), Image.LANCZOS)
+
+
+def bayroq_tartibi():
+    """Tanlash sahifasidagi tartib: o'zbekcha nom bo'yicha alifbo. [(raqam, kalit), ...] — raqam 1 dan."""
+    return [(i, b[0]) for i, b in enumerate(sorted(BAYROQLAR, key=lambda b: b[1].lower().replace("'", "")), 1)]
+
+
+def raqamlarni_oqi(matn_, eng_kop):
+    """«1, 5, 12-20» -> [1, 5, 12, ..., 20] (takrorsiz, yozilgan tartibda). Noto'g'ri qismlar tashlab ketiladi."""
+    natija = []
+    for q in matn_.replace(";", ",").replace(" ", ",").split(","):
+        q = q.strip().replace("–", "-").replace("—", "-")
+        if not q:
+            continue
+        try:
+            if "-" in q[1:]:
+                a_, b_ = q.split("-", 1)
+                a_, b_ = int(a_), int(b_)
+                oraliq = range(a_, b_ + 1) if a_ <= b_ else range(a_, b_ - 1, -1)
+            else:
+                oraliq = [int(q)]
+        except ValueError:
+            continue
+        for n in oraliq:
+            if 1 <= n <= eng_kop and n not in natija:
+                natija.append(n)
+    return natija
+
+
+def bayroq_savollari(toplam="mashhur", soni=20, til="uz", tanlangan=None):
+    """[(kalit, [3 variant kaliti], to'g'ri indeks), ...] — osondan qiyinga.
+    tanlangan — foydalanuvchi o'zi tanlagan bayroq kalitlari (shu tartibda chiqadi)."""
+    tanlov = [BAYROQ[k] for k in (tanlangan or []) if k in BAYROQ]
+    if not tanlov:
+        tanlov = [b for b in BAYROQLAR if TOPLAMLAR.get(toplam, TOPLAMLAR["mashhur"])[2](b) and bayroq_bor(b[0])]
+        random.shuffle(tanlov)
+        tanlov = sorted(tanlov[:max(1, min(soni, len(tanlov)))], key=lambda b: b[5])
     natija = []
     for i, b in enumerate(tanlov):
         qiyin = i >= len(tanlov) / 2
@@ -2601,9 +2866,9 @@ def bayroq_qatlam(c, ochiq_t=0.0):
     if ochiq_t > 0:
         a = int(255 * yumshoq(ochiq_t * 2))
         nom = b[1] if c["til"] == "uz" else b[2]
-        pt = T["poytaxt"].format(p=b[3] if c["til"] == "uz" else b[4])
-        matn(d, sx, sy - 6, f"{nom}  •  {pt}", sigdir(d, f"{nom}  •  {pt}", 30, x1 - x0 - 40),
-             (22, 163, 74, a))
+        pt = T["poytaxt"].format(p=b[3] if c["til"] == "uz" else b[4]) if b[3] else ""
+        yoz_ = f"{nom}  •  {pt}" if pt else nom
+        matn(d, sx, sy - 6, yoz_, sigdir(d, yoz_, 30, x1 - x0 - 40), (22, 163, 74, a))
     else:
         matn(d, sx, sy - 6, T["savol"], sigdir(d, T["savol"], 30, x1 - x0 - 40), (71, 85, 105, 255))
     harflar = "ABC"
@@ -2844,10 +3109,47 @@ def bayroq_youtube(savollar, til, shorts, taymer):
 BAYROQ_JAVOB = 2.6
 
 
-def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi):
+def _bayroq_gaplari(savollar, til, T, taymer):
+    """Diktor o'qiydigan gaplar: {kalit: matn}."""
+    n = len(savollar)
+    son = son_uz if til == "uz" else str
+    if til == "uz":
+        g = {"kirish": f"{T['kirish1']} {T['kirish2']} {son(n).capitalize()} ta bayroq, har biriga {son(int(taymer))} soniya. "
+                       "Keling, boshladik!"}
+    else:
+        g = {"kirish": f"{T['kirish1']} {T['kirish2']} {n} flags, {int(taymer)} seconds each. Let's start!"}
+    savol_gaplari = BAYROQ_SAVOL_GAPLARI[til]
+    for i, (kalit, _v, _t) in enumerate(savollar, 1):
+        b = BAYROQ[kalit]
+        g[("s", i)] = savol_gaplari[(i - 1) % len(savol_gaplari)]
+        if til == "uz":
+            g[("j", i)] = f"To'g'ri javob: {b[1]}!" + (f" Poytaxti — {b[3]}." if b[3] else "")
+        else:
+            g[("j", i)] = f"It's {b[2]}!" + (f" The capital is {b[4]}." if b[4] else "")
+    g["oxiri"] = f"{T['oxiri']} {T['oxiri2']}"
+    return g
+
+
+def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi,
+                  diktor=None, musiqa_trek=None, fon=None):
     rejim(shorts)
     T = BTIL[til]
     ff = ffmpeg_topish()
+    # --- diktor gaplari oldindan tayyorlanadi (uzunligiga qarab video vaqti cho'ziladi)
+    gap, nutq = {}, []
+    if diktor is not None:
+        gaplar = _bayroq_gaplari(savollar, til, T, taymer)
+        kalitlar = list(gaplar)
+
+        def xabar_(x):
+            if progress:
+                progress(bosh, umumiy, f"{belgi}{x}")
+        fayllar = tts_fayllar([gaplar[k] for k in kalitlar], til, diktor, xabar_)
+        dekod = {}
+        for k, (_g, yol_) in zip(kalitlar, fayllar):
+            if yol_ not in dekod:
+                dekod[yol_] = _ffmpeg_dekod(yol_)
+            gap[k] = dekod[yol_]
     tmp = tempfile.mkdtemp()
     v_yol, a_yol = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
     flags = 0x08000000 if os.name == "nt" else 0
@@ -2870,11 +3172,23 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
     def ovoz(sig):
         voqealar.append((vaqt, sig))
 
-    pal = PALITRALAR[:]
-    random.shuffle(pal)
+    def gapir(k, vaqt_):
+        """k-gapni vaqt_ da boshlaydi; davomiyligini qaytaradi (diktor yo'q bo'lsa 0)."""
+        if k not in gap:
+            return 0.0
+        voqealar.append((vaqt_, gap[k]))
+        d_ = len(gap[k]) / SAMPLE_RATE
+        nutq.append((vaqt_, vaqt_ + d_))
+        return d_
+
+    if fon in BAYROQ_FONLARI:
+        pal = [PALITRALAR[BAYROQ_FONLARI[fon][1]]]          # tanlangan bitta fon
+    else:
+        pal = PALITRALAR[:]                                   # har 5 savolda boshqa fon
+        random.shuffle(pal)
     fon = _fon_bayroq(pal[0])
     try:
-        namunalar = random.sample([b[0] for b in BAYROQLAR if b[5] == 1], 4)
+        namunalar = random.sample([b[0] for b in BAYROQLAR if b[5] == 1 and bayroq_bor(b[0])], 4)
         kirish_d = 4.5 if not shorts else 3.6
         nk = int(kirish_d * FPS)
         pop_vaqt = [0.6 + i * 0.45 for i in range(4)]
@@ -2884,6 +3198,9 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 if abs(t * 4.5 - pv) < 0.5 / FPS * 4.5 / kirish_d:
                     ovoz(otish_ovozi("pop", 0.9 + i * 0.1))
             yoz(bayroq_kirish_kadri(fon, T, len(savollar), taymer, t, namunalar))
+        d_ = gapir("kirish", .3)
+        if d_ and .3 + d_ + .4 > vaqt:
+            yoz(bayroq_kirish_kadri(fon, T, len(savollar), taymer, 1.0, namunalar), .3 + d_ + .4 - vaqt)
 
         oldingi_otish, oldingi_taymer = None, None
         ovoz_n = 0
@@ -2904,7 +3221,8 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 yoz(_qatlam_otish(asos, q, otish, (k + 1) / n))
             statik = asos.copy()
             statik.paste(q, (0, 0), q)
-            yoz(statik, 0.4)
+            d_ = gapir(("s", i), vaqt + .05)                    # diktor savolni o'qiydi
+            yoz(statik, max(0.4, d_ + .3))
             pt = random.uniform(.92, 1.1)
             tik = taymer_tik(tt, pt)
             for k in range(int(taymer * FPS)):
@@ -2915,6 +3233,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 yoz(im)
             ovoz(galaba_ovozi(ovoz_n, random.uniform(.95, 1.06)))
             ovoz_n += 1
+            d_ = gapir(("j", i), vaqt + .35)                    # diktor javobni aytadi
             n = int(.8 * FPS)
             for k in range(n):
                 im = asos.copy()
@@ -2923,7 +3242,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
                 yoz(im)
             oxirgi = asos.copy()
             oxirgi.paste(qq, (0, 0), qq)
-            yoz(oxirgi, BAYROQ_JAVOB - .8)
+            yoz(oxirgi, max(BAYROQ_JAVOB - .8, .35 + d_ + .4 - .8))
             chiq = random.choice(["chap", "ong", "pop", "sonish"])
             n = int(.35 * FPS)
             for k in range(n):
@@ -2931,13 +3250,14 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
         for k in range(int(.6 * FPS)):
             yoz(bayroq_oxiri_kadri(fon, T, k / (.6 * FPS)))
         ovoz(galaba_ovozi(0))
-        yoz(bayroq_oxiri_kadri(fon, T, 1.0), 2.4 if shorts else 3.2)
+        d_ = gapir("oxiri", vaqt + .2)
+        yoz(bayroq_oxiri_kadri(fon, T, 1.0), max(2.4 if shorts else 3.2, d_ + .9))
         p.stdin.close(); p.wait()
         if p.returncode:
             raise RuntimeError("Video kodlashda xato (ffmpeg).")
         if progress:
             progress(bosh + len(savollar), umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
-        ovoz_yoz(a_yol, voqealar, vaqt, musiqa)
+        ovoz_yoz(a_yol, voqealar, vaqt, musiqa, "tinch" if musiqa_trek is None else musiqa_trek, nutq)
         subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
                         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
                         "-movflags", "+faststart", "-shortest", chiqish],
@@ -2950,15 +3270,31 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
 
 
 def bayroq_video_yarat(chiqish, toplam="mashhur", soni=20, taymer=5, til="uz", progress=None,
-                       kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.0, format="long"):
+                       kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.0, format="long",
+                       diktor=None, musiqa_trek=None, fon=None, tanlangan=None):
+    """diktor: None yoki DIKTORLAR[til] dagi raqam; musiqa_trek: MUSIQALAR raqami yoki None (tasodifiy);
+    fon: BAYROQ_FONLARI kaliti yoki None/"tasodifiy" (har 5 savolda boshqa rang)."""
     kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
-    savollar = bayroq_savollari(toplam, soni, til)
+
+    def yuk_xabar(i, n):
+        if progress:
+            progress(0, 1, f"Bayroq rasmlari yuklanmoqda {i}/{n}...")
+    if tanlangan:
+        yoq = bayroqlar_yukla(tanlangan, yuk_xabar)
+        if yoq:
+            raise RuntimeError("Bu bayroqlarning rasmini yuklab bo'lmadi — internet kerak (bir marta):\n"
+                               + ", ".join(BAYROQ[k][1] for k in yoq[:15]) + ("..." if len(yoq) > 15 else ""))
+    else:
+        bayroqlar_yukla(None, yuk_xabar)          # internet bo'lmasa — bor bayroqlardan tanlanadi
+    savollar = bayroq_savollari(toplam, soni, til, tanlangan)
+    if not isinstance(musiqa_trek, int) or not 0 <= musiqa_trek < len(MUSIQALAR):
+        musiqa_trek = random.randrange(len(MUSIQALAR))
     asos = os.path.splitext(chiqish)[0]
     ishlar = []
     if format in ("long", "ikkalasi"):
         ishlar.append((savollar, asos + ".mp4", False, None, 1))
     if format in ("shorts", "ikkalasi"):
-        bittasi = .6 + .4 + taymer + BAYROQ_JAVOB + .35
+        bittasi = .6 + .4 + taymer + BAYROQ_JAVOB + .35 + (3.2 if diktor is not None else 0)
         sig = max(1, int((SHORTS_MAX - 7) // bittasi))
         bol = [savollar[i:i + sig] for i in range(0, len(savollar), sig)]
         for k, b in enumerate(bol, 1):
@@ -2966,9 +3302,12 @@ def bayroq_video_yarat(chiqish, toplam="mashhur", soni=20, taymer=5, til="uz", p
             ishlar.append((b, nom, True, k, len(bol)))
     umumiy = sum(len(x[0]) for x in ishlar)
     natija, bosh = [], 0
+    if musiqa > 0 and progress:
+        progress(0, umumiy, f"Musiqa tayyorlanmoqda: «{MUSIQALAR[musiqa_trek][0]}»...")
     for sv, yol, shorts, qism, qs in ishlar:
         belgi = ("Shorts" + (f" {qism}/{qs}" if qs > 1 else "") if shorts else "Long") + ":  "
-        davom = _bayroq_bitta(sv, yol, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi)
+        davom = _bayroq_bitta(sv, yol, shorts, taymer, til, musiqa, progress, bosh, umumiy, belgi,
+                              diktor, musiqa_trek, fon)
         bosh += len(sv)
         muq = bayroq_muqova(sv, til, shorts, os.path.splitext(yol)[0] + "_muqova.jpg")
         natija.append(dict(yol=yol, turi="shorts" if shorts else "long", qism=qism if qs > 1 else None,
@@ -4363,7 +4702,7 @@ def yangilanish_ornat():
 
 
 # =================================================================== BELGI (IKONKA)
-IKONKA_NOMI = "raqamjon_v1.ico"
+IKONKA_NOMI = "bilimjon_studio_v1.ico"
 
 
 def ikonka_rasm(px=256):
@@ -4391,19 +4730,47 @@ def ikonka_rasm(px=256):
     return img.resize((px, px), Image.LANCZOS)
 
 
+def dastur_ikonka_rasm(px=256):
+    """Bilimjon Studio belgisi: ko'k-binafsha fon, oq ekranda to'q sariq "play" va sariq yulduzcha.
+    (Raqamjon bo'limi o'z belgisi — ikonka_rasm — bilan qoladi.)"""
+    K = 4
+    s = px * K
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    fon = Image.new("RGB", (s, s))
+    g = ImageDraw.Draw(fon)
+    a, b = (79, 70, 229), (219, 39, 119)
+    for y in range(s):
+        t = y / s
+        g.line([(0, y), (s, y)], fill=tuple(int(a[k] * (1 - t) + b[k] * t) for k in range(3)))
+    niqob = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(niqob).rounded_rectangle([s * .04, s * .04, s * .96, s * .96], radius=s * .24, fill=255)
+    img.paste(fon, (0, 0), niqob)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([s * .13, s * .28, s * .87, s * .78], radius=s * .1, fill=(255, 255, 255))
+    d.polygon([(s * .41, s * .39), (s * .41, s * .67), (s * .65, s * .53)], fill=(249, 115, 22))
+    d.rectangle([s * .4, s * .78, s * .6, s * .84], fill=(255, 255, 255))
+    d.rounded_rectangle([s * .28, s * .83, s * .72, s * .88], radius=s * .02, fill=(255, 255, 255))
+    cx, cy, r = s * .8, s * .2, s * .14
+    nuqta = [(cx + (r if i % 2 == 0 else r * .45) * math.cos(-math.pi / 2 + i * math.pi / 5),
+              cy + (r if i % 2 == 0 else r * .45) * math.sin(-math.pi / 2 + i * math.pi / 5))
+             for i in range(10)]
+    d.polygon(nuqta, fill=(250, 204, 21), outline=(217, 119, 6), width=int(s * .015))
+    return img.resize((px, px), Image.LANCZOS)
+
+
 def ikonka_yoli():
     """Belgi faylini (.ico) dastur yonida yaratadi (yo'q bo'lsa) va yo'lini qaytaradi."""
     yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), IKONKA_NOMI)
     if not os.path.isfile(yol):
-        ikonka_rasm(256).save(yol, sizes=[(16, 16), (24, 24), (32, 32), (48, 48),
+        dastur_ikonka_rasm(256).save(yol, sizes=[(16, 16), (24, 24), (32, 32), (48, 48),
                                           (64, 64), (128, 128), (256, 256)])
     return yol
 
 
 def ish_stoli_yorligi():
     """
-    Windows ish stolida "Raqamjon" yorlig'ini yangi belgi bilan yaratadi
-    va eski "Matematika Video" yorlig'ini o'chiradi.
+    Windows ish stolida "Bilimjon Studio" yorlig'ini yangi belgi bilan yaratadi
+    va eski "Matematika Video" / "Raqamjon" yorliqlarini o'chiradi.
     """
     if os.name != "nt":
         return False
@@ -4417,13 +4784,14 @@ def ish_stoli_yorligi():
     q = lambda x: x.replace("'", "''")  # PowerShell uchun
     ps = (
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$old=Join-Path $d 'Matematika Video.lnk'; if(Test-Path $old){Remove-Item $old -Force};"
-        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Raqamjon.lnk'));"
+        "foreach($n in @('Matematika Video.lnk','Raqamjon.lnk')){$old=Join-Path $d $n;"
+        "if(Test-Path $old){Remove-Item $old -Force}};"
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Bilimjon Studio.lnk'));"
         f"$s.TargetPath='{q(pyw)}';"
         f"$s.Arguments='\"{q(skript)}\"';"
         f"$s.WorkingDirectory='{q(os.path.dirname(skript))}';"
         f"$s.IconLocation='{q(ico)},0';"
-        "$s.Description='Raqamjon - bolalar uchun matematika videolari';"
+        "$s.Description='Bilimjon Studio - bolalar uchun bilim videolari';"
         "$s.Save()"
     )
     import base64
@@ -4441,7 +4809,7 @@ def oyna():
 
     s = sozlama_oqi()
     root = tk.Tk()
-    root.title(f"{DASTUR_NOMI} {VERSIYA} — bolalar uchun matematika videolari")
+    root.title(f"{DASTUR_NOMI} {VERSIYA} — bolalar uchun bilim videolari")
     balandlik = min(940, root.winfo_screenheight() - 80)
     root.geometry(f"{min(1080, root.winfo_screenwidth() - 40)}x{balandlik}")
     root.minsize(700, 640)
@@ -4455,7 +4823,7 @@ def oyna():
             root.iconbitmap(ikonka_yoli())
         else:
             from PIL import ImageTk
-            root._belgi = ImageTk.PhotoImage(ikonka_rasm(64))
+            root._belgi = ImageTk.PhotoImage(dastur_ikonka_rasm(64))
             root.iconphoto(True, root._belgi)
     except Exception:  # noqa
         pass
@@ -4556,7 +4924,7 @@ def oyna():
     ichki = tk.Frame(sarlavha_q, bg=OQ_R)
     ichki.pack(fill="x", padx=22, pady=12)
     orqaga = ttk.Button(ichki, text="←  Bosh sahifa", style="Sarlavha.TButton")
-    tk.Label(ichki, image=tk_rasm(ikonka_rasm(46)), bg=OQ_R).pack(side="left")
+    tk.Label(ichki, image=tk_rasm(dastur_ikonka_rasm(46)), bg=OQ_R).pack(side="left")
     nq = tk.Frame(ichki, bg=OQ_R)
     nq.pack(side="left", padx=12)
     nq1 = tk.Frame(nq, bg=OQ_R)
@@ -4564,7 +4932,7 @@ def oyna():
     tk.Label(nq1, text=DASTUR_NOMI, font=(SHRIFT, 20, "bold"), fg=KOK, bg=OQ_R).pack(side="left")
     tk.Label(nq1, text=f" v{VERSIYA} ", font=(SHRIFT, 9, "bold"), fg="#4f46e5", bg="#eef2ff").pack(
         side="left", padx=8, pady=(6, 0))
-    tk.Label(nq, text="Bolalar uchun matematika videolari", font=(SHRIFT, 10), fg=XIRA_R,
+    tk.Label(nq, text="Bolalar uchun bilim videolari: matematika, bayroqlar va boshqalar", font=(SHRIFT, 10), fg=XIRA_R,
              bg=OQ_R).pack(anchor="w")
     yang_tugma = ttk.Button(ichki, text="🔄  Yangilanishni tekshirish", style="Sarlavha.TButton")
     yang_tugma.pack(side="right")
@@ -4650,14 +5018,17 @@ def oyna():
     bayroq_sahifa = tk.Frame(sahifalar, bg=FON_R)
     himoya_sahifa = tk.Frame(sahifalar, bg=FON_R)
     tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    b_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
 
     def sahifa_och(nom):
-        for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa, tanlov_sahifa):
+        for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa, tanlov_sahifa, b_tanlov_sahifa):
             f.pack_forget()
-        if nom == "tanlov":
+        if nom in ("tanlov", "b_tanlov"):
             orqaga.pack(side="right", padx=(12, 0))
-            root._tanlov_boshla()
-            tanlov_sahifa.pack(fill="both", expand=True)
+            root._tanlovlar[nom]()
+            if nom == "b_tanlov" and hasattr(root, "_bayroq_yukla"):
+                root._bayroq_yukla()
+            (tanlov_sahifa if nom == "tanlov" else b_tanlov_sahifa).pack(fill="both", expand=True)
             return
         if nom == "bosh":
             orqaga.pack_forget()
@@ -4745,7 +5116,7 @@ def oyna():
         return im
     bolim_kartasi(kq, 2, "Bayroqjon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
                   tk_rasm(bayroq_belgi(110)), BINAFSHA, True,
-                  buyruq_=lambda: sahifa_och("bayroq")).pack(side="left", padx=10)
+                  buyruq_=lambda: sahifa_och("b_tanlov")).pack(side="left", padx=10)
     def himoya_belgi(px=110):
         K = 4
         im = Image.new("RGBA", (px * K, px * K), (0, 0, 0, 0))
@@ -4985,308 +5356,337 @@ def oyna():
     uslub.map("Ovoz.TRadiobutton", foreground=[("selected", "#1d4ed8")], background=[("active", "#f8fafc")])
     uslub.configure("Tingla.TButton", padding=(8, 3), font=(SHRIFT, 9, "bold"))
 
-    QADAMLAR = ["Format", "Til", "Diktor ovozi", "Musiqa", "Fon rangi"]
-    qadam = tk.IntVar(value=0)
-    tw = tk.Frame(tanlov_sahifa, bg=FON_R)
-    tw.pack(fill="both", expand=True, padx=22, pady=(14, 0))
-    # qadamlar chizig'i
-    qator_q = tk.Frame(tw, bg=FON_R)
-    qator_q.pack(fill="x", pady=(0, 12))
-    qadam_belgilar = []
-    for i_, nom_ in enumerate(QADAMLAR):
-        f_ = tk.Frame(qator_q, bg=FON_R)
-        f_.pack(side="left", expand=True)
-        c_ = tk.Canvas(f_, width=34, height=34, bg=FON_R, highlightthickness=0)
-        c_.pack(side="left")
-        l_ = tk.Label(f_, text=nom_, font=(SHRIFT, 10, "bold"), bg=FON_R)
-        l_.pack(side="left", padx=6)
-        qadam_belgilar.append((c_, l_))
+    def tanlov_qur(sahifa, v, fon_tanlovlari, fon_izoh, QADAM_MATNI, tayyor_matn, keyingi_sahifa, xulosa_lbl,
+                   bosh_qadam=None, til_formatda=False):
+        """Qadamma-qadam tanlovlar oynasi (format, til, diktor, musiqa, fon). Raqamjon va Bayroqjon uchun.
+        v — tk o'zgaruvchilari: fmt, til, diktor_bor, diktor, musiqa_bor, musiqa_kuch, musiqa_trek, fon.
+        Boshlash funksiyasini qaytaradi."""
+        fmt, til, diktor_bor, diktor = v["fmt"], v["til"], v["diktor_bor"], v["diktor"]
+        musiqa_bor, musiqa_kuch, musiqa_trek, fon_mavzu = v["musiqa_bor"], v["musiqa_kuch"], v["musiqa_trek"], v["fon"]
+        # bosh_qadam — ixtiyoriy qo'shimcha 1-qadam: dict(nom, qur(ramka, yangila), xulosa() -> str, tekshir() -> xato|None)
+        o = 1 if bosh_qadam else 0
+        # til_formatda — til va format bitta qadamda
+        QADAMLAR = ([bosh_qadam["nom"]] if bosh_qadam else []) + \
+            (["Til va format"] if til_formatda else ["Format", "Til"]) + ["Diktor ovozi", "Musiqa", "Fon rangi"]
+        i_t = o if til_formatda else o + 1
+        i_d, i_m, i_fn = i_t + 1, i_t + 2, i_t + 3
+        qadam = tk.IntVar(value=0)
+        if bosh_qadam:
+            root._b_qadam = qadam.get
+        tw = tk.Frame(sahifa, bg=FON_R)
+        tw.pack(fill="both", expand=True, padx=22, pady=(14, 0))
+        # qadamlar chizig'i
+        qator_q = tk.Frame(tw, bg=FON_R)
+        qator_q.pack(fill="x", pady=(0, 12))
+        qadam_belgilar = []
+        for i_, nom_ in enumerate(QADAMLAR):
+            f_ = tk.Frame(qator_q, bg=FON_R)
+            f_.pack(side="left", expand=True)
+            c_ = tk.Canvas(f_, width=34, height=34, bg=FON_R, highlightthickness=0)
+            c_.pack(side="left")
+            l_ = tk.Label(f_, text=nom_, font=(SHRIFT, 10, "bold"), bg=FON_R)
+            l_.pack(side="left", padx=6)
+            qadam_belgilar.append((c_, l_))
 
-    t_karta = tk.Frame(tw, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
-    t_karta.pack(fill="both", expand=True)
-    t_sarlavha = tk.Label(t_karta, text="", font=(SHRIFT, 17, "bold"), fg=MATN_R, bg=OQ_R)
-    t_sarlavha.pack(anchor="w", padx=24, pady=(18, 0))
-    t_izoh = tk.Label(t_karta, text="", font=(SHRIFT, 10), fg=XIRA_R, bg=OQ_R, justify="left", wraplength=900)
-    t_izoh.pack(anchor="w", padx=24, pady=(4, 10))
-    t_tana = tk.Frame(t_karta, bg=OQ_R)
-    t_tana.pack(fill="both", expand=True, padx=24, pady=(0, 16))
-    qadam_ramkalari = [ttk.Frame(t_tana) for _ in QADAMLAR]
+        t_karta = tk.Frame(tw, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
+        t_karta.pack(fill="both", expand=True)
+        t_sarlavha = tk.Label(t_karta, text="", font=(SHRIFT, 17, "bold"), fg=MATN_R, bg=OQ_R)
+        t_sarlavha.pack(anchor="w", padx=24, pady=(18, 0))
+        t_izoh = tk.Label(t_karta, text="", font=(SHRIFT, 10), fg=XIRA_R, bg=OQ_R, justify="left", wraplength=900)
+        t_izoh.pack(anchor="w", padx=24, pady=(4, 10))
+        t_tana = tk.Frame(t_karta, bg=OQ_R)
+        t_tana.pack(fill="both", expand=True, padx=24, pady=(0, 16))
+        qadam_ramkalari = [ttk.Frame(t_tana) for _ in QADAMLAR]
 
-    t_past = tk.Frame(tanlov_sahifa, bg=FON_R)
-    t_past.pack(fill="x", padx=22, pady=12)
-    t_orqaga = ttk.Button(t_past, text="←  Orqaga")
-    t_orqaga.pack(side="left")
-    t_keyingi = ttk.Button(t_past, text="Keyingi  →", style="Kok.TButton")
-    t_keyingi.pack(side="right", ipadx=20)
-    t_holat = tk.Label(t_past, text="", font=(SHRIFT, 10, "bold"), fg=KOK, bg=FON_R)
-    t_holat.pack(side="left", padx=16)
+        t_past = tk.Frame(sahifa, bg=FON_R)
+        t_past.pack(fill="x", padx=22, pady=12)
+        t_orqaga = ttk.Button(t_past, text="←  Orqaga")
+        t_orqaga.pack(side="left")
+        t_keyingi = ttk.Button(t_past, text="Keyingi  →", style="Kok.TButton")
+        t_keyingi.pack(side="right", ipadx=20)
+        t_holat = tk.Label(t_past, text="", font=(SHRIFT, 10, "bold"), fg=KOK, bg=FON_R)
+        t_holat.pack(side="left", padx=16)
 
-    # --- 1. Format
-    f1 = qadam_ramkalari[0]
-    for kod, nom_ in (("long", "📺  Long\n16:9 — oddiy YouTube video"),
-                      ("shorts", "📱  Shorts\n9:16 — telefon uchun, 3 daqiqagacha"),
-                      ("ikkalasi", "📺 + 📱  Ikkalasi\nbir yo'la ikkala format")):
-        ttk.Radiobutton(f1, text=nom_, value=kod, variable=fmt, style="KChip.Toolbutton").pack(
-            side="left", anchor="n", padx=(0, 14), pady=10)
+        # --- 1. Format
+        f1 = qadam_ramkalari[0 + o]
+        if til_formatda:
+            tk.Label(f1, text="Video formati", font=(SHRIFT, 12, "bold"), fg=MATN_R, bg=OQ_R).pack(anchor="w")
+        f1q = ttk.Frame(f1)
+        f1q.pack(anchor="w")
+        for kod, nom_ in (("long", "📺  Long\n16:9 — oddiy YouTube video"),
+                          ("shorts", "📱  Shorts\n9:16 — telefon uchun, 3 daqiqagacha"),
+                          ("ikkalasi", "📺 + 📱  Ikkalasi\nbir yo'la ikkala format")):
+            ttk.Radiobutton(f1q, text=nom_, value=kod, variable=fmt, style="KChip.Toolbutton").pack(
+                side="left", anchor="n", padx=(0, 14), pady=10)
 
-    # --- 2. Til
-    f2 = qadam_ramkalari[1]
-    for kod, nom_ in (("uz", "🇺🇿  O'zbekcha"), ("en", "🇬🇧  English")):
-        ttk.Radiobutton(f2, text=nom_, value=kod, variable=til, style="KChip.Toolbutton",
-                        command=til_ozgardi).pack(side="left", anchor="n", padx=(0, 14), pady=10)
+        # --- 2. Til
+        f2 = qadam_ramkalari[i_t]
+        if til_formatda:
+            tk.Label(f2, text="Video tili", font=(SHRIFT, 12, "bold"), fg=MATN_R, bg=OQ_R).pack(anchor="w", pady=(14, 0))
+        f2q = ttk.Frame(f2)
+        f2q.pack(anchor="w")
+        for kod, nom_ in (("uz", "🇺🇿  O'zbekcha"), ("en", "🇬🇧  English")):
+            ttk.Radiobutton(f2q, text=nom_, value=kod, variable=til, style="KChip.Toolbutton").pack(
+                side="left", anchor="n", padx=(0, 14), pady=10)
 
-    # --- eshitib ko'rish (fon oqimida tayyorlanadi, oynaga navbat orqali)
-    ijro_raqam = [0]
+        # --- eshitib ko'rish (fon oqimida tayyorlanadi, oynaga navbat orqali)
+        ijro_raqam = [0]
 
-    def eshit(tayyorla, nom_):
-        ijro_raqam[0] += 1
-        r_ = ijro_raqam[0]
-        ovoz_ijro(None)
-        t_holat.config(text=f"⏳ «{nom_}» tayyorlanmoqda...", fg=XIRA_R)
+        def eshit(tayyorla, nom_):
+            ijro_raqam[0] += 1
+            r_ = ijro_raqam[0]
+            ovoz_ijro(None)
+            t_holat.config(text=f"⏳ «{nom_}» tayyorlanmoqda...", fg=XIRA_R)
 
-        def xabar_(x):
-            keyin(lambda: t_holat.config(text="⏳ " + x, fg=XIRA_R))
+            def xabar_(x):
+                keyin(lambda: t_holat.config(text="⏳ " + x, fg=XIRA_R))
 
-        def ish():
-            try:
-                yol_ = tayyorla(xabar_)
-                keyin(ijro_tayyor, r_, yol_, nom_, None)
-            except Exception as e:  # noqa
-                keyin(ijro_tayyor, r_, None, nom_, str(e))
-        threading.Thread(target=ish, daemon=True).start()
+            def ish():
+                try:
+                    yol_ = tayyorla(xabar_)
+                    keyin(ijro_tayyor, r_, yol_, nom_, None)
+                except Exception as e:  # noqa
+                    keyin(ijro_tayyor, r_, None, nom_, str(e))
+            threading.Thread(target=ish, daemon=True).start()
 
-    def ijro_tayyor(r_, yol_, nom_, xato):
-        if xato:
-            t_holat.config(text="⚠ Eshittirib bo'lmadi", fg="#dc2626")
-            messagebox.showerror("Ovoz", xato)
-            return
-        if r_ != ijro_raqam[0]:
-            return          # foydalanuvchi bu orada boshqasini bosdi
-        ovoz_ijro(yol_)
-        t_holat.config(text=f"🔊 Eshitilmoqda: {nom_}", fg=KOK)
+        def ijro_tayyor(r_, yol_, nom_, xato):
+            if xato:
+                t_holat.config(text="⚠ Eshittirib bo'lmadi", fg="#dc2626")
+                messagebox.showerror("Ovoz", xato)
+                return
+            if r_ != ijro_raqam[0]:
+                return          # foydalanuvchi bu orada boshqasini bosdi
+            ovoz_ijro(yol_)
+            t_holat.config(text=f"🔊 Eshitilmoqda: {nom_}", fg=KOK)
 
-    def toxtat():
-        ijro_raqam[0] += 1
-        ovoz_ijro(None)
-        t_holat.config(text="")
+        def toxtat():
+            ijro_raqam[0] += 1
+            ovoz_ijro(None)
+            t_holat.config(text="")
 
-    # --- 3. Diktor ovozi
-    f3 = qadam_ramkalari[2]
-    tk.Label(f3, text="Videodagi matnni ustoz kabi ovoz chiqarib o'qib bersinmi?", font=(SHRIFT, 12, "bold"),
-             fg=MATN_R, bg=OQ_R).pack(anchor="w")
-    hq_ = ttk.Frame(f3)
-    hq_.pack(anchor="w", pady=(8, 12))
-    diktor_royxat = ttk.Frame(f3)
+        # --- 3. Diktor ovozi
+        f3 = qadam_ramkalari[i_d]
+        tk.Label(f3, text="Videodagi matnni ustoz kabi ovoz chiqarib o'qib bersinmi?", font=(SHRIFT, 12, "bold"),
+                 fg=MATN_R, bg=OQ_R).pack(anchor="w")
+        hq_ = ttk.Frame(f3)
+        hq_.pack(anchor="w", pady=(8, 12))
+        diktor_royxat = ttk.Frame(f3)
 
-    def diktor_korinish(*_):
-        if diktor_bor.get():
-            diktor_royxat.pack(fill="both", expand=True)
-        else:
-            diktor_royxat.pack_forget()
-            toxtat()
-        xulosa_yangila()
-    for kod, nom_ in ((True, "✅  Ha, ovoz qo'shilsin"), (False, "🔇  Yo'q, ovozsiz")):
-        ttk.Radiobutton(hq_, text=nom_, value=kod, variable=diktor_bor, style="KChip.Toolbutton",
-                        command=diktor_korinish).pack(side="left", padx=(0, 14))
-
-    def diktorlarni_chiz():
-        for w in diktor_royxat.winfo_children():
-            w.destroy()
-        til_ = til.get()
-        royxat = DIKTORLAR.get(til_, DIKTORLAR["uz"])
-        for ustun, (jins, sarl) in enumerate((("q", "👧  Qizlar ovozi"), ("o", "👦  O'g'il bolalar ovozi"))):
-            u_ = ttk.Frame(diktor_royxat)
-            u_.grid(row=0, column=ustun, sticky="nw", padx=(0, 40))
-            tk.Label(u_, text=sarl, font=(SHRIFT, 11, "bold"), fg="#475569", bg=OQ_R).pack(anchor="w", pady=(0, 4))
-            for n_, (ism, j_, _o, _t, _b, tavsif) in enumerate(royxat):
-                if j_ != jins:
-                    continue
-                r_ = ttk.Frame(u_)
-                r_.pack(fill="x", pady=3)
-                ttk.Button(r_, text="▶ Eshitish", style="Tingla.TButton",
-                           command=lambda n_=n_, ism=ism: eshit(
-                               lambda x, n_=n_: diktor_namuna_yoli(til.get(), n_, x), ism)).pack(side="left")
-                ttk.Radiobutton(r_, text=f"{ism}", value=n_, variable=diktor, style="Ovoz.TRadiobutton",
-                                command=lambda: xulosa_yangila()).pack(side="left", padx=(10, 4))
-                ttk.Label(r_, text=f"— {tavsif}", style="Izoh.TLabel").pack(side="left")
-        iz = ("🌐 Ovozlar Microsoft Edge neyron ovozlari (bepul). Internet kerak. Birinchi marta ovoz kutubxonasi "
-              "o'rnatiladi (1–2 daqiqa), keyin eshitilgan gaplar kompyuterda saqlanadi.")
-        if til_ == "uz":
-            iz += ("\nO'zbek tilida Microsoft'da 2 ta asl ovoz bor (Madina va Sardor); qolganlari ularning "
-                   "balandligi va tezligi o'zgartirilgan variantlari.")
-        p_ = ttk.Frame(diktor_royxat)
-        p_.grid(row=1, column=0, columnspan=2, sticky="w", pady=(14, 0))
-        ttk.Label(p_, text=iz, style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w")
-        t2_ = ttk.Frame(p_)
-        t2_.pack(anchor="w", pady=(6, 0))
-        ttk.Button(t2_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="left")
-
-        def kutubxona_yangila():
-            eshit(lambda x: (tts_yangila(x), diktor_namuna_yoli(til.get(), diktor.get(), x))[1],
-                  "kutubxona yangilandi")
-        ttk.Button(t2_, text="🔧 Ovoz kutubxonasini yangilash", style="Tingla.TButton",
-                   command=kutubxona_yangila).pack(side="left", padx=8)
-    til.trace_add("write", lambda *_: diktorlarni_chiz())
-    diktorlarni_chiz()
-
-    # --- 4. Musiqa
-    f4 = qadam_ramkalari[3]
-    mq_ = ttk.Frame(f4)
-    mq_.pack(fill="x", pady=(0, 8))
-    ttk.Label(mq_, text="Fon musiqasi", style="Yorliq.TLabel").pack(side="left")
-    yoqish_tugmasi(mq_, musiqa_bor).pack(side="left", padx=10)
-    ttk.Label(mq_, text="Balandligi", style="Izoh.TLabel").pack(side="left", padx=(16, 6))
-    ttk.Scale(mq_, from_=10, to=100, variable=musiqa_kuch, length=200).pack(side="left")
-    ttk.Button(mq_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="right")
-    m_kanva = tk.Canvas(f4, bg=OQ_R, highlightthickness=0, height=330)
-    m_sb = ttk.Scrollbar(f4, command=m_kanva.yview)
-    m_kanva.configure(yscrollcommand=m_sb.set)
-    m_sb.pack(side="right", fill="y")
-    m_kanva.pack(side="left", fill="both", expand=True)
-    m_ichki = ttk.Frame(m_kanva)
-    m_kanva.create_window((0, 0), window=m_ichki, anchor="nw")
-    m_ichki.bind("<Configure>", lambda e: m_kanva.configure(scrollregion=m_kanva.bbox("all")))
-    m_kanva.bind_all("<MouseWheel>", lambda e: m_kanva.yview_scroll(-e.delta // 120, "units")
-                     if str(tanlov_sahifa) in str(e.widget) and qadam.get() == 3 else None)
-    ttk.Radiobutton(m_ichki, text="🎲  Har safar boshqa kuy (tasodifiy)", value=-1, variable=musiqa_trek,
-                    style="Ovoz.TRadiobutton", command=lambda: xulosa_yangila()).grid(
-        row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
-    for n_, mz in enumerate(MUSIQALAR):
-        r_ = ttk.Frame(m_ichki)
-        r_.grid(row=1 + n_ // 3, column=n_ % 3, sticky="w", padx=(0, 26), pady=3)
-        ttk.Button(r_, text="▶", width=3, style="Tingla.TButton",
-                   command=lambda n_=n_, nm=mz[0]: eshit(lambda x, n_=n_: musiqa_namuna_yoli(n_), nm)).pack(
-            side="left")
-        ttk.Radiobutton(r_, text=f"{n_ + 1}. {mz[0]}", value=n_, variable=musiqa_trek, style="Ovoz.TRadiobutton",
-                        command=lambda: xulosa_yangila()).pack(side="left", padx=(8, 4))
-        ttk.Label(r_, text=mz[1], style="Izoh.TLabel").pack(side="left")
-    ttk.Label(m_ichki, text="🎵 Hamma 30 kuyni Raqamjon o'zi yaratadi (begona musiqa yo'q) — YouTube'da "
-                            "mualliflik da'vosi bo'lmaydi. Birinchi eshitishda 1–2 soniya tayyorlanadi.",
-              style="Izoh.TLabel", wraplength=820, justify="left").grid(row=12, column=0, columnspan=3,
-                                                                        sticky="w", pady=(12, 0))
-
-    # --- 5. Fon rangi
-    f5 = qadam_ramkalari[4]
-    fq_ = ttk.Frame(f5)
-    fq_.pack(anchor="w")
-    tanlovlar_ = [("tasodifiy", "🎲 Har safar boshqacha", None)] + \
-                 [(k_, m_["nomi"], tk_rasm(fon_namuna(k_, 176, 99))) for k_, m_ in FON_MAVZULARI.items()]
-    for n_, (k_, nom_, rasm_) in enumerate(tanlovlar_):
-        kw_ = dict(image=rasm_, compound="top") if rasm_ else {}
-        ttk.Radiobutton(fq_, text=nom_, value=k_, variable=fon_mavzu, style="Chip.Toolbutton",
-                        command=lambda: xulosa_yangila(), **kw_).grid(
-            row=n_ // 4, column=n_ % 4, padx=(0, 12), pady=8, sticky="nsew")
-    ttk.Label(f5, text="Hamma fonlar mayin, ko'zga yoqimli pastel ranglarda — misol va javoblar aniq ko'rinadi.",
-              style="Izoh.TLabel").pack(anchor="w", pady=(10, 0))
-
-    QADAM_MATNI = [
-        ("1. Video formati", "Qaysi formatda video yaratamiz?"),
-        ("2. Video tili", "Videodagi yozuvlar, diktor ovozi va YouTube matni shu tilda bo'ladi."),
-        ("3. Diktor ovozi", "Ustoz kabi o'qib beradi: sarlavha, har bir misol va to'g'ri javob. "
-                            "▶ Eshitish tugmasi bilan namunani tinglab tanlang."),
-        ("4. Fon musiqasi", "30 ta kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
-        ("5. Fon rangi", "Misollar orqasidagi mayin rang. Har safar boshqacha bo'lsa, videolar bir xil ko'rinmaydi."),
-    ]
-
-    def qadam_och(n):
-        qadam.set(n)
-        for i_, f_ in enumerate(qadam_ramkalari):
-            if i_ == n:
-                f_.pack(fill="both", expand=True)
+        def diktor_korinish(*_):
+            if diktor_bor.get():
+                diktor_royxat.pack(fill="both", expand=True)
             else:
-                f_.pack_forget()
-        for i_, (c_, l_) in enumerate(qadam_belgilar):
-            c_.delete("all")
-            rang_ = YASHIL_R if i_ < n else KOK if i_ == n else "#cbd5e1"
-            c_.create_oval(2, 2, 32, 32, fill=rang_, outline=rang_)
-            c_.create_text(17, 17, text="✓" if i_ < n else str(i_ + 1), fill="#ffffff", font=(SHRIFT, 11, "bold"))
-            l_.config(fg=MATN_R if i_ <= n else OCH_R)
-        t_sarlavha.config(text=QADAM_MATNI[n][0])
-        t_izoh.config(text=QADAM_MATNI[n][1])
-        t_orqaga.config(text="←  Orqaga" if n else "←  Bosh sahifa")
-        t_keyingi.config(text="✓  Tayyor — misollarga o'tish" if n == len(QADAMLAR) - 1 else "Keyingi  →")
-        if n == 2:
-            diktor_korinish()
-
-    def t_oldinga():
-        n = qadam.get()
-        if n < len(QADAMLAR) - 1:
-            qadam_och(n + 1)
-        else:
-            toxtat()
-            saqla()
+                diktor_royxat.pack_forget()
+                toxtat()
             xulosa_yangila()
-            sahifa_och("raqamjon")
+        for kod, nom_ in ((True, "✅  Ha, ovoz qo'shilsin"), (False, "🔇  Yo'q, ovozsiz")):
+            ttk.Radiobutton(hq_, text=nom_, value=kod, variable=diktor_bor, style="KChip.Toolbutton",
+                            command=diktor_korinish).pack(side="left", padx=(0, 14))
 
-    def t_ortga():
-        n = qadam.get()
-        if n:
-            qadam_och(n - 1)
-        else:
-            toxtat()
-            sahifa_och("bosh")
-    t_keyingi.config(command=t_oldinga)
-    t_orqaga.config(command=t_ortga)
+        def diktorlarni_chiz():
+            for w in diktor_royxat.winfo_children():
+                w.destroy()
+            til_ = til.get()
+            royxat = DIKTORLAR.get(til_, DIKTORLAR["uz"])
+            for ustun, (jins, sarl) in enumerate((("q", "👧  Qizlar ovozi"), ("o", "👦  O'g'il bolalar ovozi"))):
+                u_ = ttk.Frame(diktor_royxat)
+                u_.grid(row=0, column=ustun, sticky="nw", padx=(0, 40))
+                tk.Label(u_, text=sarl, font=(SHRIFT, 11, "bold"), fg="#475569", bg=OQ_R).pack(anchor="w", pady=(0, 4))
+                for n_, (ism, j_, _o, _t, _b, tavsif) in enumerate(royxat):
+                    if j_ != jins:
+                        continue
+                    r_ = ttk.Frame(u_)
+                    r_.pack(fill="x", pady=3)
+                    ttk.Button(r_, text="▶ Eshitish", style="Tingla.TButton",
+                               command=lambda n_=n_, ism=ism: eshit(
+                                   lambda x, n_=n_: diktor_namuna_yoli(til.get(), n_, x), ism)).pack(side="left")
+                    ttk.Radiobutton(r_, text=f"{ism}", value=n_, variable=diktor, style="Ovoz.TRadiobutton",
+                                    command=lambda: xulosa_yangila()).pack(side="left", padx=(10, 4))
+                    ttk.Label(r_, text=f"— {tavsif}", style="Izoh.TLabel").pack(side="left")
+            iz = ("🌐 Ovozlar Microsoft Edge neyron ovozlari (bepul). Internet kerak. Birinchi marta ovoz kutubxonasi "
+                  "o'rnatiladi (1–2 daqiqa), keyin eshitilgan gaplar kompyuterda saqlanadi.")
+            if til_ == "uz":
+                iz += ("\nO'zbek tilida Microsoft'da 2 ta asl ovoz bor (Madina va Sardor); qolganlari ularning "
+                       "balandligi va tezligi o'zgartirilgan variantlari.")
+            p_ = ttk.Frame(diktor_royxat)
+            p_.grid(row=1, column=0, columnspan=2, sticky="w", pady=(14, 0))
+            ttk.Label(p_, text=iz, style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w")
+            t2_ = ttk.Frame(p_)
+            t2_.pack(anchor="w", pady=(6, 0))
+            ttk.Button(t2_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="left")
 
-    def xulosa_yangila(*_):
-        f_ = {"long": "📺 Long", "shorts": "📱 Shorts", "ikkalasi": "📺 Long + 📱 Shorts"}.get(fmt.get(), fmt.get())
-        t_ = "🇺🇿 O'zbekcha" if til.get() == "uz" else "🇬🇧 English"
-        if diktor_bor.get():
-            ism = _diktor(til.get(), diktor.get())[0]
-            d_ = f"🎙 Diktor: {ism}"
-        else:
-            d_ = "🔇 Diktorsiz"
-        if not musiqa_bor.get():
-            m_ = "🎵 Musiqa: o'chiq"
-        elif 0 <= musiqa_trek.get() < len(MUSIQALAR):
-            m_ = f"🎵 {musiqa_trek.get() + 1}. {MUSIQALAR[musiqa_trek.get()][0]}"
-        else:
-            m_ = "🎵 Har safar boshqa kuy"
-        fn_ = "🎨 Fon: har safar boshqacha" if fon_mavzu.get() not in FON_MAVZULARI else \
-            f"🎨 Fon: {FON_MAVZULARI[fon_mavzu.get()]['nomi']}"
-        tanlov_xulosa.config(text=f"{f_}   •   {t_}\n{d_}\n{m_}\n{fn_}")
-    for v_ in (fmt, til, musiqa_bor):
-        v_.trace_add("write", xulosa_yangila)
-    xulosa_yangila()
-    root._tanlov_boshla = lambda: qadam_och(0)
+            def kutubxona_yangila():
+                eshit(lambda x: (tts_yangila(x), diktor_namuna_yoli(til.get(), diktor.get(), x))[1],
+                      "kutubxona yangilandi")
+            ttk.Button(t2_, text="🔧 Ovoz kutubxonasini yangilash", style="Tingla.TButton",
+                       command=kutubxona_yangila).pack(side="left", padx=8)
+        til.trace_add("write", lambda *_: diktorlarni_chiz())
+        diktorlarni_chiz()
+
+        # --- 4. Musiqa
+        f4 = qadam_ramkalari[i_m]
+        mq_ = ttk.Frame(f4)
+        mq_.pack(fill="x", pady=(0, 8))
+        ttk.Label(mq_, text="Fon musiqasi", style="Yorliq.TLabel").pack(side="left")
+        yoqish_tugmasi(mq_, musiqa_bor).pack(side="left", padx=10)
+        ttk.Label(mq_, text="Balandligi", style="Izoh.TLabel").pack(side="left", padx=(16, 6))
+        ttk.Scale(mq_, from_=10, to=100, variable=musiqa_kuch, length=200).pack(side="left")
+        ttk.Button(mq_, text="⏹ To'xtatish", style="Tingla.TButton", command=toxtat).pack(side="right")
+        m_kanva = tk.Canvas(f4, bg=OQ_R, highlightthickness=0, height=330)
+        m_sb = ttk.Scrollbar(f4, command=m_kanva.yview)
+        m_kanva.configure(yscrollcommand=m_sb.set)
+        m_sb.pack(side="right", fill="y")
+        m_kanva.pack(side="left", fill="both", expand=True)
+        m_ichki = ttk.Frame(m_kanva)
+        m_kanva.create_window((0, 0), window=m_ichki, anchor="nw")
+        m_ichki.bind("<Configure>", lambda e: m_kanva.configure(scrollregion=m_kanva.bbox("all")))
+        m_kanva.bind_all("<MouseWheel>", lambda e: m_kanva.yview_scroll(-e.delta // 120, "units")
+                         if str(sahifa) in str(e.widget) and qadam.get() == i_m else None, add="+")
+        ttk.Radiobutton(m_ichki, text="🎲  Har safar boshqa kuy (tasodifiy)", value=-1, variable=musiqa_trek,
+                        style="Ovoz.TRadiobutton", command=lambda: xulosa_yangila()).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        for n_, mz in enumerate(MUSIQALAR):
+            r_ = ttk.Frame(m_ichki)
+            r_.grid(row=1 + n_ // 3, column=n_ % 3, sticky="w", padx=(0, 26), pady=3)
+            ttk.Button(r_, text="▶", width=3, style="Tingla.TButton",
+                       command=lambda n_=n_, nm=mz[0]: eshit(lambda x, n_=n_: musiqa_namuna_yoli(n_), nm)).pack(
+                side="left")
+            ttk.Radiobutton(r_, text=f"{n_ + 1}. {mz[0]}", value=n_, variable=musiqa_trek, style="Ovoz.TRadiobutton",
+                            command=lambda: xulosa_yangila()).pack(side="left", padx=(8, 4))
+            ttk.Label(r_, text=mz[1], style="Izoh.TLabel").pack(side="left")
+        ttk.Label(m_ichki, text="🎵 Hamma 30 kuyni dastur o'zi yaratadi (begona musiqa yo'q) — YouTube'da "
+                                "mualliflik da'vosi bo'lmaydi. Birinchi eshitishda 1–2 soniya tayyorlanadi.",
+                  style="Izoh.TLabel", wraplength=820, justify="left").grid(row=12, column=0, columnspan=3,
+                                                                            sticky="w", pady=(12, 0))
+
+        # --- 5. Fon rangi
+        f5 = qadam_ramkalari[i_fn]
+        fq_ = ttk.Frame(f5)
+        fq_.pack(anchor="w")
+        for n_, (k_, nom_, rasm_) in enumerate(fon_tanlovlari):
+            kw_ = dict(image=rasm_, compound="top") if rasm_ else {}
+            ttk.Radiobutton(fq_, text=nom_, value=k_, variable=fon_mavzu, style="Chip.Toolbutton",
+                            command=lambda: xulosa_yangila(), **kw_).grid(
+                row=n_ // 4, column=n_ % 4, padx=(0, 12), pady=8, sticky="nsew")
+        ttk.Label(f5, text=fon_izoh, style="Izoh.TLabel").pack(anchor="w", pady=(10, 0))
+
+        def qadam_och(n):
+            qadam.set(n)
+            for i_, f_ in enumerate(qadam_ramkalari):
+                if i_ == n:
+                    f_.pack(fill="both", expand=True)
+                else:
+                    f_.pack_forget()
+            for i_, (c_, l_) in enumerate(qadam_belgilar):
+                c_.delete("all")
+                rang_ = YASHIL_R if i_ < n else KOK if i_ == n else "#cbd5e1"
+                c_.create_oval(2, 2, 32, 32, fill=rang_, outline=rang_)
+                c_.create_text(17, 17, text="✓" if i_ < n else str(i_ + 1), fill="#ffffff", font=(SHRIFT, 11, "bold"))
+                l_.config(fg=MATN_R if i_ <= n else OCH_R)
+            t_sarlavha.config(text=QADAM_MATNI[n][0])
+            t_izoh.config(text=QADAM_MATNI[n][1])
+            t_orqaga.config(text="←  Orqaga" if n else "←  Bosh sahifa")
+            t_keyingi.config(text=tayyor_matn if n == len(QADAMLAR) - 1 else "Keyingi  →")
+            if n == i_d:
+                diktor_korinish()
+
+        def t_oldinga():
+            n = qadam.get()
+            if bosh_qadam and n == 0:
+                xato_ = bosh_qadam["tekshir"]()
+                if xato_:
+                    messagebox.showwarning(bosh_qadam["nom"], xato_)
+                    return
+            if n < len(QADAMLAR) - 1:
+                qadam_och(n + 1)
+            else:
+                toxtat()
+                saqla()
+                xulosa_yangila()
+                sahifa_och(keyingi_sahifa)
+
+        def t_ortga():
+            n = qadam.get()
+            if n:
+                qadam_och(n - 1)
+            else:
+                toxtat()
+                sahifa_och("bosh")
+        t_keyingi.config(command=t_oldinga)
+        t_orqaga.config(command=t_ortga)
+
+        def xulosa_yangila(*_):
+            f_ = {"long": "📺 Long", "shorts": "📱 Shorts", "ikkalasi": "📺 Long + 📱 Shorts"}.get(fmt.get(), fmt.get())
+            t_ = "🇺🇿 O'zbekcha" if til.get() == "uz" else "🇬🇧 English"
+            if diktor_bor.get():
+                ism = _diktor(til.get(), diktor.get())[0]
+                d_ = f"🎙 Diktor: {ism}"
+            else:
+                d_ = "🔇 Diktorsiz"
+            if not musiqa_bor.get():
+                m_ = "🎵 Musiqa: o'chiq"
+            elif 0 <= musiqa_trek.get() < len(MUSIQALAR):
+                m_ = f"🎵 {musiqa_trek.get() + 1}. {MUSIQALAR[musiqa_trek.get()][0]}"
+            else:
+                m_ = "🎵 Har safar boshqa kuy"
+            fon_nomlari = {k_: nom_ for k_, nom_, _r in fon_tanlovlari}
+            fn_ = "🎨 Fon: " + fon_nomlari.get(fon_mavzu.get(), fon_nomlari["tasodifiy"]).replace("🎲 ", "").lower()
+            bq_ = (bosh_qadam["xulosa"]() + "\n") if bosh_qadam else ""
+            xulosa_lbl.config(text=f"{bq_}{f_}   •   {t_}\n{d_}\n{m_}\n{fn_}")
+        for v_ in (fmt, til, musiqa_bor):
+            v_.trace_add("write", xulosa_yangila)
+        if bosh_qadam:
+            bosh_qadam["qur"](qadam_ramkalari[0], xulosa_yangila)
+        xulosa_yangila()
+        return lambda: qadam_och(0)
+
+    til.trace_add("write", lambda *_: til_ozgardi())
+    root._tanlovlar = {}
+    root._tanlovlar["tanlov"] = tanlov_qur(
+        tanlov_sahifa,
+        dict(fmt=fmt, til=til, diktor_bor=diktor_bor, diktor=diktor, musiqa_bor=musiqa_bor,
+             musiqa_kuch=musiqa_kuch, musiqa_trek=musiqa_trek, fon=fon_mavzu),
+        [("tasodifiy", "🎲 Har safar boshqacha", None)] +
+        [(k_, m_["nomi"], tk_rasm(fon_namuna(k_, 176, 99))) for k_, m_ in FON_MAVZULARI.items()],
+        "Hamma fonlar mayin, ko'zga yoqimli pastel ranglarda — misol va javoblar aniq ko'rinadi.",
+        [("1. Video formati", "Qaysi formatda video yaratamiz?"),
+         ("2. Video tili", "Videodagi yozuvlar, diktor ovozi va YouTube matni shu tilda bo'ladi."),
+         ("3. Diktor ovozi", "Ustoz kabi o'qib beradi: sarlavha, har bir misol va to'g'ri javob. "
+                             "▶ Eshitish tugmasi bilan namunani tinglab tanlang."),
+         ("4. Fon musiqasi", "30 ta kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
+         ("5. Fon rangi", "Misollar orqasidagi mayin rang. Har safar boshqacha bo'lsa, videolar bir xil "
+                          "ko'rinmaydi.")],
+        "✓  Tayyor — misollarga o'tish", "raqamjon", tanlov_xulosa)
 
     # ---------------------------------------------------------------- BAYROQNI TOP SAHIFASI
     bt_tana = tk.Frame(bayroq_sahifa, bg=FON_R)
     bt_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
-    kb1, bb = karta_(bt_tana, 1, "Bayroqjon — sozlamalar", BINAFSHA, "kanal va musiqa — Raqamjon sozlamalaridan")
+    kb1, bb = karta_(bt_tana, 1, "Bayroqjon — sozlamalar", BINAFSHA, "kanal nomi va logosi — Raqamjon sozlamalaridan")
     kb1.pack(fill="x")
     bb.columnconfigure(1, weight=1)
-    ttk.Label(bb, text="To'plam", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="w")
     b_toplam = tk.StringVar(value=s.get("b_toplam", "mashhur"))
-    tq_b = ttk.Frame(bb)
-    tq_b.grid(row=0, column=1, sticky="w", pady=6)
-    for kod, (nom_, _e, f_) in TOPLAMLAR.items():
-        n_ = sum(1 for b in BAYROQLAR if f_(b))
-        ttk.Radiobutton(tq_b, text=f"{nom_} ({n_})", value=kod, variable=b_toplam,
-                        style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
-    ttk.Label(bb, text="Bayroqlar soni", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
     b_soni = tk.IntVar(value=s.get("b_soni", 20))
-    ttk.Spinbox(bb, from_=3, to=len(BAYROQLAR), textvariable=b_soni, width=8).grid(row=1, column=1, sticky="w", pady=6)
-    ttk.Label(bb, text="Har biriga", style="Yorliq.TLabel").grid(row=2, column=0, sticky="w")
-    vq_b = ttk.Frame(bb)
-    vq_b.grid(row=2, column=1, sticky="w", pady=6)
     b_vaqt = tk.DoubleVar(value=s.get("b_vaqt", 5))
-    ttk.Spinbox(vq_b, from_=3, to=15, textvariable=b_vaqt, width=6).pack(side="left")
-    ttk.Label(vq_b, text="soniya", style="Izoh.TLabel").pack(side="left", padx=8)
-    ttk.Label(bb, text="Video tili", style="Yorliq.TLabel").grid(row=3, column=0, sticky="w")
     b_til = tk.StringVar(value=s.get("b_til", "uz"))
-    tl_b = ttk.Frame(bb)
-    tl_b.grid(row=3, column=1, sticky="w", pady=6)
-    for kod, nom_ in (("uz", "🇺🇿 O'zbekcha"), ("en", "🇬🇧 English")):
-        ttk.Radiobutton(tl_b, text=nom_, value=kod, variable=b_til, style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
-    ttk.Label(bb, text="Format", style="Yorliq.TLabel").grid(row=4, column=0, sticky="w")
     b_fmt = tk.StringVar(value=s.get("b_format", "long"))
-    fm_b = ttk.Frame(bb)
-    fm_b.grid(row=4, column=1, sticky="w", pady=6)
-    for kod, nom_ in (("long", "📺 Long"), ("shorts", "📱 Shorts"), ("ikkalasi", "Ikkalasi")):
-        ttk.Radiobutton(fm_b, text=nom_, value=kod, variable=b_fmt, style="Chip.Toolbutton").pack(side="left", padx=(0, 8))
+    b_diktor_bor = tk.BooleanVar(value=s.get("b_diktor_bor", False))
+    b_diktor = tk.IntVar(value=s.get("b_diktor", 0))
+    b_musiqa_bor = tk.BooleanVar(value=s.get("b_musiqa_bor", s.get("musiqa_bor", True)))
+    b_musiqa_kuch = tk.DoubleVar(value=s.get("b_musiqa_kuch", s.get("musiqa_kuch", 50)))
+    b_musiqa_trek = tk.IntVar(value=s.get("b_musiqa_trek", -1))
+    b_fon = tk.StringVar(value=s.get("b_fon", "tasodifiy"))
+    b_tanlash = tk.StringVar(value=s.get("b_tanlash", "ixtiyoriy"))
+    b_tanlangan = [k for k in s.get("b_tanlangan", []) if k in BAYROQ]
+    ttk.Label(bb, text="Tanlovlar", style="Yorliq.TLabel", width=14).grid(row=3, column=0, sticky="nw", pady=6)
+    btq_ = ttk.Frame(bb)
+    btq_.grid(row=3, column=1, sticky="nsew", pady=6)
+    b_xulosa = tk.Label(btq_, text="", font=(SHRIFT, 10), fg="#334155", bg="#f8fafc", justify="left",
+                        anchor="w", padx=10, pady=8, highlightthickness=1, highlightbackground=CHIZIQ)
+    b_xulosa.pack(fill="x")
+    ttk.Button(btq_, text="✏  Tanlovlarni o'zgartirish", style="Sariq.TButton",
+               command=lambda: sahifa_och("b_tanlov")).pack(anchor="w", pady=(8, 0))
     ttk.Label(bb, text="Har savolda boshqacha o'tish animatsiyasi, ovoz effekti va taymer uslubi. "
-                       "Bayroqlar dastur ichida chiziladi — internet kerak emas.",
+                       "Bayroqlarni tanlash, soniyalar, til va format — «✏ Tanlovlarni o'zgartirish» da.",
               style="Izoh.TLabel", wraplength=700).grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
     b_past = tk.Frame(bayroq_sahifa, bg=FON_R)
@@ -5309,7 +5709,9 @@ def oyna():
             return
         saqla()
         b_tugma.state(["disabled"]); yarat_tugma.state(["disabled"])
-        mus = 0.36 * musiqa_kuch.get() / 100 if musiqa_bor.get() else 0.0
+        mus = 0.36 * b_musiqa_kuch.get() / 100 if b_musiqa_bor.get() else 0.0
+        if b_tanlash.get() == "ozim" and b_tanlangan:
+            soni_ = len(b_tanlangan)
         b_jarayon.config(maximum=soni_ * (2 if b_fmt.get() == "ikkalasi" else 1), value=0)
 
         def prog(i, n, m):
@@ -5318,7 +5720,10 @@ def oyna():
         def ish():
             try:
                 natija = bayroq_video_yarat(yol, b_toplam.get(), soni_, t_, b_til.get(), prog,
-                                            kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), mus, b_fmt.get())
+                                            kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), mus, b_fmt.get(),
+                                            diktor=b_diktor.get() if b_diktor_bor.get() else None,
+                                            musiqa_trek=b_musiqa_trek.get(), fon=b_fon.get(),
+                                            tanlangan=list(b_tanlangan) if b_tanlash.get() == "ozim" else None)
                 keyin(b_tayyor, natija, None)
             except Exception as e:  # noqa
                 keyin(b_tayyor, None, str(e))
@@ -5332,7 +5737,230 @@ def oyna():
         youtube_oynasi(natija)
     b_tugma.config(command=bayroq_yaratish)
     root._bayroq_saqla = lambda: {"b_toplam": b_toplam.get(), "b_soni": b_soni.get(), "b_vaqt": b_vaqt.get(),
-                                  "b_til": b_til.get(), "b_format": b_fmt.get()}
+                                  "b_til": b_til.get(), "b_format": b_fmt.get(),
+                                  "b_diktor_bor": b_diktor_bor.get(), "b_diktor": b_diktor.get(),
+                                  "b_musiqa_bor": b_musiqa_bor.get(), "b_musiqa_kuch": b_musiqa_kuch.get(),
+                                  "b_musiqa_trek": b_musiqa_trek.get(), "b_fon": b_fon.get(),
+                                  "b_tanlash": b_tanlash.get(), "b_tanlangan": list(b_tanlangan)}
+    # --- Bayroqjon tanlovlarining 1-qadami: dunyo bayroqlari ro'yxati (raqam bilan tanlash yoki ixtiyoriy)
+    B_TARTIB = bayroq_tartibi()
+    B_RAQAM = {k: n for n, k in B_TARTIB}
+    B_KALIT = {n: k for n, k in B_TARTIB}
+
+    def bayroq_tanlash_qur(f0, yangila):
+        yuqori = ttk.Frame(f0)
+        yuqori.pack(fill="x")
+        for kod, nom_ in (("ixtiyoriy", "🎲  Ixtiyoriy\ndastur o'zi tanlaydi (osondan qiyinga)"),
+                          ("ozim", "✋  O'zim tanlayman\nraqamini yozaman yoki bayroqni bosaman")):
+            ttk.Radiobutton(yuqori, text=nom_, value=kod, variable=b_tanlash, style="KChip.Toolbutton",
+                            command=lambda: korinish()).pack(side="left", padx=(0, 14), pady=(0, 8))
+        hisob = tk.Label(yuqori, text="", font=(SHRIFT, 12, "bold"), fg=KOK, bg=OQ_R)
+        hisob.pack(side="right", padx=8)
+        yuk_holat = tk.Label(yuqori, text="", font=(SHRIFT, 9), fg=XIRA_R, bg=OQ_R)
+        yuk_holat.pack(side="right", padx=8)
+        # soniyalar (ikkala holatda ham) + ixtiyoriy uchun to'plam va soni
+        s_ = ttk.Frame(f0)
+        s_.pack(fill="x", pady=(0, 6))
+        ttk.Label(s_, text="⏱ Har bir bayroqqa:", style="Yorliq.TLabel").pack(side="left")
+        ttk.Spinbox(s_, from_=2, to=30, increment=1, textvariable=b_vaqt, width=5,
+                    command=lambda: yangila()).pack(side="left", padx=6)
+        ttk.Label(s_, text="soniya", style="Izoh.TLabel").pack(side="left", padx=(0, 30))
+        ixt_ = ttk.Frame(s_)
+        ttk.Label(ixt_, text="Nechta:", style="Yorliq.TLabel").pack(side="left")
+        ttk.Spinbox(ixt_, from_=3, to=len(BAYROQLAR), textvariable=b_soni, width=5,
+                    command=lambda: yangila()).pack(side="left", padx=6)
+        for kod, (nom_, _e, f_) in TOPLAMLAR.items():
+            n_ = sum(1 for b in BAYROQLAR if f_(b))
+            ttk.Radiobutton(ixt_, text=f"{nom_} ({n_})", value=kod, variable=b_toplam, style="Chip.Toolbutton",
+                            command=lambda: yangila()).pack(side="left", padx=(8, 0))
+        q_ = ttk.Frame(f0)
+        ttk.Label(q_, text="Raqamlar:", style="Yorliq.TLabel").pack(side="left")
+        kirit = ttk.Entry(q_, width=46)
+        kirit.pack(side="left", padx=8)
+        ttk.Label(q_, text="masalan: 1, 5, 12-20", style="Izoh.TLabel").pack(side="left")
+        ttk.Button(q_, text="✅ Hammasini tanlash", style="Tingla.TButton",
+                   command=lambda: (b_tanlash.set("ozim"), b_tanlangan.__setitem__(slice(None), [k for _n, k in B_TARTIB]),
+                                    yoz_kirit(), korinish())).pack(side="left", padx=(8, 0))
+        ttk.Button(q_, text="Tozalash", style="Tingla.TButton",
+                   command=lambda: (b_tanlangan.clear(), yoz_kirit(), korinish())).pack(side="left", padx=8)
+        izla = ttk.Entry(q_, width=16)
+        izla.pack(side="right")
+        ttk.Label(q_, text="🔍 Qidirish:", style="Izoh.TLabel").pack(side="right", padx=6)
+
+        kv_ramka = ttk.Frame(f0)
+        kv_ramka.pack(fill="both", expand=True)
+        kv = tk.Canvas(kv_ramka, bg=OQ_R, highlightthickness=0, height=330)
+        sb_ = ttk.Scrollbar(kv_ramka, command=kv.yview)
+        kv.configure(yscrollcommand=sb_.set)
+        sb_.pack(side="right", fill="y")
+        kv.pack(side="left", fill="both", expand=True)
+        ichki = tk.Frame(kv, bg=OQ_R)
+        kv.create_window((0, 0), window=ichki, anchor="nw")
+        ichki.bind("<Configure>", lambda e: kv.configure(scrollregion=kv.bbox("all")))
+        kv.bind_all("<MouseWheel>", lambda e: kv.yview_scroll(-e.delta // 120, "units")
+                    if str(b_tanlov_sahifa) in str(e.widget) and b_qadam_n() == 0 else None, add="+")
+        kataklar = {}
+        USTUN = 7
+
+        def bos(k):
+            b_tanlash.set("ozim")
+            if k in b_tanlangan:
+                b_tanlangan.remove(k)
+            else:
+                b_tanlangan.append(k)
+            yoz_kirit()
+            korinish()
+
+        for n, k in B_TARTIB:
+            b = BAYROQ[k]
+            kt = tk.Frame(ichki, bg=OQ_R, highlightthickness=2, highlightbackground=OQ_R, cursor="hand2")
+            rs = tk.Label(kt, image=tk_rasm(bayroq_rasm(k, 84, 52)), bg=OQ_R, cursor="hand2")
+            rs.pack(padx=6, pady=(6, 2))
+            yz = tk.Label(kt, text=f"{n}. {b[1]}", font=(SHRIFT, 9, "bold"), fg=MATN_R, bg=OQ_R, cursor="hand2",
+                          width=18, wraplength=128, justify="center")
+            yz.pack(padx=4, pady=(0, 6))
+            for w_ in (kt, rs, yz):
+                w_.bind("<Button-1>", lambda e, k=k: bos(k))
+            kataklar[k] = (kt, rs, yz)
+
+        def joyla(*_):
+            soz = izla.get().strip().lower()
+            i = 0
+            for n, k in B_TARTIB:
+                kt = kataklar[k][0]
+                b = BAYROQ[k]
+                if soz and not (b[1].lower().startswith(soz) or b[2].lower().startswith(soz) or soz == str(n)):
+                    kt.grid_remove()
+                    continue
+                kt.grid(row=i // USTUN, column=i % USTUN, padx=4, pady=4, sticky="nsew")
+                i += 1
+            kv.yview_moveto(0)
+
+        def yoz_kirit():
+            kirit.delete(0, "end")
+            sonlar, qism = [B_RAQAM[k] for k in b_tanlangan], []
+            i = 0
+            while i < len(sonlar):                        # ketma-ket raqamlar «10-14» bo'lib yoziladi
+                j = i
+                while j + 1 < len(sonlar) and sonlar[j + 1] == sonlar[j] + 1:
+                    j += 1
+                qism.append(f"{sonlar[i]}-{sonlar[j]}" if j - i >= 2 else ", ".join(map(str, sonlar[i:j + 1])))
+                i = j + 1
+            kirit.insert(0, ", ".join(qism))
+
+        def kirit_ozgardi(_e=None):
+            b_tanlangan[:] = [B_KALIT[n] for n in raqamlarni_oqi(kirit.get(), len(B_TARTIB))]
+            if b_tanlangan:
+                b_tanlash.set("ozim")
+            korinish()
+
+        def belgila():
+            for k, (kt, rs, yz) in kataklar.items():
+                ha = b_tanlash.get() == "ozim" and k in b_tanlangan
+                rang = "#eff6ff" if ha else OQ_R
+                kt.config(bg=rang, highlightbackground=KOK if ha else OQ_R)
+                rs.config(bg=rang)
+                yz.config(bg=rang, fg="#1d4ed8" if ha else MATN_R,
+                          text=(f"✓ {B_RAQAM[k]}. {BAYROQ[k][1]}" if ha else f"{B_RAQAM[k]}. {BAYROQ[k][1]}"))
+
+        def korinish():
+            if b_tanlash.get() == "ozim":
+                hisob.config(text=f"Tanlandi: {len(b_tanlangan)} ta bayroq")
+                ixt_.pack_forget()
+                q_.pack(fill="x", pady=(0, 6), before=kv_ramka)
+            else:
+                hisob.config(text=f"Jami: {len(B_TARTIB)} ta bayroq")
+                ixt_.pack(side="left")
+                q_.pack_forget()
+            belgila()
+            yangila()
+        # --- yuklanmagan bayroq rasmlari: fonda yuklab, kataklardagi rasmni yangilaymiz
+        yuklanmoqda = [False]
+
+        def rasm_yangila(k):
+            kataklar[k][1].config(image=tk_rasm(bayroq_rasm(k, 84, 52)))
+
+        def yukla_tugadi(xato):
+            yuklanmoqda[0] = False
+            for k in BAYROQ:
+                if BAYROQ[k][6] is None and bayroq_bor(k) and not kataklar[k][1].__dict__.get("_tayyor"):
+                    kataklar[k][1]._tayyor = True
+                    rasm_yangila(k)
+            if xato:
+                yuk_holat.config(text=f"⚠ {len(xato)} ta bayroq rasmi yuklanmadi — internetni tekshiring", fg="#dc2626")
+            else:
+                yuk_holat.config(text="")
+
+        def yukla():
+            if yuklanmoqda[0] or all(bayroq_bor(k) for k in BAYROQ):
+                return
+            yuklanmoqda[0] = True
+            yuk_holat.config(text="⏳ Bayroq rasmlari yuklanmoqda (bir marta)...", fg=XIRA_R)
+
+            def ish():
+                try:
+                    xato = bayroqlar_yukla(None, lambda i, n: keyin(
+                        lambda: yuk_holat.config(text=f"⏳ Bayroq rasmlari yuklanmoqda {i}/{n} (bir marta)...")))
+                except Exception:  # noqa
+                    xato = ["?"]
+                keyin(yukla_tugadi, xato)
+            threading.Thread(target=ish, daemon=True).start()
+        root._bayroq_yukla = yukla
+        for k in BAYROQ:
+            kataklar[k][1]._tayyor = bayroq_bor(k)
+        kirit.bind("<KeyRelease>", kirit_ozgardi)
+        izla.bind("<KeyRelease>", joyla)
+        yoz_kirit()
+        joyla()
+        korinish()
+
+    def bayroq_tanlash_xulosa():
+        try:
+            sek = f"{float(b_vaqt.get()):g}"
+        except (ValueError, tk.TclError):
+            sek = "?"
+        if b_tanlash.get() == "ozim" and b_tanlangan:
+            return f"🏳 Bayroqlar: o'zim tanlaganlar — {len(b_tanlangan)} ta   •   ⏱ har biriga {sek} soniya"
+        try:
+            soni_ = int(b_soni.get())
+        except (ValueError, tk.TclError):
+            soni_ = "?"
+        return (f"🏳 Bayroqlar: ixtiyoriy — {soni_} ta, {TOPLAMLAR[b_toplam.get()][0].lower()}   •   "
+                f"⏱ har biriga {sek} soniya")
+
+    def bayroq_tanlash_tekshir():
+        try:
+            if not 2 <= float(b_vaqt.get()) <= 60 or int(b_soni.get()) < 1:
+                raise ValueError
+        except (ValueError, tk.TclError):
+            return "Soniya yoki bayroqlar soni noto'g'ri yozilgan."
+        if b_tanlash.get() == "ozim" and not b_tanlangan:
+            return "Hech qaysi bayroq tanlanmadi.\nRaqamlarni yozing yoki bayroqlarni bosing — yoki «Ixtiyoriy» ni tanlang."
+        return None
+
+    def b_qadam_n():
+        return getattr(root, "_b_qadam", lambda: -1)()
+
+    # Bayroqjonga kirganda ham avval qadamma-qadam tanlovlar oynasi chiqadi
+    root._tanlovlar["b_tanlov"] = tanlov_qur(
+        b_tanlov_sahifa,
+        dict(fmt=b_fmt, til=b_til, diktor_bor=b_diktor_bor, diktor=b_diktor, musiqa_bor=b_musiqa_bor,
+             musiqa_kuch=b_musiqa_kuch, musiqa_trek=b_musiqa_trek, fon=b_fon),
+        [("tasodifiy", "🎲 Har 5 savolda boshqa", None)] +
+        [(k_, nom_, tk_rasm(bayroq_fon_namuna(k_, 176, 99))) for k_, (nom_, _i) in BAYROQ_FONLARI.items()],
+        "Bayroqlar oq kartada turadi — har qanday fonda aniq ko'rinadi.",
+        [("1. Bayroqlar", "Videoga qaysi bayroqlar tushsin va har biriga necha soniya? «Ixtiyoriy» — dastur o'zi "
+                          "tanlaydi. «O'zim tanlayman» — raqamlarni yozing (1, 5, 12-20), bayroqlarni bosing yoki "
+                          "«Hammasini tanlash»; videoda siz yozgan tartibda chiqadi."),
+         ("2. Til va format", "Videodagi yozuvlar, davlat nomlari, diktor ovozi va YouTube matni shu tilda bo'ladi."),
+         ("3. Diktor ovozi", "Ustoz kabi o'qib beradi: «Bu qaysi davlat bayrog'i?» va to'g'ri javob — "
+                             "davlat nomi va poytaxti. ▶ Eshitish bilan namunani tinglab tanlang."),
+         ("4. Fon musiqasi", "30 ta kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
+         ("5. Fon rangi", "Bayroqlar orqasidagi yorqin rang. «Har 5 savolda boshqa» — video davomida rang "
+                          "almashib turadi.")],
+        "✓  Tayyor — bayroq sozlamalariga o'tish", "bayroq", b_xulosa,
+        bosh_qadam=dict(nom="Bayroqlar", qur=bayroq_tanlash_qur, xulosa=bayroq_tanlash_xulosa,
+                        tekshir=bayroq_tanlash_tekshir), til_formatda=True)
 
     # ---------------------------------------------------------------- RAQAMJON HIMOYADA SAHIFASI
     h_tana = tk.Frame(himoya_sahifa, bg=FON_R)
