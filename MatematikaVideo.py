@@ -5817,7 +5817,7 @@ def oyna():
             rs = tk.Label(kt, image=tk_rasm(bayroq_rasm(k, 84, 52)), bg=OQ_R, cursor="hand2")
             rs.pack(padx=6, pady=(6, 2))
             yz = tk.Label(kt, text=f"{n}. {b[1]}", font=(SHRIFT, 9, "bold"), fg=MATN_R, bg=OQ_R, cursor="hand2",
-                          width=18, wraplength=150, justify="center")
+                          width=18, wraplength=128, justify="center")
             yz.pack(padx=4, pady=(0, 6))
             for w_ in (kt, rs, yz):
                 w_.bind("<Button-1>", lambda e, k=k: bos(k))
