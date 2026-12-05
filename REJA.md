@@ -7,8 +7,10 @@
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
-- 3.4: Bayroqjonga ham tanlovlar oynasi (5 qadam): format, til, diktor (savol + davlat nomi va poytaxti),
-  30 kuydan biri, 6 ta yorqin fon (`BAYROQ_FONLARI`) yoki «har 5 savolda boshqa». Oyna kodi umumiy: `tanlov_qur()`
+- 3.4: Bayroqjon — dunyoning 195 bayrog'i (62 tasi kodda chiziladi, 133 tasi `bayroqlar/*.png` dan bir marta
+  yuklanadi, `BAYROQLAR_YUKLANADI`, `bayroqlar_yukla()`); tanlovlar oynasi (5 qadam): 1) bayroqlar — raqam bilan tanlash /
+  «Hammasini tanlash» / ixtiyoriy + har biriga soniya, 2) til va format, 3) diktor, 4) musiqa, 5) fon (`BAYROQ_FONLARI`).
+  Oyna kodi umumiy: `tanlov_qur()`
 - 3.3: dastur nomi «Bilimjon Studio» bo'ldi (bo'limlar: Raqamjon, Bayroqjon, Raqamjon himoyada — o'zgarmadi),
   yangi dastur belgisi (play + yulduzcha), ish stolidagi yorliq «Bilimjon Studio» ga almashadi
 - 3.2: Raqamjonga kirishda tanlovlar oynasi (5 qadam): format, til, diktor ovozi (Microsoft Edge neyron ovozlari,
