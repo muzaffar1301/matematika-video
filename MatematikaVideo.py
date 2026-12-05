@@ -2389,16 +2389,199 @@ BAYROQLAR = [
      _h([(237, 41, 57), OQB, (0, 161, 222)]), 5 / 3, "h3"),
     ("pa", "Panama", "Panama", "Panama", "Panama City", 3, _panama, 1.5, "yulduz"),
 ]
+# Qolgan davlatlar: rasmi bir marta internetdan (dastur GitHub omboridan) yuklanadi va raqamjon_kesh/bayroqlar ga saqlanadi.
+# Rasmlar Wikimedia asosidagi ochiq to'plamdan (bayroqlar jamoat mulki). Oxirgi ustun — mintaqa (o'xshash javob uchun).
+BAYROQLAR_YUKLANADI = [
+    ("af", "Afg'oniston", "Afghanistan", "Kobul", "Kabul", 2, None, 1.5, "r_a"),
+    ("al", "Albaniya", "Albania", "Tirana", "Tirana", 3, None, 1.4, "r_e"),
+    ("dz", "Jazoir", "Algeria", "Jazoir", "Algiers", 2, None, 1.5, "r_f"),
+    ("ad", "Andorra", "Andorra", "Andorra-la-Velya", "Andorra la Vella", 3, None, 1.427, "r_e"),
+    ("ao", "Angola", "Angola", "Luanda", "Luanda", 3, None, 1.5, "r_f"),
+    ("ag", "Antigua va Barbuda", "Antigua and Barbuda", "Sent-Jons", "Saint John's", 3, None, 1.5, "r_m"),
+    ("ar", "Argentina", "Argentina", "Buenos-Ayres", "Buenos Aires", 1, None, 1.6, "r_m"),
+    ("au", "Avstraliya", "Australia", "Kanberra", "Canberra", 1, None, 2, "r_o"),
+    ("bs", "Bagama orollari", "Bahamas", "Nassau", "Nassau", 3, None, 2, "r_m"),
+    ("bh", "Bahrayn", "Bahrain", "Manama", "Manama", 3, None, 1.667, "r_a"),
+    ("bb", "Barbados", "Barbados", "Bridjtaun", "Bridgetown", 3, None, 1.5, "r_m"),
+    ("by", "Belarus", "Belarus", "Minsk", "Minsk", 2, None, 2, "r_e"),
+    ("bz", "Beliz", "Belize", "Belmopan", "Belmopan", 3, None, 1.667, "r_m"),
+    ("bt", "Butan", "Bhutan", "Thimpxu", "Thimphu", 3, None, 1.5, "r_a"),
+    ("bo", "Boliviya", "Bolivia", "Sukre", "Sucre", 3, None, 1.467, "r_m"),
+    ("ba", "Bosniya va Gertsegovina", "Bosnia and Herzegovina", "Sarayevo", "Sarajevo", 3, None, 2, "r_e"),
+    ("bw", "Botsvana", "Botswana", "Gaborone", "Gaborone", 3, None, 1.5, "r_f"),
+    ("br", "Braziliya", "Brazil", "Braziliya", "Brasilia", 1, None, 1.427, "r_m"),
+    ("bn", "Bruney", "Brunei", "Bandar-Seri-Begavan", "Bandar Seri Begawan", 3, None, 2, "r_a"),
+    ("bf", "Burkina-Faso", "Burkina Faso", "Uagadugu", "Ouagadougou", 3, None, 1.5, "r_f"),
+    ("bi", "Burundi", "Burundi", "Gitega", "Gitega", 3, None, 1.667, "r_f"),
+    ("cv", "Kabo-Verde", "Cabo Verde", "Praya", "Praia", 3, None, 1.7, "r_f"),
+    ("kh", "Kambodja", "Cambodia", "Pnompen", "Phnom Penh", 3, None, 1.56, "r_a"),
+    ("cm", "Kamerun", "Cameroon", "Yaunde", "Yaounde", 3, None, 1.5, "r_f"),
+    ("ca", "Kanada", "Canada", "Ottava", "Ottawa", 1, None, 2, "r_m"),
+    ("cf", "Markaziy Afrika Respublikasi", "Central African Republic", "Bangi", "Bangui", 3, None, 1.5, "r_f"),
+    ("km", "Komor orollari", "Comoros", "Moroni", "Moroni", 3, None, 1.667, "r_f"),
+    ("cg", "Kongo Respublikasi", "Republic of the Congo", "Brazzavil", "Brazzaville", 3, None, 1.5, "r_f"),
+    ("cd", "Kongo Demokratik Respublikasi", "DR Congo", "Kinshasa", "Kinshasa", 3, None, 1.333, "r_f"),
+    ("cr", "Kosta-Rika", "Costa Rica", "San-Xose", "San Jose", 3, None, 1.667, "r_m"),
+    ("hr", "Xorvatiya", "Croatia", "Zagreb", "Zagreb", 2, None, 2, "r_e"),
+    ("cy", "Kipr", "Cyprus", "Nikosiya", "Nicosia", 3, None, 1.5, "r_e"),
+    ("dj", "Jibuti", "Djibouti", "Jibuti", "Djibouti", 3, None, 1.5, "r_f"),
+    ("dm", "Dominika", "Dominica", "Rozo", "Roseau", 3, None, 2, "r_m"),
+    ("do", "Dominikan Respublikasi", "Dominican Republic", "Santo-Domingo", "Santo Domingo", 3, None, 1.5, "r_m"),
+    ("ec", "Ekvador", "Ecuador", "Kito", "Quito", 3, None, 1.5, "r_m"),
+    ("eg", "Misr", "Egypt", "Qohira", "Cairo", 2, None, 1.5, "r_f"),
+    ("sv", "Salvador", "El Salvador", "San-Salvador", "San Salvador", 3, None, 1.773, "r_m"),
+    ("gq", "Ekvatorial Gvineya", "Equatorial Guinea", "Malabo", "Malabo", 3, None, 1.5, "r_f"),
+    ("er", "Eritreya", "Eritrea", "Asmera", "Asmara", 3, None, 2, "r_f"),
+    ("sz", "Esvatini", "Eswatini", "Mbabane", "Mbabane", 3, None, 1.5, "r_f"),
+    ("et", "Efiopiya", "Ethiopia", "Addis-Abeba", "Addis Ababa", 3, None, 2, "r_f"),
+    ("fj", "Fiji", "Fiji", "Suva", "Suva", 3, None, 2, "r_o"),
+    ("gm", "Gambiya", "Gambia", "Banjul", "Banjul", 3, None, 1.5, "r_f"),
+    ("ge", "Gruziya", "Georgia", "Tbilisi", "Tbilisi", 2, None, 1.5, "r_a"),
+    ("gh", "Gana", "Ghana", "Akkra", "Accra", 3, None, 1.5, "r_f"),
+    ("gd", "Grenada", "Grenada", "Sent-Jorjes", "Saint George's", 3, None, 1.667, "r_m"),
+    ("gt", "Gvatemala", "Guatemala", "Gvatemala", "Guatemala City", 3, None, 1.6, "r_m"),
+    ("gw", "Gvineya-Bisau", "Guinea-Bissau", "Bisau", "Bissau", 3, None, 2, "r_f"),
+    ("gy", "Gayana", "Guyana", "Jorjtaun", "Georgetown", 3, None, 1.667, "r_m"),
+    ("ht", "Gaiti", "Haiti", "Port-o-Prens", "Port-au-Prince", 3, None, 1.667, "r_m"),
+    ("hn", "Gonduras", "Honduras", "Tegusigalpa", "Tegucigalpa", 3, None, 2, "r_m"),
+    ("in", "Hindiston", "India", "Nyu-Dehli", "New Delhi", 1, None, 1.5, "r_a"),
+    ("ir", "Eron", "Iran", "Tehron", "Tehran", 2, None, 1.753, "r_a"),
+    ("iq", "Iroq", "Iraq", "Bag'dod", "Baghdad", 2, None, 1.5, "r_a"),
+    ("il", "Isroil", "Israel", "", "", 3, None, 1.373, "r_a"),
+    ("jo", "Iordaniya", "Jordan", "Ammon", "Amman", 3, None, 2, "r_a"),
+    ("kz", "Qozog'iston", "Kazakhstan", "Astana", "Astana", 1, None, 2, "r_a"),
+    ("ke", "Keniya", "Kenya", "Nayrobi", "Nairobi", 2, None, 1.5, "r_f"),
+    ("ki", "Kiribati", "Kiribati", "Janubiy Tarava", "South Tarawa", 3, None, 2, "r_o"),
+    ("kp", "Shimoliy Koreya", "North Korea", "Pxenyan", "Pyongyang", 2, None, 2, "r_a"),
+    ("kr", "Janubiy Koreya", "South Korea", "Seul", "Seoul", 1, None, 1.5, "r_a"),
+    ("kg", "Qirg'iziston", "Kyrgyzstan", "Bishkek", "Bishkek", 1, None, 1.667, "r_a"),
+    ("lb", "Livan", "Lebanon", "Bayrut", "Beirut", 2, None, 1.5, "r_a"),
+    ("ls", "Lesoto", "Lesotho", "Maseru", "Maseru", 3, None, 1.5, "r_f"),
+    ("lr", "Liberiya", "Liberia", "Monroviya", "Monrovia", 3, None, 1.9, "r_f"),
+    ("ly", "Liviya", "Libya", "Tripoli", "Tripoli", 3, None, 2, "r_f"),
+    ("li", "Lixtenshteyn", "Liechtenstein", "Vaduts", "Vaduz", 3, None, 1.667, "r_e"),
+    ("mg", "Madagaskar", "Madagascar", "Antananarivu", "Antananarivo", 3, None, 1.5, "r_f"),
+    ("mw", "Malavi", "Malawi", "Lilongve", "Lilongwe", 3, None, 1.5, "r_f"),
+    ("my", "Malayziya", "Malaysia", "Kuala-Lumpur", "Kuala Lumpur", 2, None, 2, "r_a"),
+    ("mv", "Maldiv orollari", "Maldives", "Male", "Male", 3, None, 1.5, "r_a"),
+    ("mt", "Malta", "Malta", "Valletta", "Valletta", 3, None, 1.5, "r_e"),
+    ("mh", "Marshall orollari", "Marshall Islands", "Majuro", "Majuro", 3, None, 1.9, "r_o"),
+    ("mr", "Mavritaniya", "Mauritania", "Nuakshot", "Nouakchott", 3, None, 1.5, "r_f"),
+    ("mx", "Meksika", "Mexico", "Mexiko", "Mexico City", 1, None, 1.753, "r_m"),
+    ("fm", "Mikroneziya", "Micronesia", "Palikir", "Palikir", 3, None, 1.9, "r_o"),
+    ("md", "Moldova", "Moldova", "Kishinyov", "Chisinau", 3, None, 2, "r_e"),
+    ("mn", "Mo'g'uliston", "Mongolia", "Ulan-Bator", "Ulaanbaatar", 2, None, 2, "r_a"),
+    ("me", "Chernogoriya", "Montenegro", "Podgoritsa", "Podgorica", 3, None, 2, "r_e"),
+    ("ma", "Marokash", "Morocco", "Rabot", "Rabat", 2, None, 1.5, "r_f"),
+    ("mz", "Mozambik", "Mozambique", "Maputu", "Maputo", 3, None, 1.5, "r_f"),
+    ("mm", "Myanma", "Myanmar", "Neypido", "Naypyidaw", 3, None, 1.5, "r_a"),
+    ("na", "Namibiya", "Namibia", "Vindxuk", "Windhoek", 3, None, 1.5, "r_f"),
+    ("nr", "Nauru", "Nauru", "Yaren", "Yaren", 3, None, 2, "r_o"),
+    ("np", "Nepal", "Nepal", "Katmandu", "Kathmandu", 2, None, 0.82, "r_a"),
+    ("nz", "Yangi Zelandiya", "New Zealand", "Vellington", "Wellington", 2, None, 2, "r_o"),
+    ("ni", "Nikaragua", "Nicaragua", "Managua", "Managua", 3, None, 1.667, "r_m"),
+    ("ne", "Niger", "Niger", "Niamey", "Niamey", 3, None, 1.167, "r_f"),
+    ("mk", "Shimoliy Makedoniya", "North Macedonia", "Skopye", "Skopje", 3, None, 2, "r_e"),
+    ("om", "Ummon", "Oman", "Masqat", "Muscat", 3, None, 2, "r_a"),
+    ("pg", "Papua — Yangi Gvineya", "Papua New Guinea", "Port-Morsbi", "Port Moresby", 3, None, 1.333, "r_o"),
+    ("py", "Paragvay", "Paraguay", "Asunson", "Asuncion", 3, None, 1.82, "r_m"),
+    ("pe", "Peru", "Peru", "Lima", "Lima", 2, None, 1.5, "r_m"),
+    ("ph", "Filippin", "Philippines", "Manila", "Manila", 2, None, 2, "r_a"),
+    ("pt", "Portugaliya", "Portugal", "Lissabon", "Lisbon", 1, None, 1.5, "r_e"),
+    ("qa", "Qatar", "Qatar", "Doha", "Doha", 2, None, 2.542, "r_a"),
+    ("rw", "Ruanda", "Rwanda", "Kigali", "Kigali", 3, None, 1.5, "r_f"),
+    ("kn", "Sent-Kits va Nevis", "Saint Kitts and Nevis", "Basster", "Basseterre", 3, None, 1.5, "r_m"),
+    ("lc", "Sent-Lyusiya", "Saint Lucia", "Kastri", "Castries", 3, None, 2, "r_m"),
+    ("vc", "Sent-Vinsent va Grenadinlar", "Saint Vincent and the Grenadines", "Kingstaun", "Kingstown", 3, None, 1.5, "r_m"),
+    ("ws", "Samoa", "Samoa", "Apia", "Apia", 3, None, 2, "r_o"),
+    ("sm", "San-Marino", "San Marino", "San-Marino", "San Marino", 3, None, 1.333, "r_e"),
+    ("st", "San-Tome va Prinsipi", "Sao Tome and Principe", "San-Tome", "Sao Tome", 3, None, 2, "r_f"),
+    ("sa", "Saudiya Arabistoni", "Saudi Arabia", "Ar-Riyod", "Riyadh", 1, None, 1.5, "r_a"),
+    ("sn", "Senegal", "Senegal", "Dakar", "Dakar", 3, None, 1.5, "r_f"),
+    ("rs", "Serbiya", "Serbia", "Belgrad", "Belgrade", 2, None, 1.5, "r_e"),
+    ("sc", "Seyshel orollari", "Seychelles", "Viktoriya", "Victoria", 3, None, 2, "r_f"),
+    ("sg", "Singapur", "Singapore", "Singapur", "Singapore", 2, None, 1.5, "r_a"),
+    ("sk", "Slovakiya", "Slovakia", "Bratislava", "Bratislava", 3, None, 1.5, "r_e"),
+    ("si", "Sloveniya", "Slovenia", "Lyublyana", "Ljubljana", 3, None, 2, "r_e"),
+    ("sb", "Solomon orollari", "Solomon Islands", "Xoniara", "Honiara", 3, None, 2, "r_o"),
+    ("za", "Janubiy Afrika", "South Africa", "Pretoriya", "Pretoria", 2, None, 1.5, "r_f"),
+    ("ss", "Janubiy Sudan", "South Sudan", "Juba", "Juba", 3, None, 2, "r_f"),
+    ("es", "Ispaniya", "Spain", "Madrid", "Madrid", 1, None, 1.5, "r_e"),
+    ("lk", "Shri-Lanka", "Sri Lanka", "Shri-Jayavardenepura-Kotte", "Sri Jayawardenepura Kotte", 3, None, 2, "r_a"),
+    ("sr", "Surinam", "Suriname", "Paramaribo", "Paramaribo", 3, None, 1.5, "r_m"),
+    ("sy", "Suriya", "Syria", "Damashq", "Damascus", 3, None, 1.5, "r_a"),
+    ("tj", "Tojikiston", "Tajikistan", "Dushanbe", "Dushanbe", 1, None, 2, "r_a"),
+    ("tl", "Sharqiy Timor", "Timor-Leste", "Dili", "Dili", 3, None, 2, "r_a"),
+    ("tg", "Togo", "Togo", "Lome", "Lome", 3, None, 1.62, "r_f"),
+    ("to", "Tonga", "Tonga", "Nukualofa", "Nuku'alofa", 3, None, 2, "r_o"),
+    ("tt", "Trinidad va Tobago", "Trinidad and Tobago", "Port-of-Speyn", "Port of Spain", 3, None, 1.667, "r_m"),
+    ("tm", "Turkmaniston", "Turkmenistan", "Ashxobod", "Ashgabat", 1, None, 1.5, "r_a"),
+    ("tv", "Tuvalu", "Tuvalu", "Funafuti", "Funafuti", 3, None, 2, "r_o"),
+    ("ug", "Uganda", "Uganda", "Kampala", "Kampala", 3, None, 1.5, "r_f"),
+    ("uy", "Urugvay", "Uruguay", "Montevideo", "Montevideo", 3, None, 1.5, "r_m"),
+    ("vu", "Vanuatu", "Vanuatu", "Port-Vila", "Port Vila", 3, None, 1.667, "r_o"),
+    ("ve", "Venesuela", "Venezuela", "Karakas", "Caracas", 2, None, 1.5, "r_m"),
+    ("zm", "Zambiya", "Zambia", "Lusaka", "Lusaka", 3, None, 1.5, "r_f"),
+    ("zw", "Zimbabve", "Zimbabwe", "Xarare", "Harare", 3, None, 2, "r_f"),
+    ("va", "Vatikan", "Vatican City", "Vatikan", "Vatican City", 3, None, 1, "r_e"),
+    ("ps", "Falastin", "Palestine", "", "", 3, None, 2, "r_a"),
+]
+BAYROQLAR = BAYROQLAR + BAYROQLAR_YUKLANADI   # jami 195 ta: BMT a'zolari + Vatikan + Falastin
 BAYROQ = {b[0]: b for b in BAYROQLAR}
 TOPLAMLAR = {
     "mashhur": ("Mashhur bayroqlar", "Famous flags", lambda b: b[5] <= 2),
     "hammasi": ("Hamma bayroqlar", "All flags", lambda b: True),
 }
 _BAYROQ_KESH = {}
+BAYROQ_PAPKA = os.path.join(KESH_PAPKA, "bayroqlar")
+_BAYROQ_YUKLASH_QULF = threading.Lock()
+
+
+def _bayroq_fayl(kalit):
+    return os.path.join(BAYROQ_PAPKA, kalit + ".png")
+
+
+def bayroq_bor(kalit):
+    """Bayroq rasmi tayyormi: kodda chiziladi yoki allaqachon yuklab olingan."""
+    return BAYROQ[kalit][6] is not None or os.path.isfile(_bayroq_fayl(kalit))
+
+
+def bayroqlar_yukla(kalitlar=None, xabar=None):
+    """Yetishmayotgan bayroq rasmlarini (dastur omboridagi bayroqlar/ papkasidan) bir marta yuklab saqlaydi.
+    xabar(tayyor, jami). Yuklab bo'lmaganlar ro'yxatini qaytaradi."""
+    import io
+    from concurrent.futures import ThreadPoolExecutor
+    with _BAYROQ_YUKLASH_QULF:
+        kerak = [k for k in (kalitlar if kalitlar is not None else list(BAYROQ)) if k in BAYROQ and not bayroq_bor(k)]
+        if not kerak:
+            return []
+        os.makedirs(BAYROQ_PAPKA, exist_ok=True)
+
+        def bitta(k):
+            try:
+                data = _yuklab_ol(f"bayroqlar/{k}.png", timeout=25)
+                if not data.startswith(b"\x89PNG"):
+                    raise ValueError("PNG emas")
+                Image.open(io.BytesIO(data)).verify()
+                vaqtincha = _bayroq_fayl(k) + ".tmp"
+                with open(vaqtincha, "wb") as f:
+                    f.write(data)
+                os.replace(vaqtincha, _bayroq_fayl(k))
+                return None
+            except Exception:  # noqa
+                return k
+        xato = []
+        with ThreadPoolExecutor(6) as ex:
+            for i, natija_ in enumerate(ex.map(bitta, kerak), 1):
+                if natija_:
+                    xato.append(natija_)
+                if xabar:
+                    xabar(i, len(kerak))
+        return xato
 
 
 def bayroq_rasm(kalit, eng_w, eng_h):
-    """Bayroqni (eng_w x eng_h) ichiga sig'adigan o'lchamda, silliq qilib chizadi."""
+    """Bayroqni (eng_w x eng_h) ichiga sig'adigan o'lchamda, silliq qilib chizadi (yoki yuklangan rasmdan)."""
     b = BAYROQ[kalit]
     nisbat = b[7]
     w = min(eng_w, eng_h * nisbat)
@@ -2406,10 +2589,21 @@ def bayroq_rasm(kalit, eng_w, eng_h):
     w, h = max(2, int(w)), max(2, int(h))
     k = (kalit, w, h)
     if k not in _BAYROQ_KESH:
-        S = 3
-        im = Image.new("RGB", (w * S, h * S), OQB)
-        b[6](ImageDraw.Draw(im), w * S, h * S)
-        _BAYROQ_KESH[k] = im.resize((w, h), Image.LANCZOS)
+        if b[6] is None:
+            try:
+                with Image.open(_bayroq_fayl(kalit)) as f_:
+                    im = f_.convert("RGB")
+            except (OSError, ValueError):
+                im = Image.new("RGB", (w, h), (226, 232, 240))     # hali yuklanmagan: kulrang «?»
+                d = ImageDraw.Draw(im)
+                d.text((w / 2, h / 2), "?", font=shrift(max(8, h * .6)), fill=(148, 163, 184), anchor="mm")
+                return im
+            _BAYROQ_KESH[k] = im.resize((w, h), Image.LANCZOS)
+        else:
+            S = 3
+            im = Image.new("RGB", (w * S, h * S), OQB)
+            b[6](ImageDraw.Draw(im), w * S, h * S)
+            _BAYROQ_KESH[k] = im.resize((w, h), Image.LANCZOS)
     return _BAYROQ_KESH[k]
 
 
@@ -2509,7 +2703,7 @@ def bayroq_savollari(toplam="mashhur", soni=20, til="uz", tanlangan=None):
     tanlangan — foydalanuvchi o'zi tanlagan bayroq kalitlari (shu tartibda chiqadi)."""
     tanlov = [BAYROQ[k] for k in (tanlangan or []) if k in BAYROQ]
     if not tanlov:
-        tanlov = [b for b in BAYROQLAR if TOPLAMLAR.get(toplam, TOPLAMLAR["mashhur"])[2](b)]
+        tanlov = [b for b in BAYROQLAR if TOPLAMLAR.get(toplam, TOPLAMLAR["mashhur"])[2](b) and bayroq_bor(b[0])]
         random.shuffle(tanlov)
         tanlov = sorted(tanlov[:max(1, min(soni, len(tanlov)))], key=lambda b: b[5])
     natija = []
@@ -2672,9 +2866,9 @@ def bayroq_qatlam(c, ochiq_t=0.0):
     if ochiq_t > 0:
         a = int(255 * yumshoq(ochiq_t * 2))
         nom = b[1] if c["til"] == "uz" else b[2]
-        pt = T["poytaxt"].format(p=b[3] if c["til"] == "uz" else b[4])
-        matn(d, sx, sy - 6, f"{nom}  •  {pt}", sigdir(d, f"{nom}  •  {pt}", 30, x1 - x0 - 40),
-             (22, 163, 74, a))
+        pt = T["poytaxt"].format(p=b[3] if c["til"] == "uz" else b[4]) if b[3] else ""
+        yoz_ = f"{nom}  •  {pt}" if pt else nom
+        matn(d, sx, sy - 6, yoz_, sigdir(d, yoz_, 30, x1 - x0 - 40), (22, 163, 74, a))
     else:
         matn(d, sx, sy - 6, T["savol"], sigdir(d, T["savol"], 30, x1 - x0 - 40), (71, 85, 105, 255))
     harflar = "ABC"
@@ -2929,9 +3123,9 @@ def _bayroq_gaplari(savollar, til, T, taymer):
         b = BAYROQ[kalit]
         g[("s", i)] = savol_gaplari[(i - 1) % len(savol_gaplari)]
         if til == "uz":
-            g[("j", i)] = f"To'g'ri javob: {b[1]}! Poytaxti — {b[3]}."
+            g[("j", i)] = f"To'g'ri javob: {b[1]}!" + (f" Poytaxti — {b[3]}." if b[3] else "")
         else:
-            g[("j", i)] = f"It's {b[2]}! The capital is {b[4]}."
+            g[("j", i)] = f"It's {b[2]}!" + (f" The capital is {b[4]}." if b[4] else "")
     g["oxiri"] = f"{T['oxiri']} {T['oxiri2']}"
     return g
 
@@ -2994,7 +3188,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
         random.shuffle(pal)
     fon = _fon_bayroq(pal[0])
     try:
-        namunalar = random.sample([b[0] for b in BAYROQLAR if b[5] == 1], 4)
+        namunalar = random.sample([b[0] for b in BAYROQLAR if b[5] == 1 and bayroq_bor(b[0])], 4)
         kirish_d = 4.5 if not shorts else 3.6
         nk = int(kirish_d * FPS)
         pop_vaqt = [0.6 + i * 0.45 for i in range(4)]
@@ -3081,6 +3275,17 @@ def bayroq_video_yarat(chiqish, toplam="mashhur", soni=20, taymer=5, til="uz", p
     """diktor: None yoki DIKTORLAR[til] dagi raqam; musiqa_trek: MUSIQALAR raqami yoki None (tasodifiy);
     fon: BAYROQ_FONLARI kaliti yoki None/"tasodifiy" (har 5 savolda boshqa rang)."""
     kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
+
+    def yuk_xabar(i, n):
+        if progress:
+            progress(0, 1, f"Bayroq rasmlari yuklanmoqda {i}/{n}...")
+    if tanlangan:
+        yoq = bayroqlar_yukla(tanlangan, yuk_xabar)
+        if yoq:
+            raise RuntimeError("Bu bayroqlarning rasmini yuklab bo'lmadi — internet kerak (bir marta):\n"
+                               + ", ".join(BAYROQ[k][1] for k in yoq[:15]) + ("..." if len(yoq) > 15 else ""))
+    else:
+        bayroqlar_yukla(None, yuk_xabar)          # internet bo'lmasa — bor bayroqlardan tanlanadi
     savollar = bayroq_savollari(toplam, soni, til, tanlangan)
     if not isinstance(musiqa_trek, int) or not 0 <= musiqa_trek < len(MUSIQALAR):
         musiqa_trek = random.randrange(len(MUSIQALAR))
@@ -4821,6 +5026,8 @@ def oyna():
         if nom in ("tanlov", "b_tanlov"):
             orqaga.pack(side="right", padx=(12, 0))
             root._tanlovlar[nom]()
+            if nom == "b_tanlov" and hasattr(root, "_bayroq_yukla"):
+                root._bayroq_yukla()
             (tanlov_sahifa if nom == "tanlov" else b_tanlov_sahifa).pack(fill="both", expand=True)
             return
         if nom == "bosh":
@@ -5549,6 +5756,8 @@ def oyna():
                             command=lambda: korinish()).pack(side="left", padx=(0, 14), pady=(0, 8))
         hisob = tk.Label(yuqori, text="", font=(SHRIFT, 12, "bold"), fg=KOK, bg=OQ_R)
         hisob.pack(side="right", padx=8)
+        yuk_holat = tk.Label(yuqori, text="", font=(SHRIFT, 9), fg=XIRA_R, bg=OQ_R)
+        yuk_holat.pack(side="right", padx=8)
         # soniyalar (ikkala holatda ham) + ixtiyoriy uchun to'plam va soni
         s_ = ttk.Frame(f0)
         s_.pack(fill="x", pady=(0, 6))
@@ -5665,6 +5874,40 @@ def oyna():
                 q_.pack_forget()
             belgila()
             yangila()
+        # --- yuklanmagan bayroq rasmlari: fonda yuklab, kataklardagi rasmni yangilaymiz
+        yuklanmoqda = [False]
+
+        def rasm_yangila(k):
+            kataklar[k][1].config(image=tk_rasm(bayroq_rasm(k, 84, 52)))
+
+        def yukla_tugadi(xato):
+            yuklanmoqda[0] = False
+            for k in BAYROQ:
+                if BAYROQ[k][6] is None and bayroq_bor(k) and not kataklar[k][1].__dict__.get("_tayyor"):
+                    kataklar[k][1]._tayyor = True
+                    rasm_yangila(k)
+            if xato:
+                yuk_holat.config(text=f"⚠ {len(xato)} ta bayroq rasmi yuklanmadi — internetni tekshiring", fg="#dc2626")
+            else:
+                yuk_holat.config(text="")
+
+        def yukla():
+            if yuklanmoqda[0] or all(bayroq_bor(k) for k in BAYROQ):
+                return
+            yuklanmoqda[0] = True
+            yuk_holat.config(text="⏳ Bayroq rasmlari yuklanmoqda (bir marta)...", fg=XIRA_R)
+
+            def ish():
+                try:
+                    xato = bayroqlar_yukla(None, lambda i, n: keyin(
+                        lambda: yuk_holat.config(text=f"⏳ Bayroq rasmlari yuklanmoqda {i}/{n} (bir marta)...")))
+                except Exception:  # noqa
+                    xato = ["?"]
+                keyin(yukla_tugadi, xato)
+            threading.Thread(target=ish, daemon=True).start()
+        root._bayroq_yukla = yukla
+        for k in BAYROQ:
+            kataklar[k][1]._tayyor = bayroq_bor(k)
         kirit.bind("<KeyRelease>", kirit_ozgardi)
         izla.bind("<KeyRelease>", joyla)
         yoz_kirit()
