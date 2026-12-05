@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Raqamjon — bolalar uchun matematika misollari videosini yaratuvchi
-Windows dasturi (oynali).
+Bilimjon Studio — bolalar uchun bilim videolarini yaratuvchi Windows dasturi (oynali).
+Bo'limlar: Raqamjon (matematika), Bayroqjon (bayroqlar), Raqamjon himoyada (Raqamlar jangi).
 
 Imkoniyatlar:
   * Misollarni o'zingiz yozasiz (har qatorda bittadan: 3+4, 12-5, 6*7, 18:3).
@@ -11,6 +11,7 @@ Imkoniyatlar:
   * Long (16:9) va Shorts (9:16), Full HD 1080p, 60 kadr/soniya.
   * Javob tushuntirishi, rasmli misollar, maqtov so'zlari, "izohda yoz" chaqiruvi.
   * YouTube uchun nom, tavsif, teglar va muqova rasmi (o'zbekcha / inglizcha).
+  * 3.3: dastur nomi «Bilimjon Studio» (bo'limlar nomi o'zgarmadi), yangi belgi.
   * 3.2: Raqamjonga kirishda tanlovlar — format, til, diktor ovozi (10 ta, eshitib tanlash),
     30 ta fon musiqasi (dastur o'zi yaratadi), mayin pastel fon ranglari (7 xil).
   * «Raqamjon himoyada»: Raqamlar jangi — askarlar misolni yechib maxluqlarni yengadi (5 daraja).
@@ -36,8 +37,8 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-DASTUR_NOMI = "Raqamjon"
-VERSIYA = "3.2"
+DASTUR_NOMI = "Bilimjon Studio"
+VERSIYA = "3.3"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1347,9 +1348,9 @@ def _jang_musiqasi():
 
 # ------------------------------------------------------------ musiqa kutubxonasi (30 ta kuy)
 # Hamma kuylar shu dasturning o'zida, sinus tonlardan yaratiladi: hech qanday begona fayl, namuna
-# yoki yozuv ishlatilmaydi. Litsenziya: Raqamjon o'zi yaratgan original musiqa — videolaringizda
+# yoki yozuv ishlatilmaydi. Litsenziya: Bilimjon Studio o'zi yaratgan original musiqa — videolaringizda
 # (YouTube ham) erkin ishlatasiz, Content ID da da'vo bo'lmaydi.
-MUSIQA_LITSENZIYA = "Raqamjon ichida yaratilgan original kuy — erkin foydalanish (mualliflik muammosi yo'q)"
+MUSIQA_LITSENZIYA = "Bilimjon Studio ichida yaratilgan original kuy — erkin foydalanish (mualliflik muammosi yo'q)"
 KESH_PAPKA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "raqamjon_kesh")
 
 # tembrlar: (garmonikalar [(ko'paytma, kuch)], hujum, so'nish, vibrato)
@@ -4363,7 +4364,7 @@ def yangilanish_ornat():
 
 
 # =================================================================== BELGI (IKONKA)
-IKONKA_NOMI = "raqamjon_v1.ico"
+IKONKA_NOMI = "bilimjon_studio_v1.ico"
 
 
 def ikonka_rasm(px=256):
@@ -4391,19 +4392,47 @@ def ikonka_rasm(px=256):
     return img.resize((px, px), Image.LANCZOS)
 
 
+def dastur_ikonka_rasm(px=256):
+    """Bilimjon Studio belgisi: ko'k-binafsha fon, oq ekranda to'q sariq "play" va sariq yulduzcha.
+    (Raqamjon bo'limi o'z belgisi — ikonka_rasm — bilan qoladi.)"""
+    K = 4
+    s = px * K
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    fon = Image.new("RGB", (s, s))
+    g = ImageDraw.Draw(fon)
+    a, b = (79, 70, 229), (219, 39, 119)
+    for y in range(s):
+        t = y / s
+        g.line([(0, y), (s, y)], fill=tuple(int(a[k] * (1 - t) + b[k] * t) for k in range(3)))
+    niqob = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(niqob).rounded_rectangle([s * .04, s * .04, s * .96, s * .96], radius=s * .24, fill=255)
+    img.paste(fon, (0, 0), niqob)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([s * .13, s * .28, s * .87, s * .78], radius=s * .1, fill=(255, 255, 255))
+    d.polygon([(s * .41, s * .39), (s * .41, s * .67), (s * .65, s * .53)], fill=(249, 115, 22))
+    d.rectangle([s * .4, s * .78, s * .6, s * .84], fill=(255, 255, 255))
+    d.rounded_rectangle([s * .28, s * .83, s * .72, s * .88], radius=s * .02, fill=(255, 255, 255))
+    cx, cy, r = s * .8, s * .2, s * .14
+    nuqta = [(cx + (r if i % 2 == 0 else r * .45) * math.cos(-math.pi / 2 + i * math.pi / 5),
+              cy + (r if i % 2 == 0 else r * .45) * math.sin(-math.pi / 2 + i * math.pi / 5))
+             for i in range(10)]
+    d.polygon(nuqta, fill=(250, 204, 21), outline=(217, 119, 6), width=int(s * .015))
+    return img.resize((px, px), Image.LANCZOS)
+
+
 def ikonka_yoli():
     """Belgi faylini (.ico) dastur yonida yaratadi (yo'q bo'lsa) va yo'lini qaytaradi."""
     yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), IKONKA_NOMI)
     if not os.path.isfile(yol):
-        ikonka_rasm(256).save(yol, sizes=[(16, 16), (24, 24), (32, 32), (48, 48),
+        dastur_ikonka_rasm(256).save(yol, sizes=[(16, 16), (24, 24), (32, 32), (48, 48),
                                           (64, 64), (128, 128), (256, 256)])
     return yol
 
 
 def ish_stoli_yorligi():
     """
-    Windows ish stolida "Raqamjon" yorlig'ini yangi belgi bilan yaratadi
-    va eski "Matematika Video" yorlig'ini o'chiradi.
+    Windows ish stolida "Bilimjon Studio" yorlig'ini yangi belgi bilan yaratadi
+    va eski "Matematika Video" / "Raqamjon" yorliqlarini o'chiradi.
     """
     if os.name != "nt":
         return False
@@ -4417,13 +4446,14 @@ def ish_stoli_yorligi():
     q = lambda x: x.replace("'", "''")  # PowerShell uchun
     ps = (
         "$d=[Environment]::GetFolderPath('Desktop');"
-        "$old=Join-Path $d 'Matematika Video.lnk'; if(Test-Path $old){Remove-Item $old -Force};"
-        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Raqamjon.lnk'));"
+        "foreach($n in @('Matematika Video.lnk','Raqamjon.lnk')){$old=Join-Path $d $n;"
+        "if(Test-Path $old){Remove-Item $old -Force}};"
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Bilimjon Studio.lnk'));"
         f"$s.TargetPath='{q(pyw)}';"
         f"$s.Arguments='\"{q(skript)}\"';"
         f"$s.WorkingDirectory='{q(os.path.dirname(skript))}';"
         f"$s.IconLocation='{q(ico)},0';"
-        "$s.Description='Raqamjon - bolalar uchun matematika videolari';"
+        "$s.Description='Bilimjon Studio - bolalar uchun bilim videolari';"
         "$s.Save()"
     )
     import base64
@@ -4441,7 +4471,7 @@ def oyna():
 
     s = sozlama_oqi()
     root = tk.Tk()
-    root.title(f"{DASTUR_NOMI} {VERSIYA} — bolalar uchun matematika videolari")
+    root.title(f"{DASTUR_NOMI} {VERSIYA} — bolalar uchun bilim videolari")
     balandlik = min(940, root.winfo_screenheight() - 80)
     root.geometry(f"{min(1080, root.winfo_screenwidth() - 40)}x{balandlik}")
     root.minsize(700, 640)
@@ -4455,7 +4485,7 @@ def oyna():
             root.iconbitmap(ikonka_yoli())
         else:
             from PIL import ImageTk
-            root._belgi = ImageTk.PhotoImage(ikonka_rasm(64))
+            root._belgi = ImageTk.PhotoImage(dastur_ikonka_rasm(64))
             root.iconphoto(True, root._belgi)
     except Exception:  # noqa
         pass
@@ -4556,7 +4586,7 @@ def oyna():
     ichki = tk.Frame(sarlavha_q, bg=OQ_R)
     ichki.pack(fill="x", padx=22, pady=12)
     orqaga = ttk.Button(ichki, text="←  Bosh sahifa", style="Sarlavha.TButton")
-    tk.Label(ichki, image=tk_rasm(ikonka_rasm(46)), bg=OQ_R).pack(side="left")
+    tk.Label(ichki, image=tk_rasm(dastur_ikonka_rasm(46)), bg=OQ_R).pack(side="left")
     nq = tk.Frame(ichki, bg=OQ_R)
     nq.pack(side="left", padx=12)
     nq1 = tk.Frame(nq, bg=OQ_R)
@@ -4564,7 +4594,7 @@ def oyna():
     tk.Label(nq1, text=DASTUR_NOMI, font=(SHRIFT, 20, "bold"), fg=KOK, bg=OQ_R).pack(side="left")
     tk.Label(nq1, text=f" v{VERSIYA} ", font=(SHRIFT, 9, "bold"), fg="#4f46e5", bg="#eef2ff").pack(
         side="left", padx=8, pady=(6, 0))
-    tk.Label(nq, text="Bolalar uchun matematika videolari", font=(SHRIFT, 10), fg=XIRA_R,
+    tk.Label(nq, text="Bolalar uchun bilim videolari: matematika, bayroqlar va boshqalar", font=(SHRIFT, 10), fg=XIRA_R,
              bg=OQ_R).pack(anchor="w")
     yang_tugma = ttk.Button(ichki, text="🔄  Yangilanishni tekshirish", style="Sarlavha.TButton")
     yang_tugma.pack(side="right")
@@ -5160,7 +5190,7 @@ def oyna():
         ttk.Radiobutton(r_, text=f"{n_ + 1}. {mz[0]}", value=n_, variable=musiqa_trek, style="Ovoz.TRadiobutton",
                         command=lambda: xulosa_yangila()).pack(side="left", padx=(8, 4))
         ttk.Label(r_, text=mz[1], style="Izoh.TLabel").pack(side="left")
-    ttk.Label(m_ichki, text="🎵 Hamma 30 kuyni Raqamjon o'zi yaratadi (begona musiqa yo'q) — YouTube'da "
+    ttk.Label(m_ichki, text="🎵 Hamma 30 kuyni dastur o'zi yaratadi (begona musiqa yo'q) — YouTube'da "
                             "mualliflik da'vosi bo'lmaydi. Birinchi eshitishda 1–2 soniya tayyorlanadi.",
               style="Izoh.TLabel", wraplength=820, justify="left").grid(row=12, column=0, columnspan=3,
                                                                         sticky="w", pady=(12, 0))

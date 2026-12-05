@@ -1,4 +1,7 @@
-# Raqamjon — loyiha xotirasi (Claude uchun)
+# Bilimjon Studio (avval «Raqamjon») — loyiha xotirasi (Claude uchun)
+
+- 3.3 dan dastur nomi **Bilimjon Studio** (`DASTUR_NOMI`). «Raqamjon» endi faqat 1-bo'lim va qahramon nomi.
+  Dastur belgisi `dastur_ikonka_rasm` (`bilimjon_studio_v1.ico`), Raqamjon bo'limi belgisi `ikonka_rasm`.
 
 ## Muloqot
 - Foydalanuvchi bilan **doim o'zbek tilida** gaplash (sodda, qisqa). U dasturchi emas:
@@ -107,6 +110,9 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 - 2.9 (PR #1): new bright thumbnail (sun rays, 3D problem, surprised Raqamjon, "YECHA OLASANMI?").
 - 3.0 (PR #2): quiz-style thumbnail — pink frame, blue rays, yellow 3D title, A/B/C answers.
 - 3.1 (PR #3): "Raqamjon himoyada" / Raqamlar jangi defense mode (series number "RAQAMLAR JANGI #N").
+- 3.3: app renamed to "Bilimjon Studio" (user: section and app both named Raqamjon was confusing). New app icon
+  `dastur_ikonka_rasm`; desktop shortcut becomes `Bilimjon Studio.lnk` (old `Raqamjon.lnk` removed). Folder/file names
+  (`MatematikaVideo.py`, `raqamjon_kesh`, settings json) intentionally unchanged so updates keep working.
 - 3.2 (PR #4): Raqamjon setup wizard; 7 pastel backgrounds (`FON_MAVZULARI`); 10 narrator voices via edge-tts
   (Uzbek has only 2 real Microsoft voices, Madina/Sardor — the other uz voices are pitch/rate variants;
   English has 10 distinct voices); 30 synthesized music tracks (`MUSIQALAR`); music ducks under the narrator.

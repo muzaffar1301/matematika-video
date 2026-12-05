@@ -1,12 +1,14 @@
-# Raqamjon — yangilanishlar rejasi
+# Bilimjon Studio — yangilanishlar rejasi
 
-## Hozirgi versiya: 3.2
+## Hozirgi versiya: 3.3
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 3.3: dastur nomi «Bilimjon Studio» bo'ldi (bo'limlar: Raqamjon, Bayroqjon, Raqamjon himoyada — o'zgarmadi),
+  yangi dastur belgisi (play + yulduzcha), ish stolidagi yorliq «Bilimjon Studio» ga almashadi
 - 3.2: Raqamjonga kirishda tanlovlar oynasi (5 qadam): format, til, diktor ovozi (Microsoft Edge neyron ovozlari,
   `edge-tts` birinchi ishlatilganda `raqamjon_kesh/kutubxona` ga o'rnatiladi; uz: Madina/Sardor + balandlik/tezlik
   variantlari = 5 qiz + 5 o'g'il; en: 10 ta alohida ovoz), 30 ta fon musiqasi (dastur ichida sintez, `MUSIQALAR`,
