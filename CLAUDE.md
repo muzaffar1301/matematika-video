@@ -24,7 +24,8 @@
 - GUI: fon oqimlari oynaga faqat `navbat` (queue.Queue) + `keyin()` orqali xabar beradi
   (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1 "Raqamjon", 2 "Bayroqjon" (BAYROQNI TOP bo'limi: `BAYROQLAR`, `bayroq_video_yarat`),
   3 "Raqamjon himoyada" (RAQAMLAR JANGI bo'limi: `himoya_video_yarat`, `_HSahna`, `askar_sprayt`, `maxluq_sprayt`;
-  5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi). Bayroqlar PIL bilan kodda chiziladi (gerbli murakkab bayroqlar qo'shilmaydi).
+  5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi). Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
+  (jamoat mulki) — dastur `bayroqlar_yukla()` bilan bir marta yuklaydi (`BAYROQLAR_YUKLANADI`).
 - Raqamjon va Bayroqjonga kirishda tanlovlar oynasi (`tanlov_qur()`, sahifalar `tanlov` va `b_tanlov`, 5 qadam: format, til, diktor, musiqa, fon).
   Diktor: `DIKTORLAR`, `tts_fayllar` (edge-tts, `raqamjon_kesh/kutubxona` ga pip bilan o'rnatiladi, internet kerak).
   Musiqa: `MUSIQALAR` (30 ta, `musiqa_trek(n)` sintez qiladi). Fon: `FON_MAVZULARI`, `mavzu_tanla()`.
@@ -39,7 +40,7 @@ Foydalanuvchi kompyuterida dastur ichidagi 🔄 tugmasi
 3. `python3 -m py_compile MatematikaVideo.py` — sintaksis xatosi bo'lsa yangilanish o'rnatilmaydi.
 4. Commit va `main` ga push. GitHub raw keshi tufayli ~5 daqiqadan keyin 🔄 ishlaydi.
 - Faqat `MatematikaVideo.py` yangilanadi: yangi fayl kerak bo'lsa, uni kod ichidan yaratadigan qil
-  (masalan ikonka `raqamjon_v1.ico`, `misollar_bazasi.txt`).
+  (masalan ikonka `raqamjon_v1.ico`, `misollar_bazasi.txt`). Istisno: `bayroqlar/*.png` — dastur o'zi main'dan yuklaydi.
 - `REJA.md` ni ham yangilab bor.
 
 ## Sinash (Linux, oynasiz)
@@ -78,20 +79,29 @@ Everything needed to continue lives in this repo. Connect `muzaffar1301/matemati
   github.com/hampusborgos/country-flags) are downloaded once by `bayroqlar_yukla()` from raw.githubusercontent main
   into `raqamjon_kesh/bayroqlar`. flagcdn/wikimedia are blocked from the cloud sandbox; GitHub raw is not.
 
-## Architecture (MatematikaVideo.py, ~5,650 lines, sections marked `# ==== NAME`)
-- VIDEO (line ~42): theme/fonts, problem parsing (`misolni_tahlil`), problem bank (`baza_yarat`,
-  `tasodifiy_royxat`), frame drawing, audio synthesis (sine-tone music `musiqa_trek(n)`, SFX), TTS
-  (`DIKTORLAR`, `tts_fayllar` via edge-tts installed by pip into `raqamjon_kesh/kutubxona`), thumbnails,
-  `video_yarat` (Pillow frames -> raw RGB -> ffmpeg libx264 crf18, 60 fps, AAC).
-- BAYROQNI TOP (~2058): "Bayroqjon" flag quiz — `BAYROQLAR` (62 flags drawn in code), `bayroq_video_yarat`.
-- RAQAMJON HIMOYADA (~2987): "Raqamlar jangi" lane-defense style math video — `himoya_video_yarat`, `_HSahna`,
+## Architecture (MatematikaVideo.py, ~6,280 lines, sections marked `# ==== NAME`; line numbers as of 3.4)
+- VIDEO (~43): theme/fonts, problem parsing (`misolni_tahlil`), problem bank (`baza_yarat`,
+  `tasodifiy_royxat`), frame drawing, backgrounds `FON_MAVZULARI`, audio synthesis (sine-tone music `musiqa_trek(n)`,
+  30 tracks `MUSIQALAR`, SFX), TTS (`DIKTORLAR`, `tts_fayllar` via edge-tts installed by pip into
+  `raqamjon_kesh/kutubxona`), thumbnails, `video_yarat` (Pillow frames -> raw RGB -> ffmpeg libx264 crf18, 60 fps, AAC).
+- BAYROQNI TOP (~2059): "Bayroqjon" flag quiz — `BAYROQLAR` (62 drawn) + `BAYROQLAR_YUKLANADI` (133 downloaded),
+  tuple = (code, uz name, en name, uz capital, en capital, difficulty 1-3, draw fn or None, aspect, group).
+  `bayroq_rasm`, `bayroq_bor`, `bayroqlar_yukla`, `bayroq_tartibi` (alphabetical numbering used in the picker),
+  `raqamlarni_oqi` ("1, 5, 12-20"), `bayroq_savollari(..., tanlangan)`, `_bayroq_gaplari` (narrator),
+  `BAYROQ_FONLARI` (6 vivid backgrounds), `bayroq_video_yarat(..., diktor, musiqa_trek, fon, tanlangan)`.
+- RAQAMJON HIMOYADA (~3326): "Raqamlar jangi" lane-defense style math video — `himoya_video_yarat`, `_HSahna`,
   `askar_sprayt`, `maxluq_sprayt`; 5 levels, BOSS at the end, 6 original heroes, "Xatojon" monsters.
-- GPT (~4274): optional OpenAI problem generation (`gpt_misollar`, gpt-4o-mini).
-- YANGILANISH (~4322): self-updater (reads `versiya.json` + `MatematikaVideo.py` from raw.githubusercontent main).
-- BELGI (~4365): app icon `raqamjon_v1.ico` + desktop shortcut.
-- OYNA (~4437): Tkinter GUI. Home page: 1 Raqamjon, 2 Bayroqjon, 3 Raqamjon himoyada. Raqamjon opens the
-  5-step setup wizard `tanlov_sahifa` (format, language, narrator, music, background).
-- KIRISH (~5638): CLI entry point.
+- GPT (~4613): optional OpenAI problem generation (`gpt_misollar`, gpt-4o-mini).
+- YANGILANISH (~4661): self-updater (`YANGILANISH_MANZIL` = raw.githubusercontent main; `_yuklab_ol(nom)` also
+  used for flag PNGs).
+- BELGI (~4704): app icon `dastur_ikonka_rasm` (`bilimjon_studio_v1.ico`), Raqamjon icon `ikonka_rasm`, desktop shortcut.
+- OYNA (~4805): Tkinter GUI. Home page: 1 Raqamjon, 2 Bayroqjon, 3 Raqamjon himoyada. Raqamjon and Bayroqjon open
+  a step wizard built by `tanlov_qur(sahifa, vars, fon_tanlovlari, ..., bosh_qadam=None, til_formatda=False)`:
+  Raqamjon (page `tanlov`): format, language, narrator, music, background.
+  Bayroqjon (page `b_tanlov`): 1 flags (`bayroq_tanlash_qur`: random count/collection or own picks + seconds),
+  2 language+format, 3 narrator, 4 music, 5 background. Settings keys `b_*` saved by `saqla()`.
+- KIRISH (~6266): CLI entry point.
+- `hujjatlar/asboblar/bayroq_svg_png.js`: how the 133 flag PNGs were rendered (Playwright/Chromium).
 
 ## Run / test (Linux cloud container)
 ```
@@ -125,6 +135,8 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   Pages `tanlov` / `b_tanlov`; backgrounds `BAYROQ_FONLARI`; narrator lines `_bayroq_gaplari`.
 
 ## Known issues (not fixed yet)
+- Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
+  Nepal (non-rectangular) shows a frame around its transparent area.
 - OpenAI API key is stored in plaintext in `~/.matematika_video.json`.
 - Updater downloads and runs code from GitHub without a signature/hash check (only `compile()` + sanity strings).
 - `misolni_tahlil` uses `eval`; division by zero (e.g. `9:0`) raises `ZeroDivisionError`, not the
