@@ -24,7 +24,8 @@
 - GUI: fon oqimlari oynaga faqat `navbat` (queue.Queue) + `keyin()` orqali xabar beradi
   (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1 "Raqamjon", 2 "Bayroqjon" (BAYROQNI TOP bo'limi: `BAYROQLAR`, `bayroq_video_yarat`),
   3 "Raqamjon himoyada" (RAQAMLAR JANGI bo'limi: `himoya_video_yarat`, `_HSahna`, `askar_sprayt`, `maxluq_sprayt`;
-  5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi). Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
+  5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi),
+  4 "Ritmjon" (3.5, «Zarbda ayt!» ritm o'yini: `ritm_video_yarat`, `RITMLAR` 10 zarbli kuy, sahifalar `ritm` / `r_tanlov`). Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
   (jamoat mulki) — dastur `bayroqlar_yukla()` bilan bir marta yuklaydi (`BAYROQLAR_YUKLANADI`).
 - Raqamjon va Bayroqjonga kirishda tanlovlar oynasi (`tanlov_qur()`, sahifalar `tanlov` va `b_tanlov`, 5 qadam: format, til, diktor, musiqa, fon).
   Diktor: `DIKTORLAR`, `tts_fayllar` (edge-tts, `raqamjon_kesh/kutubxona` ga pip bilan o'rnatiladi, internet kerak).
@@ -100,7 +101,13 @@ Everything needed to continue lives in this repo. Connect `muzaffar1301/matemati
   Raqamjon (page `tanlov`): format, language, narrator, music, background.
   Bayroqjon (page `b_tanlov`): 1 flags (`bayroq_tanlash_qur`: random count/collection or own picks + seconds),
   2 language+format, 3 narrator, 4 music, 5 background. Settings keys `b_*` saved by `saqla()`.
-- KIRISH (~6266): CLI entry point.
+- RITMJON (3.5, before GPT): "Say it on the beat" rhythm game. 8 cells (Long 4x2, Shorts 2x4); one cell lights
+  per beat (2 beats per cell for flags/math), kid says it aloud. 5 levels: tempo x1.0..x1.25 (`_R_LEVEL_TEZ`),
+  distinct items 2..8 (`_R_XIL`), from level 3 labels appear only after the cell lights. Topics `RITM_MAVZULARI`:
+  bayroq / raqam (count dots 1-10) / misol. Timeline is built in bars (`_r_reja`), audio is assembled bar by bar from
+  `ritm_trek(n, bpm)` (10 synthesized beat tracks `RITMLAR`) so frames stay on the beat (`_r_ovoz_yoz`).
+  GUI: home card 4, wizard `r_tanlov` via `tanlov_qur(..., kuylar=, kuy_namuna=, kuy_izoh=)`, page `ritm`, settings `r_*`.
+- KIRISH (end of file): CLI entry point.
 - `hujjatlar/asboblar/bayroq_svg_png.js`: how the 133 flag PNGs were rendered (Playwright/Chromium).
 
 ## Run / test (Linux cloud container)
@@ -133,6 +140,9 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   capitals left empty on purpose). Wizard GUI refactored into `tanlov_qur(...)` with optional `bosh_qadam` (flag picker:
   numbers like "1, 5, 12-20", click, select-all, random + seconds) and `til_formatda` (language+format in one step).
   Pages `tanlov` / `b_tanlov`; backgrounds `BAYROQ_FONLARI`; narrator lines `_bayroq_gaplari`.
+
+- 3.5: "Ritmjon" section (user named it; modeled on the generic "say the word on beat" trend — no third-party assets).
+  Topics: flags, counting, math. Letter/word topic planned later (needs code-drawn pictures).
 
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
