@@ -38,7 +38,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "3.5"
+VERSIYA = "3.6"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -5459,6 +5459,98 @@ def ritm_video_yarat(chiqish, mavzu="bayroq", raund=2, til="uz", progress=None, 
     return natija
 
 
+# =================================================================== PAPKA
+# 3.6: tayyor videolar Ish stolidagi «Bilimjon Studio videolari» papkasiga joylanadi.
+# Har bir video o'z papkasida: video.mp4, muqova.jpg, youtube_matni.txt (nomi, tavsif, teglar).
+VIDEOLAR_PAPKASI = "Bilimjon Studio videolari"
+
+
+def ish_stoli():
+    """Ish stoli (Desktop) papkasi. Windows'da OneDrive'ga ko'chirilgan bo'lsa ham to'g'ri topadi."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf) == 0 and os.path.isdir(buf.value):
+                return buf.value
+        except Exception:  # noqa
+            pass
+    for d in (os.path.join(os.path.expanduser("~"), "Desktop"),
+              os.path.join(os.path.expanduser("~"), "Рабочий стол")):
+        if os.path.isdir(d):
+            return d
+    return os.path.expanduser("~")
+
+
+def videolar_papkasi():
+    """Asosiy papka: Ish stoli / Bilimjon Studio videolari (yo'q bo'lsa yaratadi)."""
+    p = os.path.join(ish_stoli(), VIDEOLAR_PAPKASI)
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def vaqtincha_chiqish(fayl_nomi):
+    """Video yaratilayotganda vaqtincha joy (asosiy papka ichida, keyin har video o'z papkasiga ko'chadi)."""
+    import time
+    p = os.path.join(videolar_papkasi(), f".tayyorlanmoqda_{int(time.time() * 1000)}")
+    os.makedirs(p, exist_ok=True)
+    return os.path.join(p, fayl_nomi)
+
+
+def _papka_nomi_toza(s):
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", s).strip(" .")
+    return s or "video"
+
+
+def papkalarga_joyla(natija, bolim, qoshimcha=""):
+    """
+    video_yarat/bayroq_video_yarat/... natijasini asosiy papkaga joylaydi:
+    har bir video uchun «2026-12-06 15-30 Bayroqjon Long» kabi papka, ichida
+    video.mp4, muqova.jpg va youtube_matni.txt. natija dagi 'yol', 'muqova' yangilanadi, 'papka' qo'shiladi.
+    """
+    import time
+    if not natija:
+        return natija
+    asosiy = videolar_papkasi()
+    sana = time.strftime("%Y-%m-%d %H-%M")
+    eski_papkalar = set()
+    for n in natija:
+        turi = "Shorts" if n.get("turi") == "shorts" else "Long"
+        if n.get("qism"):
+            turi += f" {n['qism']}-qism"
+        nom = _papka_nomi_toza(" ".join(x for x in (sana, bolim, qoshimcha, turi) if x))
+        papka, k = os.path.join(asosiy, nom), 2
+        while os.path.exists(papka):
+            papka, k = os.path.join(asosiy, f"{nom} ({k})"), k + 1
+        os.makedirs(papka)
+        eski_papkalar.add(os.path.dirname(os.path.abspath(n["yol"])))
+        video = os.path.join(papka, "video.mp4")
+        shutil.move(n["yol"], video)
+        n["yol"] = video
+        if n.get("muqova") and os.path.isfile(n["muqova"]):
+            muq = os.path.join(papka, "muqova" + (os.path.splitext(n["muqova"])[1] or ".jpg"))
+            shutil.move(n["muqova"], muq)
+            n["muqova"] = muq
+        yt = n.get("youtube") or {}
+        with open(os.path.join(papka, "youtube_matni.txt"), "w", encoding="utf-8") as f:
+            f.write("NOMI:\n" + yt.get("nomi", "") + "\n\n")
+            f.write("TAVSIF:\n" + yt.get("tavsif", "") + "\n\n")
+            f.write("TEGLAR:\n" + yt.get("teglar", "") + "\n")
+        n["papka"] = papka
+    # vaqtincha papkani tozalash (umumiy _youtube.txt endi kerak emas)
+    for p in eski_papkalar:
+        if os.path.basename(p).startswith(".tayyorlanmoqda_"):
+            shutil.rmtree(p, ignore_errors=True)
+    return natija
+
+
+def vaqtincha_tozala(yol):
+    """Xato bo'lsa yarim tayyor vaqtincha papkani o'chiradi."""
+    p = os.path.dirname(os.path.abspath(yol))
+    if os.path.basename(p).startswith(".tayyorlanmoqda_"):
+        shutil.rmtree(p, ignore_errors=True)
+
+
 # =================================================================== GPT
 SOZLAMA_FAYL = os.path.join(os.path.expanduser("~"), ".matematika_video.json")
 
@@ -6590,10 +6682,10 @@ def oyna():
             soni_, t_ = int(b_soni.get()), float(b_vaqt.get())
         except (ValueError, tk.TclError):
             messagebox.showerror("Xato", "Son noto'g'ri kiritilgan."); return
-        yol = filedialog.asksaveasfilename(title="Videoni saqlash", defaultextension=".mp4",
-                                           initialfile="bayroqni_top.mp4", filetypes=[("MP4 video", "*.mp4")])
-        if not yol:
-            return
+        try:
+            yol = vaqtincha_chiqish("bayroqni_top.mp4")
+        except OSError as e:
+            messagebox.showerror("Xato", f"Ish stolida papka yaratib bo'lmadi:\n{e}"); return
         saqla()
         b_tugma.state(["disabled"]); yarat_tugma.state(["disabled"])
         mus = 0.36 * b_musiqa_kuch.get() / 100 if b_musiqa_bor.get() else 0.0
@@ -6611,8 +6703,9 @@ def oyna():
                                             diktor=b_diktor.get() if b_diktor_bor.get() else None,
                                             musiqa_trek=b_musiqa_trek.get(), fon=b_fon.get(),
                                             tanlangan=list(b_tanlangan) if b_tanlash.get() == "ozim" else None)
-                keyin(b_tayyor, natija, None)
+                keyin(b_tayyor, papkalarga_joyla(natija, "Bayroqjon"), None)
             except Exception as e:  # noqa
+                vaqtincha_tozala(yol)
                 keyin(b_tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
@@ -6913,10 +7006,10 @@ def oyna():
             soni_, t_, ser_ = int(h_soni.get()), float(h_vaqt.get()), int(h_seriya.get())
         except (ValueError, tk.TclError):
             messagebox.showerror("Xato", "Son noto'g'ri kiritilgan."); return
-        yol = filedialog.asksaveasfilename(title="Videoni saqlash", defaultextension=".mp4",
-                                           initialfile=f"raqamlar_jangi_{ser_}.mp4", filetypes=[("MP4 video", "*.mp4")])
-        if not yol:
-            return
+        try:
+            yol = vaqtincha_chiqish(f"raqamlar_jangi_{ser_}.mp4")
+        except OSError as e:
+            messagebox.showerror("Xato", f"Ish stolida papka yaratib bo'lmadi:\n{e}"); return
         saqla()
         for t__ in (h_tugma, b_tugma, yarat_tugma):
             t__.state(["disabled"])
@@ -6930,8 +7023,9 @@ def oyna():
             try:
                 natija = himoya_video_yarat(yol, soni_, t_, h_til.get(), prog, kanal_nomi.get(), kanal_user.get(),
                                             rasm_yoli.get(), mus, h_fmt.get(), h_qiyin.get(), ser_)
-                keyin(h_tayyor, natija, None)
+                keyin(h_tayyor, papkalarga_joyla(natija, "Raqamlar jangi", f"#{ser_}"), None)
             except Exception as e:  # noqa
+                vaqtincha_tozala(yol)
                 keyin(h_tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
@@ -6989,10 +7083,10 @@ def oyna():
     r_holat.pack(fill="x", pady=(6, 0))
 
     def ritm_yaratish():
-        yol = filedialog.asksaveasfilename(title="Videoni saqlash", defaultextension=".mp4",
-                                           initialfile=f"ritmjon_{r_mavzu.get()}.mp4", filetypes=[("MP4 video", "*.mp4")])
-        if not yol:
-            return
+        try:
+            yol = vaqtincha_chiqish(f"ritmjon_{r_mavzu.get()}.mp4")
+        except OSError as e:
+            messagebox.showerror("Xato", f"Ish stolida papka yaratib bo'lmadi:\n{e}"); return
         saqla()
         for t__ in (r_tugma, b_tugma, yarat_tugma, h_tugma):
             t__.state(["disabled"])
@@ -7007,8 +7101,9 @@ def oyna():
                                           kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), mus, r_fmt.get(),
                                           diktor=r_diktor.get() if r_diktor_bor.get() else None,
                                           musiqa_trek=r_musiqa_trek.get(), fon=r_fon.get())
-                keyin(r_tayyor, natija, None)
+                keyin(r_tayyor, papkalarga_joyla(natija, "Ritmjon"), None)
             except Exception as e:  # noqa
+                vaqtincha_tozala(yol)
                 keyin(r_tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
@@ -7162,11 +7257,10 @@ def oyna():
             t = float(vaqt.get())
         except (ValueError, tk.TclError) as e:
             messagebox.showerror("Xato", str(e)); return
-        yol = filedialog.asksaveasfilename(
-            title="Videoni saqlash", defaultextension=".mp4", initialfile="matematika.mp4",
-            filetypes=[("MP4 video", "*.mp4")])
-        if not yol:
-            return
+        try:
+            yol = vaqtincha_chiqish("matematika.mp4")
+        except OSError as e:
+            messagebox.showerror("Xato", f"Ish stolida papka yaratib bo'lmadi:\n{e}"); return
         saqla(); band(True)
         jarayon.config(maximum=len(royxat), value=0)
         # 50% balandlik = 0.18 (taymer ovozlarini bosib ketmaydi)
@@ -7185,8 +7279,9 @@ def oyna():
             try:
                 natija = video_yarat(royxat, yol, t, sarlavha.get().strip() or None, til.get(), prog,
                                    **kanal)
-                keyin(tayyor, natija, None)
+                keyin(tayyor, papkalarga_joyla(natija, "Raqamjon"), None)
             except Exception as e:  # noqa
+                vaqtincha_tozala(yol)
                 keyin(tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
@@ -7218,7 +7313,8 @@ def oyna():
             f = ttk.Frame(nb, padding=10)
             nb.add(f, text=sarl)
             f.columnconfigure(0, weight=1)
-            ttk.Label(f, text=f"Video: {os.path.basename(n['yol'])}   ({n['davom']:.0f} soniya)",
+            ttk.Label(f, text=f"Papka: {os.path.basename(n.get('papka') or os.path.dirname(n['yol']))}"
+                              f"   ({n['davom']:.0f} soniya)",
                       foreground="#64748b").grid(row=0, column=0, columnspan=2, sticky="w")
 
             ttk.Label(f, text="Nomi:").grid(row=1, column=0, sticky="w", pady=(8, 2))
@@ -7251,8 +7347,13 @@ def oyna():
                        command=lambda y=n["muqova"]: och(y)).pack(side="left", padx=6)
             ttk.Button(tq_, text="📂 Papkani ochish",
                        command=lambda y=n["yol"]: och(os.path.dirname(os.path.abspath(y)))).pack(side="left")
-        ttk.Label(o, text="Bu matnlar video yonidagi «..._youtube.txt» fayliga ham saqlandi.",
-                  foreground="#64748b").pack(anchor="w", padx=12, pady=8)
+        pastki = ttk.Frame(o)
+        pastki.pack(fill="x", padx=12, pady=8)
+        ttk.Label(pastki, text=f"Hammasi Ish stolidagi «{VIDEOLAR_PAPKASI}» papkasida: har video o'z papkasida\n"
+                               "(video.mp4, muqova.jpg, youtube_matni.txt).",
+                  foreground="#64748b").pack(side="left")
+        ttk.Button(pastki, text="📁 Asosiy papkani ochish",
+                   command=lambda: och(videolar_papkasi())).pack(side="right")
 
     def tayyor(natija, xato):
         band(False)
