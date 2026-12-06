@@ -1,12 +1,13 @@
 # Bilimjon Studio — yangilanishlar rejasi
 
-## Hozirgi versiya: 3.5
+## Hozirgi versiya: 3.6
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 3.6: Tayyor videolar Ish stolidagi **«Bilimjon Studio videolari»** papkasiga avtomatik saqlanadi; har video o'z papkasida (`video.mp4`, `muqova.jpg`, `youtube_matni.txt`).
 - 3.5: **Ritmjon** — «Zarbda ayt!» ritm o'yini (bosh sahifada 4-bo'lim). 8 ta katak (Long 4×2, Shorts 2×4), har zarbda
   bitta katak yonadi; 5 LEVEL (tezlik ×1.0…×1.25, har xil rasmlar soni 2→8, 3-leveldan javob keyin chiqadi).
   Mavzular: bayroqlar, sanash 1–10, misollar. 10 ta zarbli kuy (`RITMLAR`, `ritm_trek(n, bpm)`) — kodda sintez.

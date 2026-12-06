@@ -143,6 +143,7 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 
 - 3.5: "Ritmjon" section (user named it; modeled on the generic "say the word on beat" trend — no third-party assets).
   Topics: flags, counting, math. Letter/word topic planned later (needs code-drawn pictures).
+- 3.6: no save dialog any more — section PAPKA (`papkalarga_joyla`, `vaqtincha_chiqish`, `ish_stoli` via SHGetFolderPathW so OneDrive Desktop works): each rendered video goes to Desktop/«Bilimjon Studio videolari»/«<date time> <section> <Long|Shorts>»/ with `video.mp4`, `muqova.jpg`, `youtube_matni.txt`. Rendering happens in a hidden `.tayyorlanmoqda_*` staging folder first.
 
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
