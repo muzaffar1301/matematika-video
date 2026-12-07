@@ -78,3 +78,7 @@
 ## Ochiq takliflar (hali tasdiqlanmagan)
 - "Javobingni izohda yoz!" → "Javobni ovoz chiqarib ayt!"
   (YouTube'da "Made for kids" videolarda izohlar o'chiq bo'ladi)
+
+## «Kubjon» — 3D kubik + misol Shorts (beta qoralama)
+- Qoralama: `hujjatlar/qoralamalar/kubjon_bolimi_qoralama.py` (dasturga hali ulanmagan).
+- Keyingi qadam: foydalanuvchi fikri, so'ng bosh sahifaga 5-bo'lim + tanlovlar oynasi.
