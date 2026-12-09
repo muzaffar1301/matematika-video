@@ -19,6 +19,7 @@ Imkoniyatlar:
 Kerakli kutubxonalar:  pip install pillow imageio-ffmpeg
 """
 
+import heapq
 import json
 import queue
 import math
@@ -35,10 +36,10 @@ import urllib.error
 import urllib.request
 import wave
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "3.6"
+VERSIYA = "3.7"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -4610,854 +4611,909 @@ def himoya_video_yarat(chiqish, har_daraja=4, taymer=5, til="uz", progress=None,
     return natija
 
 
-# =================================================================== RITMJON
-# "Ritmda ayt" o'yini: 8 ta katak, zarbli kuy; har zarbda bitta katak yonadi — bola nomini aytadi.
-# 5 ta LEVEL: har levelda tezlik oshadi va rasmlar xilma-xil bo'ladi. Hamma narsa (kuy ham) kodda yaratiladi.
+# =================================================================== TINCHLAN BOLAJON
+# 3.7: tinchlantiruvchi Shorts — suv voronkadan labirintga quyiladi, tabiiy oqib chuqurlarni to'ldiradi,
+# pastdagi chiqishga yetganda quyilish to'xtaydi (chuqurlarda suv qoladi). 50 ta raqamlangan labirint,
+# 15 ta tinch kuy (kodda sintez), obuna/layk bezaklari — hammasi kodda chiziladi, begona fayl yo'q.
+_TB_W, _TB_H = 1080, 1920
+_TB_FPS = FPS
+_TB_SR = SAMPLE_RATE
+TB_LABIRINT_SONI = 50
+TB_UZUNLIK_MIN, TB_UZUNLIK_MAX = 30, 70
+_TB_SUV_YUQORI, _TB_SUV_PAST = (98, 200, 244), (24, 128, 206)
+_TB_SUV_CHETI = (178, 232, 255)
+# 50 ta labirint urug'i: oldindan tanlangan — suv chiqishga labirintning ko'p qismini to'ldirgandan keyin yetadi
+_TB_URUGLAR = [59008197, 16015987, 52024014, 19031834, 50039846, 47047756, 34055636, 14063495, 8071396, 39079408,
+               22087276, 51095282, 54103210, 55111132, 1118889, 13126844, 39134841, 22142709, 42150688, 29158568,
+               23166469, 7174340, 48182382, 14190199, 33198175, 55206160, 13213953, 8221857, 36229860, 5237686,
+               24245662, 8253533, 37261539, 26269425, 41277389, 8285209, 40293224, 49301170, 40309062, 16316909,
+               27324861, 14332741, 32340714, 35348642, 43356585, 47364516, 33372393, 45380348, 15388177, 26396129]
+TB_BEZAK_ASL = {"obuna": True, "layk": True, "kanal": True}
+TB_MATN = {
+    "uz": dict(savol="Tinchlandingmi?", yana="Yana bir bor tomosha qil", labirint="Labirint",
+               obuna="OBUNA BO'LING", obuna_ok="OBUNA BO'LINDI", layk="LAYK BOSING!",
+               muqova1="SUV LABIRINT", muqova2="Tinchlan bolajon"),
+    "en": dict(savol="Do you feel calmer?", yana="Watch it once more", labirint="Maze",
+               obuna="SUBSCRIBE", obuna_ok="SUBSCRIBED", layk="HIT LIKE!",
+               muqova1="WATER MAZE", muqova2="Relax with me"),
+}
 
-# --- 10 ta zarbli kuy (baraban, qarsak, shitirlash, bas, quvnoq ohang)
-_K_ODDIY = "x...x...x...x..."
-_K_POP = "x.....x.x...x..."
-_K_SAKRA = "x..x..x.x..x..x."
-_K_TOG = "x...x..xx...x..."
-_C_24 = "....x.......x..."
-_C_QAYT = "....x.......x.x."
-_C_HAR = "..x...x...x...x."
-# (nomi, tavsif, bpm, ton, akkord yurishi, kick, qarsak, hat, bas, ohang cholg'usi, urug', swing)
-RITMLAR = [
-    ("Qarsak bayrami",    "o'rtacha",  100, 60, [0, 5, 7, 5],    _K_ODDIY, _C_24,   "8",  "zarb",  "kvadrat",    1, 0.0),
-    ("Sakrovchi to'p",    "quvnoq",    110, 62, [0, -3, 5, 7],   _K_SAKRA, _C_24,   "16", "sakra", "qongiroq",   2, 0.0),
-    ("Raqs vaqti",        "raqs",      120, 57, [0, 3, 5, 3],    _K_POP,   _C_QAYT, "16", "sakra", "kvadrat",    3, 0.0),
-    ("Shoshqaloq poyezd", "tez",       128, 64, [0, 0, 5, 7],    _K_ODDIY, _C_HAR,  "16", "yugur", "uchburchak", 4, 0.0),
-    ("Quvnoq qadam",      "sekin",      96, 60, [0, -5, -3, -5], _K_TOG,   _C_24,   "8",  "zarb",  "marimba",    5, 0.12),
-    ("Kosmik ritm",       "sirli",     105, 55, [0, -2, -4, -2], _K_POP,   _C_24,   "16", "uzun",  "kvadrat",    6, 0.0),
-    ("Barabanchi",        "kuchli",    115, 59, [0, 5, 0, 7],    _K_TOG,   _C_QAYT, "8",  "yugur", "marimba",    7, 0.1),
-    ("Chaqqon ritm",      "tez",       124, 62, [0, 7, 9, 5],    _K_SAKRA, _C_24,   "16", "sakra", "uchburchak", 8, 0.0),
-    ("Sehrli zarb",       "sekin",      92, 63, [0, -4, 3, -2],  _K_POP,   _C_24,   "8",  "uzun",  "qongiroq",   9, 0.15),
-    ("Chempion",          "eng tez",   130, 60, [0, 5, 9, 7],    _K_ODDIY, _C_QAYT, "16", "yugur", "kvadrat",   10, 0.0),
+
+def _tk(v):
+    return int(round(v * 1.5))
+
+
+_TB_SHRIFT = {}
+
+
+def _tb_shrift(olcham, serif=False):
+    if not serif:
+        return shrift(olcham)
+    if olcham in _TB_SHRIFT:
+        return _TB_SHRIFT[olcham]
+    f = None
+    for n in ("C:/Windows/Fonts/georgiab.ttf", "georgiab.ttf", "DejaVuSerif-Bold.ttf",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"):
+        try:
+            f = ImageFont.truetype(n, olcham)
+            break
+        except OSError:
+            continue
+    _TB_SHRIFT[olcham] = f or shrift(olcham)
+    return _TB_SHRIFT[olcham]
+
+
+# --- 15 ta tinchlantiruvchi kuy (sekin, barabansiz; pad + bas + siyrak qo'ng'iroqcha/kalimba + sokin ohang)
+# (nomi, tavsif, BPM, tonika (MIDI), akkord yurishi (_YURISHLAR), arpedjio tembri, ohang tembri, zichlik, urug')
+TINCH_KUYLAR = [
+    ("Osuda tun",          "kalimba, juda sekin",       60, 57, 2, "kalimba",  "qongiroq", .40, 11),
+    ("Sokin ko'l",         "qo'ng'iroqcha",             64, 60, 0, "qongiroq", "kalimba",  .35, 12),
+    ("Bulutlar",           "musiqa qutisi",             66, 62, 3, "quticha",  None,       .50, 13),
+    ("Yulduzli osmon",     "qo'ng'iroq, keng pad",      58, 59, 6, "qongiroq", "quticha",  .30, 14),
+    ("Tong shabadasi",     "fleyta ohangi",             68, 60, 1, "kalimba",  "fleyta",   .35, 15),
+    ("Yomg'ir tomchilari", "marimba tomchilari",        70, 64, 0, "marimba",  None,       .55, 16),
+    ("Oy nuri",            "minor, mayin",              60, 57, 8, "kalimba",  "fleyta",   .30, 17),
+    ("Dengiz qirg'og'i",   "sekin to'lqin",             56, 55, 3, "pianino",  "qongiroq", .30, 18),
+    ("Bog'dagi tinchlik",  "pianino, iliq",             66, 62, 5, "pianino",  "kalimba",  .40, 19),
+    ("Uyqu oldidan",       "beshik qo'shig'iga o'xshash", 58, 60, 7, "quticha", "fleyta",  .35, 20),
+    ("Kamalak",            "yorug', yengil",            72, 65, 4, "kalimba",  "quticha",  .45, 21),
+    ("Qor parchalari",     "qo'ng'iroqcha, sekin",      62, 67, 1, "quticha",  "qongiroq", .40, 22),
+    ("Shamol qo'shig'i",   "fleyta, minor",             60, 57, 9, "kalimba",  "fleyta",   .30, 23),
+    ("Iliq quyosh",        "pianino + kalimba",         68, 60, 2, "pianino",  "kalimba",  .40, 24),
+    ("Sehrli o'rmon",      "sirli, mayin",              62, 59, 8, "qongiroq", "quticha",  .35, 25),
 ]
-_R_DUR = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16]
-_R_MOL = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15]
-_R_MINOR = (57, 55, 63)
-_RITM_KESH = {}
 
 
-def _r_qosh(buf, s0, x, k=1.0):
-    n = min(len(x), len(buf) - s0)
-    for i in range(max(0, -s0), n):
-        buf[s0 + i] += x[i] * k
-
-
-def _r_kick(sr):
-    out, faza = [], 0.0
-    for i in range(int(sr * .3)):
-        t = i / sr
-        faza += 2 * math.pi * (48 + 110 * math.exp(-t * 35)) / sr
-        out.append(math.tanh(2.2 * math.sin(faza) * math.exp(-t * 11)) * .75)
-    return out
-
-
-def _r_qarsak(sr, rnd):
-    out, oldingi = [], 0.0
-    for i in range(int(sr * .22)):
-        t = i / sr
-        sh = rnd.uniform(-1, 1)
-        yuq, oldingi = sh - oldingi, sh
-        e = math.exp(-t * 26)
-        for c in (0.0, .011, .022):          # 3 ta tez "chapak" — qarsak kabi
-            if t >= c:
-                e += .6 * math.exp(-(t - c) * 160)
-        out.append(.32 * yuq * e)
-    return out
-
-
-def _r_hat(sr, rnd, ochiq=False):
-    out, o1, o2 = [], 0.0, 0.0
-    for i in range(int(sr * (.12 if ochiq else .045))):
-        sh = rnd.uniform(-1, 1)
-        y = sh - 2 * o1 + o2
-        o2, o1 = o1, sh
-        out.append(.06 * y * math.exp(-i / sr * (25 if ochiq else 90)))
-    return out
-
-
-def _r_nota(f, davom, tembr, kuch, sr):
-    out = []
-    for i in range(int(sr * davom)):
-        t = i / sr
-        ph = 2 * math.pi * f * t
-        if tembr == "kvadrat":
-            v = math.sin(ph) + math.sin(3 * ph) / 3 + math.sin(5 * ph) / 5 + math.sin(7 * ph) / 7
-            e = math.exp(-t * 7)
-        elif tembr == "uchburchak":
-            v = math.sin(ph) - math.sin(3 * ph) / 9 + math.sin(5 * ph) / 25
-            e = math.exp(-t * 5)
-        elif tembr == "qongiroq":
-            v = math.sin(ph) + .5 * math.sin(2.76 * ph) * math.exp(-t * 6) + .25 * math.sin(5.4 * ph) * math.exp(-t * 12)
-            e = math.exp(-t * 4)
-        elif tembr == "marimba":
-            v = math.sin(ph) + .35 * math.sin(4 * ph) * math.exp(-t * 30)
-            e = math.exp(-t * 9)
-        else:  # bas
-            v = math.sin(ph) + .35 * math.sin(2 * ph) + .12 * math.sin(3 * ph)
-            e = math.exp(-t * 4)
-        out.append(kuch * v * e * min(1.0, t / .004) * max(0.0, min(1.0, (davom - t) / .01)))
-    return out
-
-
-def ritm_trek(n, bpm=None):
-    """n-zarbli kuy (0..9), 8 taktli halqa. bpm berilsa — shu tezlikda (levellar uchun)."""
-    nomi, _ta, bpm0, ton, yurish, kick_n, qars_n, hat_t, bas_t, ohang_t, urug, swing = RITMLAR[n]
-    bpm = int(round(bpm or bpm0))
-    kalit = (n, bpm)
-    if kalit in _RITM_KESH:
-        return _RITM_KESH[kalit]
-    sr = SAMPLE_RATE
+def tinch_kuy(n):
+    """n-tinch kuy (0..14): 8 taktli halqa (loop). Diskda keshlanadi."""
+    kalit = f"tinch{n}"
+    if kalit in _MUSIQA_KESH:
+        return _MUSIQA_KESH[kalit]
+    yol = os.path.join(KESH_PAPKA, "musiqa", f"tinch_{n + 1:02d}_v1.wav")
+    if os.path.isfile(yol):
+        try:
+            _MUSIQA_KESH[kalit] = wav_oqi(yol)
+            return _MUSIQA_KESH[kalit]
+        except Exception:  # noqa
+            pass
+    _nomi, _t, bpm, ton, yur, arp_t, ohang_t, zich, urug = TINCH_KUYLAR[n]
     rnd = random.Random(urug * 104729)
+    sr = SAMPLE_RATE
     zarb = 60 / bpm
-    q16, takt = zarb / 4, 4 * zarb
-    buf = [0.0] * int(sr * takt * 8 + sr * .5)
+    takt = 4 * zarb
+    buf = [0.0] * int(sr * takt * 8)
     hz = lambda m: 440 * 2 ** ((m - 69) / 12)  # noqa: E731
-    kick, qars = _r_kick(sr), _r_qarsak(sr, rnd)
-    hat, hat_o = _r_hat(sr, rnd), _r_hat(sr, rnd, True)
-    shkala = _R_MOL if ton in _R_MINOR else _R_DUR
-    motiv = [rnd.choice([0, 1, 2, 2, 4, 4, 5, 7]) if (k % 4 == 0 or rnd.random() < .55) else None
-             for k in range(16)]
-    nkesh = {}
-
-    def nota(f, d, t, k):
-        kal = (round(f, 2), round(d, 4), t, k)
-        if kal not in nkesh:
-            nkesh[kal] = _r_nota(f, d, t, k, sr)
-        return nkesh[kal]
-
+    kesh = {}
+    yurish = [_PG[p] for p in _YURISHLAR[yur]]
+    pent = [0, 2, 4, 7, 9, 12, 14, 16]
+    if yurish[0][1][1] - yurish[0][1][0] == 3:          # minor bo'lsa minor pentatonika
+        pent = [0, 3, 5, 7, 10, 12, 15, 17]
+    motiv = [None if rnd.random() < .45 else rnd.choice(pent) for _ in range(8)]
     for b in range(8):
+        bas_q, uch = yurish[b % 4]
         t0 = b * takt
-        sil = yurish[b % 4]
-        for q in range(16):
-            s = int((t0 + q * q16 + (swing * q16 if q % 2 else 0)) * sr)
-            if kick_n[q] == "x":
-                _r_qosh(buf, s, kick)
-            if qars_n[q] == "x" or (b == 7 and q in (13, 14, 15)):
-                _r_qosh(buf, s, qars)
-            if hat_t == "16" or q % 2 == 0:
-                _r_qosh(buf, s, hat_o if q % 4 == 2 and hat_t == "8" else hat, .6 + .4 * (q % 2 == 0))
-        bf = hz(ton - 24 + sil)
-        if bas_t == "zarb":
-            for zz in range(4):
-                _r_qosh(buf, int((t0 + zz * zarb) * sr), nota(bf, zarb * .9, "bas", .32))
-        elif bas_t == "sakra":
-            for q in (0, 3, 6, 8, 11, 14):
-                _r_qosh(buf, int((t0 + q * q16) * sr), nota(bf * (2 if q in (6, 14) else 1), q16 * 2.5, "bas", .3))
-        elif bas_t == "yugur":
-            for e in range(8):
-                _r_qosh(buf, int((t0 + e * zarb / 2) * sr), nota(bf * (1.5 if e % 4 == 3 else 1), zarb * .45, "bas", .28))
-        else:
-            _r_qosh(buf, int(t0 * sr), nota(bf, takt * .95, "bas", .3))
-            _r_qosh(buf, int((t0 + 2.5 * zarb) * sr), nota(bf * 1.5, zarb * 1.2, "bas", .18))
-        if b >= 2:                              # birinchi 2 takt — faqat zarb (ritmni eshitish uchun)
-            yarim = (b % 2) * 8
-            for k in range(8):
-                idx = motiv[yarim + k]
-                if idx is None:
+        for m in uch:                                   # mayin pad (ikki marta urilib, uzoq so'nadi)
+            for yarim in (0, 2):
+                _qosh_buf(buf, int((t0 + yarim * zarb) * sr), _nota_tolqin(hz(ton + m), takt * .9, "fleyta", .028, kesh))
+        _qosh_buf(buf, int(t0 * sr), _nota_tolqin(hz(ton - 24 + bas_q), takt * 1.2, "pianino", .13, kesh))
+        notalar = uch + [uch[0] + 12]
+        for z_ in range(4):                             # siyrak arpedjio
+            if rnd.random() < zich:
+                _qosh_buf(buf, int((t0 + z_ * zarb) * sr),
+                          _nota_tolqin(hz(ton + 12 + rnd.choice(notalar)), 2.2, arp_t, .06, kesh))
+        if ohang_t:                                     # sokin ohang: har yarim taktda bitta nota
+            for h_ in range(2):
+                m = motiv[(b % 4) * 2 + h_]
+                if m is None or (b >= 4 and rnd.random() < .3):
                     continue
-                if b % 2 == 1 and k == 7:
-                    idx = 0
-                tk_ = t0 + k * zarb / 2 + (swing * zarb / 2 if k % 2 else 0)
-                _r_qosh(buf, int(tk_ * sr), nota(hz(ton + 12 + sil + shkala[idx]), zarb * .45, ohang_t, .13))
-    buf = buf[:int(sr * takt * 8)]
+                _qosh_buf(buf, int((t0 + h_ * 2 * zarb) * sr),
+                          _nota_tolqin(hz(ton + 12 + m), zarb * 2.4, ohang_t, .05, kesh))
     rms = math.sqrt(sum(v * v for v in buf[::7]) / len(buf[::7])) or 1
-    k = .3 / rms
+    k = .26 / rms
     eng = max(abs(v) for v in buf) * k
-    if eng > .97:
-        k *= .97 / eng
-    buf = [math.tanh(v * k * 1.05) for v in buf]
-    _RITM_KESH[kalit] = buf
+    if eng > .95:
+        k *= .95 / eng
+    buf = [v * k for v in buf]
+    try:
+        os.makedirs(os.path.dirname(yol), exist_ok=True)
+        wav_yoz(yol, buf)
+    except OSError:
+        pass
+    _MUSIQA_KESH[kalit] = buf
     return buf
 
 
-def ritm_namuna_yoli(n):
-    """Tanlovlar oynasida eshitib ko'rish uchun WAV (kerak bo'lsa yaratadi)."""
-    yol = os.path.join(KESH_PAPKA, "musiqa", f"ritm_{n + 1:02d}_v1.wav")
-    if not os.path.isfile(yol):
-        os.makedirs(os.path.dirname(yol), exist_ok=True)
-        wav_yoz(yol, ritm_trek(n))
-    return yol
+def tinch_kuy_namuna_yoli(n):
+    tinch_kuy(n)
+    return os.path.join(KESH_PAPKA, "musiqa", f"tinch_{n + 1:02d}_v1.wav")
 
 
-# --- matnlar
-RTIL = {
-    "uz": dict(nom="RITMJON", shior="Zarbda ayt!", tayyor="Tayyormisiz?",
-               kirish={"bayroq": "Bayroqqa qarang va davlat nomini zarbda ayting!",
-                       "raqam": "Nechta ekanini sanang va zarbda ayting!",
-                       "misol": "Misolni yeching va javobni zarbda ayting!"},
-               mavzu={"bayroq": "Bayroqlar", "raqam": "Sanash", "misol": "Misollar"},
-               oxiri="Barakalla!", oxiri2="Qaysi levelgacha yetib keldingiz?", izohga="Izohda yozing!",
-               obuna="Obuna bo'ling: {u}", tez="Tezroq!", eng_tez="Eng tez!"),
-    "en": dict(nom="RITMJON", shior="Say it on the beat!", tayyor="Ready?",
-               kirish={"bayroq": "Look at each flag and say the country on the beat!",
-                       "raqam": "Count them and say the number on the beat!",
-                       "misol": "Solve it and say the answer on the beat!"},
-               mavzu={"bayroq": "Flags", "raqam": "Counting", "misol": "Math"},
-               oxiri="Well done!", oxiri2="Which level did you reach?", izohga="Tell us in the comments!",
-               obuna="Subscribe: {u}", tez="Faster!", eng_tez="Fastest!"),
-}
-RITM_MAVZULARI = {"bayroq": "🌍 Bayroqlar", "raqam": "🔢 Sanash (1–10)", "misol": "➕ Misollar"}
-_R_LEVEL_TEZ = [1.0, 1.06, 1.12, 1.18, 1.25]     # levelda tezlik koeffitsienti
-_R_XIL = [2, 3, 4, 6, 8]                           # levelda nechta har xil rasm
-_R_SON_RANG = [(239, 68, 68), (249, 115, 22), (234, 179, 8), (34, 197, 94), (6, 182, 212),
-               (59, 130, 246), (139, 92, 246), (236, 72, 153), (20, 184, 166), (132, 204, 22)]
+def _tb_sh_qum_soati(u, v):  return abs(u) <= 0.30 + 0.70 * abs(2 * v - 1)
+def _tb_sh_olmos(u, v):      return abs(u) <= 1.02 - 0.82 * abs(2 * v - 1)
+def _tb_sh_doira(u, v):      return u * u + (2 * v - 1) ** 2 <= 1.0
+def _tb_sh_tortburchak(u, v): return True
+def _tb_sh_kubok(u, v):
+    if v < 0.55:  return abs(u) <= 1.0 - 0.55 * (v / 0.55) ** 2
+    if v < 0.80:  return abs(u) <= 0.28
+    return abs(u) <= 0.30 + 0.70 * (v - 0.80) / 0.20
+def _tb_sh_yurak(u, v):
+    x, y = u * 1.25, (0.55 - v) * 2.6
+    return (x * x + y * y - 1) ** 3 - x * x * y ** 3 <= 0
+
+TB_SHAKLLAR = [
+    ("qum soati", _tb_sh_qum_soati), ("olmos", _tb_sh_olmos), ("yurak", _tb_sh_yurak),
+    ("doira", _tb_sh_doira), ("kubok", _tb_sh_kubok), ("to'rtburchak", _tb_sh_tortburchak),
+]
 
 
-def _r_zarb_soni(mavzu):
-    """Bitta katakka nechta zarb: bayroq nomi va misol javobi uzunroq — 2 zarb."""
-    return 1 if mavzu == "raqam" else 2
+def _tb_labirint(W, H, shakl, rnd):
+    mask = [[shakl((x + 0.5) / W * 2 - 1, (y + 0.5) / H) for x in range(W)] for y in range(H)]
+    # eng katta bog'langan qismni qoldiramiz
+    seen, eng = set(), set()
+    for y in range(H):
+        for x in range(W):
+            if mask[y][x] and (x, y) not in seen:
+                q, comp = [(x, y)], set([(x, y)])
+                seen.add((x, y))
+                while q:
+                    cx, cy = q.pop()
+                    for nx, ny in ((cx+1, cy), (cx-1, cy), (cx, cy+1), (cx, cy-1)):
+                        if 0 <= nx < W and 0 <= ny < H and mask[ny][nx] and (nx, ny) not in seen:
+                            seen.add((nx, ny)); comp.add((nx, ny)); q.append((nx, ny))
+                if len(comp) > len(eng):
+                    eng = comp
+    kataklar = eng
+    # rekursiv backtracker (uzun yo'laklar)
+    bosh = rnd.choice(sorted(kataklar))
+    tashrif, stek, ulanish = {bosh}, [bosh], set()
+    while stek:
+        cx, cy = stek[-1]
+        qo = [(cx+dx, cy+dy) for dx, dy in ((1,0),(-1,0),(0,1),(0,-1))
+              if (cx+dx, cy+dy) in kataklar and (cx+dx, cy+dy) not in tashrif]
+        if not qo:
+            stek.pop(); continue
+        n = rnd.choice(qo)
+        tashrif.add(n); stek.append(n)
+        ulanish.add(frozenset(((cx, cy), n)))
+    return kataklar, ulanish
 
 
-def _r_ketma_ket(narsalar):
-    """8 ta katak uchun tartib: kam xil bo'lsa juft-juft (AABB...), ko'p bo'lsa aralash."""
-    u = len(narsalar)
-    if u <= 4:
+def _tb_bloklar(W, H, kataklar, ulanish, kirish, chiqish=None):
+    """Blok to'ri (2W+1)x(2H+1): toq-toq = katak, orasidagilar = o'tish."""
+    p = set()
+    for (x, y) in kataklar:
+        p.add((2*x+1, 2*y+1))
+    for e in ulanish:
+        (a, b) = tuple(e)
+        p.add((a[0] + b[0] + 1, a[1] + b[1] + 1))
+    p.add((2*kirish[0]+1, 2*kirish[1]))          # tepadagi teshik
+    if chiqish:
+        p.add((2*chiqish[0]+1, 2*chiqish[1]+2))  # pastdagi teshik
+    return p
+
+
+class _TbFizika:
+    """Suv manbadan pastga oqadi (qiyalik bo'ylab, pastga yoki yonga), eng past yetib boriladigan
+    quruq joyga yig'iladi, ko'l bo'lib ko'tariladi, chetidan oshib keyingi chuqurga to'kiladi.
+    Natija: har blok uchun 'cho'kish' (to'lish) navbati va oqim yetib kelish vaqtlari."""
+    def __init__(self, p, manba, chiqish=None, c=42, w=12):
+        self.bl = sorted(p, key=lambda b: (b[1], b[0]))
+        self.ind = {b: i for i, b in enumerate(self.bl)}
+        n = len(self.bl)
+        self.n = n
+        g = lambda b: self.ind.get(b, -1)
+        self.qosh = [[j for j in (g((b[0], b[1] + 1)), g((b[0] - 1, b[1])), g((b[0] + 1, b[1])), g((b[0], b[1] - 1))) if j >= 0]
+                     for b in self.bl]
+        self.past = [g((b[0], b[1] + 1)) for b in self.bl]
+        self.h = [-b[1] for b in self.bl]
+        def yuza(b):
+            wx = w if b[0] % 2 == 0 else c - w
+            wy = w if b[1] % 2 == 0 else c - w
+            return wx * wy / float((c - w) ** 2)
+        self.yuza = [yuza(b) for b in self.bl]
+        self.manba = self.ind[manba]
+        self.chiqish = self.ind[chiqish] if chiqish else -1
+
+    def hisobla(self, Q=1.0, tau=0.035, cheklov=None):
+        """Q: soniyada quyiladigan hajm. Qaytaradi: navbat [(i, t_bosh, t_dav)], oqim {i: (t, ota, masofa)}."""
+        n, h, qosh = self.n, self.h, self.qosh
+        chokkan = [False] * n
+        ota_uf = list(range(n))
+        sath = [0] * n
+        def top(a):
+            while ota_uf[a] != a:
+                ota_uf[a] = ota_uf[ota_uf[a]]; a = ota_uf[a]
+            return a
+        oqim = {}                 # i -> (yetib kelish vaqti, ota, masofa)
+        navbat = []
+        T = 0.0
         while True:
-            q = narsalar[:] + [random.choice(narsalar) for _ in range(4 - u)]
-            random.shuffle(q)
-            if all(q[i] is not q[i + 1] for i in range(3)):
-                break
-        return [x for x in q for _ in range(2)]
-    q = narsalar[:] + random.sample(narsalar, 8 - u)
-    for _ in range(50):
-        random.shuffle(q)
-        if all(q[i] is not q[i + 1] for i in range(7)):
-            break
-    return q
-
-
-def ritm_savollari(mavzu, til, raund):
-    """[(level, [8 ta katak], ...)] — har level uchun raund ta 8 talik qator."""
-    ishlatilgan = set()
-    levellar = []
-    for L in range(1, 6):
-        qatorlar = []
-        for _ in range(raund):
-            u = _R_XIL[L - 1]
-            narsa = []
-            if mavzu == "bayroq":
-                daraja = 1 if L <= 2 else 2 if L == 3 else 3
-                hovuz = [b[0] for b in BAYROQLAR if b[5] <= daraja and bayroq_bor(b[0])]
-                yangi = [k for k in hovuz if k not in ishlatilgan] or hovuz
-                for k in random.sample(yangi, min(u, len(yangi))):
-                    ishlatilgan.add(k)
-                    narsa.append(dict(tur="bayroq", kalit=k, yozuv=BAYROQ[k][1 if til == "uz" else 2]))
-            elif mavzu == "raqam":
-                eng = [3, 5, 6, 8, 10][L - 1]
-                for n in random.sample(range(1, eng + 1), min(u, eng)):
-                    narsa.append(dict(tur="raqam", son=n, yozuv=str(n)))
-            else:
-                tanlangan = set()
-                while len(narsa) < u:
-                    if L == 1:
-                        a = random.randint(1, 4); b = random.randint(1, 5 - a); m = f"{a} + {b}"; j = a + b
-                    elif L == 2:
-                        a = random.randint(1, 9); b = random.randint(1, 10 - a); m = f"{a} + {b}"; j = a + b
-                    elif L == 3:
-                        if random.random() < .5:
-                            a = random.randint(1, 9); b = random.randint(1, 10 - a); m = f"{a} + {b}"; j = a + b
-                        else:
-                            a = random.randint(2, 10); b = random.randint(1, a - 1); m = f"{a} − {b}"; j = a - b
-                    else:
-                        r_ = random.random()
-                        if r_ < .4:
-                            a = random.randint(2, 15); b = random.randint(2, 20 - a); m = f"{a} + {b}"; j = a + b
-                        elif r_ < .8 or L == 4:
-                            a = random.randint(5, 20); b = random.randint(1, a - 1); m = f"{a} − {b}"; j = a - b
-                        else:
-                            a = random.randint(2, 5); b = random.randint(2, 4); m = f"{a} × {b}"; j = a * b
-                    if m in tanlangan:
+            # oqim yetib boradigan joylar (pastga/yonga, ko'l orqali)
+            eng = {self.manba: h[self.manba]}
+            uy = [(-h[self.manba], 0, self.manba, -1, 0)]
+            tartib, sana = [], 1
+            korildi = set()
+            while uy:
+                ch, _, i, ota, mas = heapq.heappop(uy)
+                if i in korildi:
+                    continue
+                korildi.add(i)
+                ch = -ch
+                tartib.append((i, ota, mas))
+                for j in qosh[i]:
+                    if j in korildi or h[j] > ch:
                         continue
-                    tanlangan.add(m)
-                    narsa.append(dict(tur="misol", matn=m, yozuv=str(j)))
-            qatorlar.append(_r_ketma_ket(narsa))
-        levellar.append(qatorlar)
-    return levellar
+                    yh = min(ch, sath[top(j)]) if chokkan[j] else h[j]
+                    if yh > eng.get(j, -10**9):
+                        eng[j] = yh
+                        heapq.heappush(uy, (-yh, sana, j, i, mas + 1)); sana += 1
+            ulgur = {}
+            for (i, ota, mas) in tartib:
+                if i not in oqim and not chokkan[i]:
+                    t0 = oqim[ota][0] + tau if ota in oqim else T
+                    oqim[i] = (max(T, t0), ota, mas)
+                ulgur[i] = True
+            if self.chiqish >= 0 and self.chiqish in ulgur:
+                return navbat, oqim, oqim[self.chiqish][0]
+            # keyingi cho'kadigan blok: yetib borilgan quruq joylar ichida eng pasti,
+            # yoki suv kelayotgan ko'lga tutash eng past quruq blok (ko'l ko'tariladi)
+            nomzod = None
+            for (i, ota, mas) in tartib:
+                if not chokkan[i]:
+                    if nomzod is None or h[i] < h[nomzod[0]] or (h[i] == h[nomzod[0]] and nomzod[1] == 1):
+                        nomzod = (i, 0)
+                else:
+                    for j in qosh[i]:
+                        if not chokkan[j] and (nomzod is None or h[j] < h[nomzod[0]]):
+                            nomzod = (j, 1)
+            if nomzod is None:
+                return navbat, oqim, T
+            i = nomzod[0]
+            dav = self.yuza[i] / Q
+            t_bosh = max(T, oqim[i][0] if i in oqim else T)
+            navbat.append((i, t_bosh, dav))
+            T = t_bosh + dav
+            chokkan[i] = True
+            sath[i] = h[i]
+            for j in qosh[i]:
+                if chokkan[j]:
+                    a, b = top(i), top(j)
+                    if a != b:
+                        ota_uf[a] = b
+                        sath[b] = max(sath[a], sath[b])
+            r = top(i)
+            sath[r] = max(sath[r], h[i])
+            if cheklov and len(navbat) >= cheklov:
+                return navbat, oqim, T
 
 
-# --- chizish
-def _r_joylar():
-    """8 ta katak markazlari va katak o'lchami (mantiqiy)."""
-    if not R.shorts:
-        w, h, g = 268, 222, 24
-        x0 = (R.LW - (4 * w + 3 * g)) / 2 + w / 2
-        y0 = 150 + h / 2
-        return [(x0 + (i % 4) * (w + g), y0 + (i // 4) * (h + g + 10)) for i in range(8)], w, h
-    w, h, g = 306, 226, 22
-    x0 = (R.LW - (2 * w + g)) / 2 + w / 2
-    y0 = 194 + h / 2
-    return [(x0 + (i % 2) * (w + g), y0 + (i // 2) * (h + g + 6)) for i in range(8)], w, h
+
+def tb_labirint(raqam):
+    """raqam (1..TB_LABIRINT_SONI) -> doimiy labirint: (shakl_nomi, kataklar, ulanishlar, kirish katagi)."""
+    rnd = random.Random(_TB_URUGLAR[(raqam - 1) % len(_TB_URUGLAR)])
+    nomi, shakl = TB_SHAKLLAR[(raqam - 1) % len(TB_SHAKLLAR)]
+    kat, ul = _tb_labirint(15, 23, shakl, rnd)
+    tepa = min(y for (x, y) in kat)
+    kir = min([c for c in kat if c[1] == tepa], key=lambda c: abs(c[0] - 15 / 2 + 0.5))
+    return nomi, kat, ul, kir
 
 
-_R_KATAK_KESH = {}
+_TB_RASM_KESH = {}
 
 
-def _r_katak(narsa, w, h, yozuv_bor):
-    """Bitta katak (oq karta): rasm + pastda yozuv yoki «?». Real piksellarda RGBA."""
-    kal = (id(narsa), w, h, yozuv_bor, R.K)
-    if kal in _R_KATAK_KESH:
-        return _R_KATAK_KESH[kal]
-    W_, H_ = z(w), z(h)
-    im = Image.new("RGBA", (W_ + z(12), H_ + z(16)), (0, 0, 0, 0))
+def tb_labirint_rasm(raqam, en=96):
+    """Tanlash oynasi uchun kichik rasm (qora fon, kulrang devorlar, ko'k raqam)."""
+    kalit = (raqam, en)
+    if kalit in _TB_RASM_KESH:
+        return _TB_RASM_KESH[kalit]
+    _n, kat, ul, kir = tb_labirint(raqam)
+    W, H = 15, 23
+    bo = int(en * 1.45)
+    im = Image.new("RGB", (en, bo), (17, 19, 23))
     d = ImageDraw.Draw(im)
-    p = z(6)
-    d.rounded_rectangle([p, p + z(8), p + W_, p + H_ + z(8)], radius=z(24), fill=(20, 10, 60, 80))
-    d.rounded_rectangle([p, p, p + W_, p + H_], radius=z(24), fill=(255, 255, 255, 255))
-    ph = h * .70                                    # rasm qismi balandligi
-    cx, cy = p + W_ / 2, p + z(ph / 2 + 6)
-    if narsa["tur"] == "bayroq":
-        br = bayroq_rasm(narsa["kalit"], z(w - 44), z(ph - 30))
-        im.paste(br, (int(cx - br.width / 2), int(cy - br.height / 2)))
-        d.rectangle([int(cx - br.width / 2), int(cy - br.height / 2), int(cx + br.width / 2) - 1,
-                     int(cy + br.height / 2) - 1], outline=(226, 232, 240), width=max(1, z(1.5)))
-    elif narsa["tur"] == "raqam":
-        n = narsa["son"]
-        rang = _R_SON_RANG[(n - 1) % len(_R_SON_RANG)]
-        qator = [n] if n <= 5 else [5, n - 5]
-        r = min(w / 13, (ph - 30) / (len(qator) * 2.4))
-        for qi, kk in enumerate(qator):
-            yy = cy + (qi - (len(qator) - 1) / 2) * z(r * 2.5)
-            for j in range(kk):
-                xx = cx + (j - (kk - 1) / 2) * z(r * 2.45)
-                d.ellipse([xx - z(r), yy - z(r) + z(3), xx + z(r), yy + z(r) + z(3)], fill=tuple(max(0, c - 70) for c in rang))
-                d.ellipse([xx - z(r), yy - z(r), xx + z(r), yy + z(r)], fill=rang)
-                d.ellipse([xx - z(r * .55), yy - z(r * .7), xx - z(r * .05), yy - z(r * .25)], fill=(255, 255, 255, 170))
-    else:
-        s_ = sigdir(d, narsa["matn"], 64, w - 30)
-        d.text((cx, cy), narsa["matn"], font=F(s_), fill=(30, 41, 59), anchor="mm")
-    # pastki yozuv
-    by0, by1 = p + z(ph + 8), p + H_ - z(10)
-    bx0, bx1 = p + z(14), p + W_ - z(14)
-    if yozuv_bor:
-        d.rounded_rectangle([bx0, by0, bx1, by1], radius=z(14), fill=(30, 27, 75))
-        s_ = sigdir(d, narsa["yozuv"], 34 if narsa["tur"] != "bayroq" else 28, w - 44)
-        d.text(((bx0 + bx1) / 2, (by0 + by1) / 2), narsa["yozuv"], font=F(s_), fill=(255, 214, 10), anchor="mm")
-    else:
-        d.rounded_rectangle([bx0, by0, bx1, by1], radius=z(14), fill=(255, 214, 10))
-        d.text(((bx0 + bx1) / 2, (by0 + by1) / 2), "?", font=F(36), fill=(30, 27, 75), anchor="mm")
-    _R_KATAK_KESH[kal] = im
+    c = (en - 8) / W
+    c = min(c, (bo - 22) / H)
+    ox = (en - W * c) / 2
+    oy = 16
+    devor = (92, 98, 108)
+    for (x, y) in kat:
+        x0, y0 = ox + x * c, oy + y * c
+        if (x, y - 1) not in kat or frozenset(((x, y), (x, y - 1))) not in ul:
+            if not ((x, y) == kir):
+                d.line([(x0, y0), (x0 + c, y0)], fill=devor)
+        if (x, y + 1) not in kat or frozenset(((x, y), (x, y + 1))) not in ul:
+            d.line([(x0, y0 + c), (x0 + c, y0 + c)], fill=devor)
+        if (x - 1, y) not in kat or frozenset(((x, y), (x - 1, y))) not in ul:
+            d.line([(x0, y0), (x0, y0 + c)], fill=devor)
+        if (x + 1, y) not in kat or frozenset(((x, y), (x + 1, y))) not in ul:
+            d.line([(x0 + c, y0), (x0 + c, y0 + c)], fill=devor)
+    kx = ox + (kir[0] + .5) * c
+    d.polygon([(kx - 14, 2), (kx + 14, 2), (kx, oy - 2)], fill=(98, 200, 244))
+    _TB_RASM_KESH[kalit] = im
     return im
 
 
-def _r_yulduz(d, x, y, r, rang=(255, 214, 10), chegara=(30, 27, 75)):
-    d.polygon([(x + r * math.cos(k * math.pi / 5 - math.pi / 2) * (1 if k % 2 == 0 else .45),
-                y + r * math.sin(k * math.pi / 5 - math.pi / 2) * (1 if k % 2 == 0 else .45)) for k in range(10)],
-              fill=rang, outline=chegara, width=max(1, int(r / 8)))
+class _TbSahna:
+    def __init__(self, raqam, uzunlik=50, til="uz", bezak=None):
+        raqam = max(1, min(TB_LABIRINT_SONI, int(raqam)))
+        self.raqam, self.til = raqam, til
+        self.rnd = random.Random(raqam * 31 + int(uzunlik))
+        self.bezak = dict(TB_BEZAK_ASL, **(bezak or {}))
+        self.shakl_nomi, self.kat, self.ul, self.kir = tb_labirint(raqam)
+        self.W, self.H = 15, 23
+        self.c, self.w = 42, 12
+        self.ox = (720 - self.W * self.c - self.w) / 2
+        self.oy = 215
+        # chiqish: labirint pastidagi kataklardan suv eng oxirida yetib boradigani
+        p = _tb_bloklar(self.W, self.H, self.kat, self.ul, self.kir)
+        fz = _TbFizika(p, (2*self.kir[0]+1, 2*self.kir[1]), None, self.c, self.w)
+        nav, oq, T = fz.hisobla()
+        ymax = max(y for (x, y) in self.kat)
+        past = [c for c in self.kat if (c[0], c[1] + 1) not in self.kat and c[1] >= ymax - 1]
+        self.ch = max(past, key=lambda c: oq.get(fz.ind[(2*c[0]+1, 2*c[1]+1)], (0,))[0])
+        self.p = _tb_bloklar(self.W, self.H, self.kat, self.ul, self.kir, self.ch)
+        self.kir_b = (2*self.kir[0]+1, 2*self.kir[1])
+        self.ch_b = (2*self.ch[0]+1, 2*self.ch[1]+2)
+        self._simulyatsiya(max(TB_UZUNLIK_MIN, min(TB_UZUNLIK_MAX, float(uzunlik))))
+        self._tayyorla()
 
-
-def _r_sarlavha(img, T, level, mavzu):
-    """Yuqori qator: LEVEL n, 5 ta yulduz, mavzu nomi."""
-    d = ImageDraw.Draw(img)
-    if level:
-        x0, y0 = (40, 34) if not R.shorts else (R.LW / 2 - 170, 40)
-        d.rounded_rectangle([z(x0), z(y0), z(x0 + 340), z(y0 + 76)], radius=z(38), fill=(30, 27, 75))
-        d.text((z(x0 + 28), z(y0 + 38)), f"LEVEL {level}", font=F(38), fill=(255, 214, 10), anchor="lm")
-        for k in range(5):
-            _r_yulduz(d, z(x0 + 222 + k * 22), z(y0 + 38), z(9), (255, 214, 10) if k < level else (100, 100, 140),
-                      (30, 27, 75))
-    if not R.shorts:
-        _sarlavha_yoz(d, R.LW - 190, 72, T["nom"], 48)
-        matn(d, R.LW - 190, 112, T["mavzu"][mavzu], 22, (255, 255, 255))
-    else:
-        _sarlavha_yoz(d, R.LW / 2, 158, T["nom"] + " • " + T["mavzu"][mavzu], 34)
-
-
-def _r_zarb_nuqtalari(img, zarb_i, t_zarb):
-    """Pastda 4 ta nuqta: joriy zarb kattalashib yonadi."""
-    d = ImageDraw.Draw(img)
-    y = R.LH - (48 if not R.shorts else 44)
-    for k in range(4):
-        x = R.LW / 2 + (k - 1.5) * 60
-        faol = k == zarb_i
-        r = 13 + (9 * math.exp(-t_zarb * 8) if faol else 0)
-        rang = (255, 214, 10) if faol else (255, 255, 255)
-        d.ellipse([z(x - r), z(y - r), z(x + r), z(y + r)], fill=rang, outline=(30, 27, 75), width=z(3))
-
-
-def _r_fon(pal):
-    return _fon_bayroq(pal).convert("RGBA")
-
-
-def _r_qator_kadri(fon, T, level, mavzu, qator, ochiq, faol=None, puls=0.0, chiqish=None, zarb_i=None, t_zarb=0.0,
-                   yulduz_y=0.0):
-    """Katakli kadr. ochiq — qaysi kataklarda yozuv ko'rinadi; faol — yonayotgan katak; chiqish — paydo bo'lish (0..1)."""
-    img = fon.copy()
-    _r_sarlavha(img, T, level, mavzu)
-    joylar, w, h = _r_joylar()
-    for i, narsa in enumerate(qator):
-        x, y = joylar[i]
-        s = 1.0
-        if chiqish is not None:
-            s = sakrash(chiqish[i])
-            if s <= 0.01:
-                continue
-        if i == faol:
-            s = 1.05 + .07 * puls
-        k = _r_katak(narsa, w, h, ochiq[i])
-        if i == faol:
-            d = ImageDraw.Draw(img)
-            ww, hh = w * s / 2 + 9, h * s / 2 + 9
-            d.rounded_rectangle([z(x - ww), z(y - hh), z(x + ww), z(y + hh)], radius=z(30), fill=(255, 214, 10))
-        if abs(s - 1) > .005:
-            k = k.resize((max(1, int(k.width * s)), max(1, int(k.height * s))), Image.BILINEAR)
-        img.paste(k, (int(z(x) - k.width / 2), int(z(y) - k.height / 2 + z(2))), k)
-        if i == faol:
-            d = ImageDraw.Draw(img)
-            _r_yulduz(d, z(x + w * s / 2 - 8), z(y - h * s / 2 + 4 - 12 * yulduz_y), z(24 + 6 * yulduz_y))
-    if zarb_i is not None:
-        _r_zarb_nuqtalari(img, zarb_i, t_zarb)
-    return img
-
-
-def _r_kirish_kadri(fon, T, mavzu, t, qator, zarb_i, t_zarb):
-    img = fon.copy()
-    d = ImageDraw.Draw(img)
-    cx = R.LW / 2
-    a = yumshoq(t * 2.5)
-    yy = (150 if not R.shorts else 260) - 30 * (1 - a)
-    _sarlavha_yoz(d, cx, yy, T["nom"], (110 if not R.shorts else 96) * max(.2, sakrash(min(1, t * 2.2))))
-    _sarlavha_yoz(d, cx, yy + (95 if not R.shorts else 100), T["shior"],
-                  sigdir(d, T["shior"], 56, R.LW - 60), (255, 255, 255))
-    kir = T["kirish"][mavzu]
-    if not R.shorts:
-        matn(d, cx, yy + 165, kir, sigdir(d, kir, 30, R.LW - 80), (255, 255, 255))
-    else:
-        so_z = kir.split(" ")
-        yarim = len(so_z) // 2
-        for j, q in enumerate((" ".join(so_z[:yarim]), " ".join(so_z[yarim:]))):
-            matn(d, cx, yy + 180 + j * 46, q, sigdir(d, q, 34, R.LW - 60), (255, 255, 255))
-    # 4 ta namuna katak
-    joylar, w, h = _r_joylar()
-    w2, h2 = w * .8, h * .8
-    for i in range(4):
-        x = cx + (i - 1.5) * (w2 + 20) if not R.shorts else cx + (i % 2 - .5) * (w2 + 24)
-        y = (520 if not R.shorts else 700 + (i // 2) * (h2 + 26))
-        tt = max(0.0, min(1.0, t * 3 - .5 - i * .25))
-        if tt <= 0:
-            continue
-        k = _r_katak(qator[i], w, h, True)
-        s = .8 * sakrash(tt) * (1.08 if i == zarb_i else 1)
-        k = k.resize((max(1, int(k.width * s)), max(1, int(k.height * s))), Image.BILINEAR)
-        img.paste(k, (int(z(x) - k.width / 2), int(z(y) - k.height / 2)), k)
-    if t > .5:
-        _r_zarb_nuqtalari(img, zarb_i, t_zarb)
-    return img
-
-
-def _r_level_kadri(fon, T, mavzu, level, t):
-    img = fon.copy()
-    _r_sarlavha(img, T, None, mavzu)
-    d = ImageDraw.Draw(img)
-    cx, cy = R.LW / 2, R.LH / 2 - 20
-    s = sakrash(min(1, t * 3))
-    _sarlavha_yoz(d, cx, cy - 20, f"LEVEL {level}", sigdir(d, f"LEVEL {level}", 150, R.LW - 80) * max(.15, s))
-    for k in range(5):
-        tk_ = max(0.0, min(1.0, t * 4 - .4 - k * .12))
-        if tk_ > 0:
-            _r_yulduz(d, z(cx + (k - 2) * 70), z(cy + 110), z(28 * sakrash(tk_)),
-                      (255, 214, 10) if k < level else (120, 120, 160))
-    if level > 1 and t > .3:
-        ss = T["eng_tez"] if level == 5 else T["tez"]
-        matn(d, cx, cy + 190, ss, 44, (255, 255, 255))
-    return img
-
-
-def _r_oxiri_kadri(fon, T, t):
-    img = fon.copy()
-    d = ImageDraw.Draw(img)
-    cx, cy = R.LW / 2, R.LH / 2
-    s = sakrash(min(1, t * 2.5))
-    _sarlavha_yoz(d, cx, cy - 70, T["oxiri"], 110 * max(.2, s))
-    matn(d, cx, cy + 40, T["oxiri2"], sigdir(d, T["oxiri2"], 44, R.LW - 70), OQ)
-    matn(d, cx, cy + 100, T["izohga"], sigdir(d, T["izohga"], 36, R.LW - 70), (255, 214, 10))
-    if KANAL["user"]:
-        o = T["obuna"].format(u=KANAL["user"])
-        matn(d, cx, cy + 165, o, sigdir(d, o, 32, R.LW - 80), (255, 255, 255))
-    if kanal_bor():
-        bel = kanal_belgisi(z(110))
-        img.paste(bel, (z(cx - 55), z(cy - 260)), bel)
-    for k in range(5):
-        _r_yulduz(d, z(cx + (k - 2) * 64), z(cy - 160 + (0 if kanal_bor() else 40)), z(24))
-    return img
-
-
-def _r_gaplar(mavzu, til, T):
-    if til == "uz":
-        tartib = ["Birinchi", "Ikkinchi", "Uchinchi", "To'rtinchi", "Beshinchi"]
-        g = {"kirish": f"Ritmjonga xush kelibsiz! {T['kirish'][mavzu]} {T['tayyor']}"}
-        for L in range(1, 6):
-            g[L] = f"{tartib[L - 1]} level!" + (" Endi tezroq!" if L in (2, 3, 4) else " Eng tez!" if L == 5 else "")
-        g["oxiri"] = f"{T['oxiri']} {T['oxiri2']} {T['izohga']}"
-    else:
-        sonlar = ["one", "two", "three", "four", "five"]
-        g = {"kirish": f"Welcome to Ritmjon! {T['kirish'][mavzu]} {T['tayyor']}"}
-        for L in range(1, 6):
-            g[L] = f"Level {sonlar[L - 1]}!" + (" Faster!" if L in (2, 3, 4) else " The fastest!" if L == 5 else "")
-        g["oxiri"] = f"{T['oxiri']} {T['oxiri2']} {T['izohga']}"
-    return g
-
-
-def _r_bpm(trek, level, mavzu):
-    b = RITMLAR[trek][2] * _R_LEVEL_TEZ[level - 1]
-    return int(round(min(b, 150 if mavzu == "raqam" else 140)))
-
-
-def _r_reja(levellar, trek, mavzu, gap_d):
-    """Video rejasi: bo'laklar ro'yxati [(tur, bpm, taktlar, malumot)]. gap_d — diktor gaplari uzunligi."""
-    zs = _r_zarb_soni(mavzu)
-    reja = []
-    bpm1 = _r_bpm(trek, 1, mavzu)
-    takt1 = 240 / bpm1
-    reja.append(("kirish", bpm1, max(2, math.ceil((gap_d.get("kirish", 0) + 1.0) / takt1)), None))
-    for L, qatorlar in enumerate(levellar, 1):
-        bpm = _r_bpm(trek, L, mavzu)
-        takt = 240 / bpm
-        reja.append(("level", bpm, max(1, math.ceil((gap_d.get(L, 0) + .5) / takt)), L))
-        for qi, qator in enumerate(qatorlar):
-            reja.append(("korsat", bpm, 1, (L, qator)))
-            reja.append(("ayt", bpm, 2 * zs, (L, qator)))
-    bpm5 = _r_bpm(trek, 5, mavzu)
-    reja.append(("oxiri", bpm5, max(2, math.ceil((gap_d.get("oxiri", 0) + 1.2) / (240 / bpm5))), None))
-    return reja
-
-
-def _r_davom(reja):
-    return sum(t * 240 / b for _, b, t, _m in reja)
-
-
-def _ritm_bitta(levellar, chiqish, shorts, til, mavzu, musiqa, progress, bosh, umumiy, belgi,
-                diktor=None, trek=0, fon=None):
-    rejim(shorts)
-    _R_KATAK_KESH.clear()
-    T = RTIL[til]
-    ff = ffmpeg_topish()
-    zs = _r_zarb_soni(mavzu)
-    # --- diktor
-    gap = {}
-    if diktor is not None:
-        gaplar = _r_gaplar(mavzu, til, T)
-        kalitlar = list(gaplar)
-
-        def xabar_(x):
-            if progress:
-                progress(bosh, umumiy, f"{belgi}{x}")
-        fayllar = tts_fayllar([gaplar[k] for k in kalitlar], til, diktor, xabar_)
-        for k, (_g, yol_) in zip(kalitlar, fayllar):
-            gap[k] = _ffmpeg_dekod(yol_)
-    gap_d = {k: len(v) / SAMPLE_RATE for k, v in gap.items()}
-    reja = _r_reja(levellar, trek, mavzu, gap_d)
-    # --- fonlar: har levelda boshqa rang (yoki tanlangan bitta)
-    if fon in BAYROQ_FONLARI:
-        pal = [PALITRALAR[BAYROQ_FONLARI[fon][1]]] * 6
-    else:
-        pal = PALITRALAR[:]
-        random.shuffle(pal)
-    fonlar = {}
-
-    def fon_ol(L):
-        p_ = pal[L % len(pal)]
-        if p_ not in fonlar:
-            fonlar[p_] = _r_fon(p_)
-        return fonlar[p_]
-
-    tmp = tempfile.mkdtemp()
-    v_yol, a_yol = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
-    flags = 0x08000000 if os.name == "nt" else 0
-    p = subprocess.Popen(
-        [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-         "-s", f"{R.W}x{R.H}", "-r", str(FPS), "-i", "-",
-         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-profile:v", "high",
-         "-pix_fmt", "yuv420p", "-g", str(FPS * 2), v_yol],
-        stdin=subprocess.PIPE, creationflags=flags)
-    voqealar, nutq, taktlar = [], [], []      # taktlar: (boshlanish, bpm, global takt raqami)
-    vaqt = 0.0
-    kadr_n = 0
-    oldingi = [None, None]
-
-    def yoz(img, kalit=None):
-        nonlocal kadr_n
-        if kalit is not None and kalit == oldingi[0]:
-            b_ = oldingi[1]
-        else:
-            b_ = img.convert("RGB").tobytes()
-            oldingi[0], oldingi[1] = kalit, b_
-        p.stdin.write(b_)
-        kadr_n += 1
-
-    try:
-        takt_n = 0
-        qator_n = 0
-        jami_qator = sum(len(q) for q in levellar)
-        for tur, bpm, nt, mal in reja:
-            zarb = 60 / bpm
-            dav = nt * 4 * zarb
-            for k in range(nt):
-                taktlar.append((vaqt + k * 4 * zarb, bpm, takt_n))
-                takt_n += 1
-            t_bosh = vaqt
-            f0, f1 = round(t_bosh * FPS), round((t_bosh + dav) * FPS)
-            L = mal if tur == "level" else mal[0] if isinstance(mal, tuple) else (1 if tur == "kirish" else 5)
-            fon_ = fon_ol(L)
-            if tur == "kirish":
-                namuna = []
-                for x in levellar[2][0] + levellar[4][0]:
-                    if all(x is not y for y in namuna):
-                        namuna.append(x)
-                namuna = namuna[:4]
-                d_ = gap.get("kirish")
-                if d_:
-                    voqealar.append((t_bosh + .3, d_)); nutq.append((t_bosh + .3, t_bosh + .3 + len(d_) / SAMPLE_RATE))
-            elif tur == "level":
-                voqealar.append((t_bosh, galaba_ovozi(L - 1)))
-                d_ = gap.get(L)
-                if d_:
-                    voqealar.append((t_bosh + .25, d_)); nutq.append((t_bosh + .25, t_bosh + .25 + len(d_) / SAMPLE_RATE))
-            elif tur == "korsat":
-                qator = mal[1]
-                for i in range(8):
-                    voqealar.append((t_bosh + i * zarb / 2, [v * .45 for v in otish_ovozi("pop", .9 + i * .05)]))
-                if progress:
-                    progress(bosh + qator_n, umumiy, f"{belgi}LEVEL {L}")
-            elif tur == "oxiri":
-                voqealar.append((t_bosh, galaba_ovozi(0)))
-                d_ = gap.get("oxiri")
-                if d_:
-                    voqealar.append((t_bosh + .3, d_)); nutq.append((t_bosh + .3, t_bosh + .3 + len(d_) / SAMPLE_RATE))
-            yozuv_doim = L <= 2 and mavzu != "misol"
-            for f in range(f0, f1):
-                t = f / FPS - t_bosh
-                zi = int(t / zarb)
-                tz = t - zi * zarb
-                if tur == "kirish":
-                    yoz(_r_kirish_kadri(fon_, T, mavzu, t / dav * nt / 2, namuna, zi % 4, tz))
-                elif tur == "level":
-                    yoz(_r_level_kadri(fon_, T, mavzu, L, t / (4 * zarb)), ("lv", L, min(f - f0, 90)))
-                elif tur == "korsat":
-                    qator = mal[1]
-                    ch = [max(0.0, min(1.0, (t - i * zarb / 2) / (zarb * .9))) for i in range(8)]
-                    tayyor_ = all(c >= 1 for c in ch)
-                    kal = ("k", id(qator), zi % 4, round(min(tz, .6), 2)) if tayyor_ else None
-                    yoz(_r_qator_kadri(fon_, T, L, mavzu, qator, [yozuv_doim] * 8, chiqish=ch, zarb_i=zi % 4,
-                                       t_zarb=tz), kal)
-                elif tur == "ayt":
-                    qator = mal[1]
-                    faol = min(7, zi // zs)
-                    tf = t - faol * zs * zarb               # katak yonganidan beri
-                    ochiq_vaqt = zarb * (.5 if zs == 1 else 1.0)
-                    ochiq = [yozuv_doim or i < faol or (i == faol and tf >= ochiq_vaqt) for i in range(8)]
-                    puls = math.exp(-tz * 9)
-                    yb = abs(math.sin(min(tz / min(zarb, .5), 1) * math.pi))
-                    kal = ("a", id(qator), faol, tuple(ochiq), zi % 4, round(min(tz, .6), 2))
-                    yoz(_r_qator_kadri(fon_, T, L, mavzu, qator, ochiq, faol, puls, zarb_i=zi % 4, t_zarb=tz,
-                                       yulduz_y=yb), kal)
-                else:
-                    yoz(_r_oxiri_kadri(fon_, T, t / 2), ("ox", min(f - f0, 60)))
-            if tur == "ayt":
-                qator_n += 1
-            vaqt = t_bosh + dav
-        p.stdin.close(); p.wait()
-        if p.returncode:
-            raise RuntimeError("Video kodlashda xato (ffmpeg).")
-        jami = kadr_n / FPS
-        if progress:
-            progress(bosh + jami_qator, umumiy, f"{belgi}ovoz va zarbli kuy qo'shilmoqda...")
-        _r_ovoz_yoz(a_yol, taktlar, trek, voqealar, nutq, jami, musiqa)
-        subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
-                        "-movflags", "+faststart", "-shortest", chiqish],
-                       check=True, creationflags=flags)
-    finally:
-        if p.poll() is None:
-            p.kill()
-        shutil.rmtree(tmp, ignore_errors=True)
-    return jami
-
-
-def _r_ovoz_yoz(yol, taktlar, trek, voqealar, nutq, jami, musiqa):
-    """Zarbli kuy taktma-takt (har level o'z tezligida) + effektlar + diktor (u gapirganda kuy pasayadi)."""
-    import array
-    sr = SAMPLE_RATE
-    n = int(sr * (jami + .5))
-    buf = [0.0] * n
-    if musiqa > 0:
-        for t0, bpm, tn in taktlar:
-            halqa = ritm_trek(trek, bpm)
-            tl = len(halqa) / 8
-            b0 = int(round((tn % 8) * tl))
-            b1 = int(round((tn % 8 + 1) * tl))
-            s0 = int(round(t0 * sr))
-            parcha = halqa[b0:b1]
-            for i, v in enumerate(parcha):
-                j = s0 + i
-                if j >= n:
-                    break
-                buf[j] += v * musiqa
-        if nutq:                                   # diktor gapirganda kuy pasayadi
-            otish = int(sr * .2)
-            for b_, o_ in nutq:
-                b_, o_ = int(b_ * sr), int(o_ * sr)
-                for i in range(max(0, b_ - otish), min(n, o_ + otish)):
-                    if i < b_:
-                        k = 1 - .55 * (i - b_ + otish) / otish
-                    elif i > o_:
-                        k = .45 + .55 * (i - o_) / otish
-                    else:
-                        k = .45
-                    buf[i] *= k
-        sondir = int(sr * 1.2)                      # oxirida asta so'nadi
-        oxir = int(jami * sr)
-        for i in range(max(0, oxir - sondir), n):
-            buf[i] *= max(0.0, (oxir - i) / sondir)
-    for vaqt_, signal in voqealar:
-        s = int(vaqt_ * sr)
-        for i, v in enumerate(signal):
-            if s + i < n:
-                buf[s + i] += v
-            else:
+    def _simulyatsiya(self, uzunlik):
+        fz = _TbFizika(self.p, self.kir_b, self.ch_b, self.c, self.w)
+        self.fz = fz
+        nav, oq, Tch = fz.hisobla(1.0, 0.0)
+        self.tau = 0.045
+        self.tau_dum = 0.02
+        self.T_kirish = 1.0
+        dum = oq[fz.chiqish][2] * self.tau_dum
+        TOLISH = max(14.0, uzunlik - self.T_kirish - dum - 2.2 - 3.2)
+        Q = Tch / TOLISH                       # hajm/soniya
+        for _ in range(4):
+            nav, oq, Tch = fz.hisobla(Q, self.tau)
+            if abs(Tch - TOLISH) < 1.0:
                 break
-    a = array.array("h", (int(max(-1.0, min(1.0, v)) * 32000) for v in buf))
-    if sys.byteorder == "big":
-        a.byteswap()
-    with wave.open(yol, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
-        w.writeframes(a.tobytes())
+            Q *= Tch / TOLISH
+        self.T_tola = self.T_kirish + Tch      # chiqishga yetdi -> tepadan quyilish to'xtaydi
+        self.nav = [(i, self.T_kirish + t, d) for (i, t, d) in nav]
+        self.oq = {i: (self.T_kirish + t, ota, mas) for i, (t, ota, mas) in oq.items()}
+        self.t_cho = {i: (t, d) for (i, t, d) in self.nav}
+        self.T_bosh = self.T_tola + self.oq[fz.chiqish][2] * self.tau_dum + 2.2
+        self.T_oxir = self.T_bosh + 3.2
+        # har oqim bloki uchun tushish x nuqtasi: yondan kelsa shu devorga yopishib tushadi
+        self.sx = {}
+        en2 = _tk(3)
+        for i, (ta, ota, mas) in sorted(self.oq.items(), key=lambda kv: kv[1][0]):
+            r = self.blok_rect(fz.bl[i])
+            if ota < 0:
+                self.sx[i] = (r[0] + r[2]) / 2
+                continue
+            ob, b = fz.bl[ota], fz.bl[i]
+            if ob[1] == b[1]:
+                self.sx[i] = r[2] - en2 if ob[0] > b[0] else r[0] + en2
+            else:
+                self.sx[i] = min(r[2] - en2, max(r[0] + en2, self.sx.get(ota, (r[0] + r[2]) / 2)))
+        self.quyilgan = sum(fz.yuza[i] for (i, _, _) in nav)
+    def blok_rect(self, b):
+        def o(i, o0):
+            return o0 + (i // 2) * self.c + (0 if i % 2 == 0 else self.w), (self.w if i % 2 == 0 else self.c - self.w)
+        x0, wx = o(b[0], self.ox)
+        y0, wy = o(b[1], self.oy)
+        return (_tk(x0), _tk(y0), _tk(x0 + wx), _tk(y0 + wy))
+
+    def markaz(self, b):
+        r = self.blok_rect(b)
+        return ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
+
+    def _tayyorla(self):
+        rnd = self.rnd
+        fon = Image.new("RGB", (_TB_W, _TB_H), (17, 19, 23))
+        d = ImageDraw.Draw(fon)
+        for y in range(0, _TB_H, 4):
+            t = abs(y / _TB_H - 0.45)
+            c = int(21 - 10 * t)
+            d.rectangle([0, y, _TB_W, y + 3], fill=(c, c + 2, c + 6))
+        devor = Image.new("L", (_TB_W, _TB_H), 0)
+        dd = ImageDraw.Draw(devor)
+        yolak = Image.new("L", (_TB_W, _TB_H), 0)
+        dy = ImageDraw.Draw(yolak)
+        kat = self.kat
+        for by in range(2 * self.H + 1):
+            for bx in range(2 * self.W + 1):
+                b = (bx, by)
+                r = self.blok_rect(b)
+                r1 = (r[0], r[1], r[2] - 1, r[3] - 1)
+                if b in self.p:
+                    dy.rectangle(r1, fill=255); continue
+                if bx % 2 == 1 and by % 2 == 1:
+                    continue
+                xs = [(bx-1)//2, bx//2] if bx % 2 == 0 else [(bx-1)//2]
+                ys = [(by-1)//2, by//2] if by % 2 == 0 else [(by-1)//2]
+                if any((x, y) in kat for x in xs for y in ys):
+                    dd.rectangle(r1, fill=255)
+        # chiqish ostidan ekran pastigacha yo'lak (oqim ko'rinsin)
+        cr = self.blok_rect(self.ch_b)
+        dy.rectangle((cr[0], cr[3], cr[2] - 1, _TB_H), fill=255)
+        self.yolak = yolak
+        # devor: kulrang, yuqori-chap yorug', past-o'ng soya (bo'rtma)
+        img = fon.copy()
+        img.paste((58, 61, 67), (0, 0), devor)
+        yor = ImageChops.subtract(devor, ImageChops.offset(devor, _tk(2), _tk(2)))
+        soy = ImageChops.subtract(devor, ImageChops.offset(devor, -_tk(2), -_tk(2)))
+        img.paste((82, 86, 94), (0, 0), yor)
+        img.paste((38, 40, 45), (0, 0), soy)
+        self.fon_labirint = img
+        # suv teksturasi: gradient + sekin suzuvchi yaltiroq naqsh
+        sv = Image.new("RGB", (_TB_W, _TB_H))
+        d2 = ImageDraw.Draw(sv)
+        y0, y1 = _tk(self.oy - 150), _tk(self.oy + self.H * self.c)
+        for y in range(_TB_H):
+            t = min(1, max(0, (y - y0) / max(1, (y1 - y0))))
+            d2.line([(0, y), (_TB_W, y)], fill=tuple(int(_TB_SUV_YUQORI[i] + (_TB_SUV_PAST[i] - _TB_SUV_YUQORI[i]) * t) for i in range(3)))
+        self.suv = sv
+        T = 160
+        px = []
+        for y in range(T):
+            for x in range(T):
+                a = 2 * math.pi * x / T; b = 2 * math.pi * y / T
+                v = (math.sin(2 * a + 1.3 * math.sin(b)) + math.sin(3 * b + 1.1 * math.sin(2 * a)) + 0.6 * math.sin(a + 2 * b))
+                px.append(int(min(255, max(0.0, v - 1.0) * 16)))
+        pl = Image.new("L", (T, T)); pl.putdata(px)
+        pl = pl.resize((_tk(T), _tk(T)), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3))
+        P = pl.size[0]
+        katta = Image.new("L", (_TB_W + P, _TB_H + P))
+        for yy in range(0, _TB_H + P, P):
+            for xx in range(0, _TB_W + P, P):
+                katta.paste(pl, (xx, yy))
+        self.tolqin, self.tolqin_P = katta.convert("RGB"), P
+        kx = self.markaz(self.kir_b)[0]
+        self.voronka = [(_tk(360) - _tk(230), _tk(-6)), (_tk(360) + _tk(230), _tk(-6)), (kx, _tk(self.oy) - _tk(34))]
+        self.vtip = self.voronka[2]
+        self.rect_l = [self.blok_rect(b) for b in self.fz.bl]
+
+    def suv_kadr(self, t):
+        P = self.tolqin_P
+        ox, oy = int(t * _tk(11)) % P, int(t * _tk(7)) % P
+        return ImageChops.add(self.suv, self.tolqin.crop((ox, oy, ox + _TB_W, oy + _TB_H)))
+
+    # ------------- kadrlar
+    def kadrlar(self):
+        for fi in range(int(self.T_oxir * _TB_FPS)):
+            yield self.kadr(fi / _TB_FPS, fi)
+
+    def kadr(self, t, fi=0):
+        fz = self.fz
+        n = fz.n
+        sarlavha = _tb_shrift(_tk(48), serif=True)
+        kichik = _tb_shrift(_tk(28))
+        vt = self.voronka
+        kir_r = self.blok_rect(self.kir_b)
+        ich = fz.chiqish
+        ch_r = self.rect_l[ich]
+        tau = self.tau
+        dum_ch = self.T_tola + self.oq[ich][2] * self.tau_dum
+        H2 = 2
+        def cho(i, t):
+            v = self.t_cho.get(i)
+            if v is None or t <= v[0]:
+                return 0.0
+            dv = max(v[1], 0.3)
+            x = min(1.0, (t - v[0]) / dv)
+            return x * x * (3 - 2 * x)
+        if True:
+            rr = random.Random(fi)
+            M = Image.new("L", (_TB_W // H2, _TB_H // H2), 0)
+            d = ImageDraw.Draw(M)
+            tomchilar = []
+            C = [cho(i, t) for i in range(n)]
+            for i in range(n):
+                x0, y0, x1, y1 = self.rect_l[i]
+                bw, bh = x1 - x0, y1 - y0
+                f = C[i]
+                # --- ko'l (cho'kkan qism), to'lqinli yuza
+                if f > 0.003:
+                    top = y1 - f * bh
+                    tepa_j = fz.ind.get((fz.bl[i][0], fz.bl[i][1] - 1), -1)
+                    ochiq = f < 0.999 or tepa_j < 0 or C[tepa_j] < 0.02
+                    if ochiq:
+                        v = self.t_cho[i]
+                        faol = max(0.0, 1 - (t - v[0] - max(v[1], 0.3)) / 2.5)
+                        amp = _tk(1.0) + _tk(2.6) * faol
+                        nuq = []
+                        for kq in range(6):
+                            x = x0 + bw * kq / 5
+                            nuq.append((x / H2, (top + amp * math.sin(x / _tk(11) + t * 4.2) + amp * 0.5 * math.sin(x / _tk(5) - t * 6.1)) / H2))
+                        d.polygon(nuq + [(x1 / H2, (y1 + 2) / H2), (x0 / H2, (y1 + 2) / H2)], fill=255)
+                    else:
+                        d.rectangle((x0 / H2, (y0 - 2) / H2, x1 / H2, (y1 + 2) / H2), fill=255)
+                # --- oqim / yupqa qatlam
+                o = self.oq.get(i)
+                if o is None or f >= 0.999:
+                    continue
+                ta, ota, mas = o
+                if t < ta:
+                    continue
+                dum = self.T_tola + mas * self.tau_dum   # quyilish to'xtagach oqim dumi
+                if t > dum + tau:
+                    continue
+                g = min(1.0, (t - ta) / tau)
+                gd = max(0.0, min(1.0, (t - dum) / tau))   # dum o'tib bo'lgan ulush
+                pj = fz.past[i]
+                tushadi = (i == ich) or (pj >= 0 and C[pj] < 0.97)
+                ob = fz.bl[ota] if ota >= 0 else None
+                b = fz.bl[i]
+                if tushadi:
+                    en = _tk(4.5) + _tk(1.0) * math.sin(t * 11 + i)
+                    cx = self.sx[i] + _tk(0.8) * math.sin(t * 7 + i * 0.7)
+                    yon = ob is not None and ob[1] == b[1]
+                    ys = (y1 - _tk(6)) if yon else y0         # yondan kelsa: pol sathidan oshib tushadi
+                    ya = ys + gd * (y1 - ys)
+                    yb = ys + g * (y1 - ys)
+                    if yon:
+                        # pol bo'ylab devorgacha sirpanib keladi
+                        xe = x1 if ob[0] > b[0] else x0
+                        xa_, xb_ = sorted((xe, cx))
+                        if gd < 1:
+                            d.rectangle((xa_ / H2, (y1 - _tk(6)) / H2, xb_ / H2, (y1 + 2) / H2), fill=255)
+                    if yb > ya:
+                        d.rectangle(((cx - en / 2) / H2, ya / H2, (cx + en / 2) / H2, (yb + 2) / H2), fill=255)
+                    if g >= 1 and pj >= 0 and gd == 0:
+                        pr = self.rect_l[pj]
+                        if C[pj] > 0.05:
+                            sy = pr[3] - C[pj] * (pr[3] - pr[1])
+                        elif fz.past[pj] < 0:
+                            sy = pr[3]
+                        else:
+                            sy = None
+                        if sy is not None:
+                            for _ in range(3):
+                                tomchilar.append((cx + rr.uniform(-_tk(10), _tk(10)), sy - rr.uniform(_tk(1), _tk(10)), rr.uniform(_tk(1.4), _tk(2.6))))
+                else:
+                    qal = _tk(5.5) + _tk(1.3) * math.sin(t * 6 + x0 / _tk(9))
+                    if ob is not None and ob[1] == b[1]:
+                        if ob[0] < b[0]:
+                            xa, xb = x0 + gd * bw, x0 + g * bw
+                        else:
+                            xa, xb = x1 - g * bw, x1 - gd * bw
+                    else:
+                        cx = self.sx[i]
+                        xa = max(x0, cx - g * bw) + gd * (cx - x0)
+                        xb = min(x1, cx + g * bw) - gd * (x1 - cx)
+                    if xb > xa:
+                        d.rectangle((xa / H2, (y1 - qal) / H2, xb / H2, (y1 + 2) / H2), fill=255)
+            # --- voronka va quyilish
+            tt = min(max(t, self.T_kirish), self.T_tola)
+            sath = 1 - 0.85 * (tt - self.T_kirish) / max(1e-6, self.T_tola - self.T_kirish)
+            ytop = vt[0][1] + (vt[2][1] - vt[0][1]) * (1 - sath) + _tk(10)
+            fr = (ytop - vt[0][1]) / (vt[2][1] - vt[0][1])
+            xl = vt[0][0] + (vt[2][0] - vt[0][0]) * fr
+            xr = vt[1][0] + (vt[2][0] - vt[1][0]) * fr
+            jon = 1.0 if t < self.T_tola else max(0.25, 1 - (t - self.T_tola) / 3)
+            sirt = [(xl + (xr - xl) * q / 24, ytop + jon * (_tk(3) * math.sin(q * 0.9 + t * 2.6) + _tk(1.5) * math.sin(q * 2.3 - t * 3.9))) for q in range(25)]
+            # --- chiqishdan oqim (ekran pastigacha)
+            if t >= self.T_tola:
+                ya = ch_r[1] + max(0.0, (t - dum_ch)) / 0.6 * (_TB_H - ch_r[1])
+                yb = ch_r[1] + min(1.0, (t - self.T_tola) / 0.6) * (_TB_H - ch_r[1])
+                if yb > ya:
+                    en = _tk(6) + _tk(1.2) * math.sin(t * 12)
+                    cx = (ch_r[0] + ch_r[2]) / 2 + _tk(1) * math.sin(t * 9)
+                    d.rectangle(((cx - en / 2) / H2, ya / H2, (cx + en / 2) / H2, yb / H2), fill=255)
+            # --- organik shakl
+            M = M.filter(ImageFilter.GaussianBlur(1.5)).point(lambda v: 255 if v > 110 else (0 if v < 70 else (v - 70) * 6))
+            M = M.resize((_TB_W, _TB_H), Image.BILINEAR)
+            dM = ImageDraw.Draw(M)
+            for (x, y, r) in tomchilar:
+                dM.ellipse((x - r, y - r, x + r, y + r), fill=255)
+            M = ImageChops.multiply(M, self.yolak)
+            dM = ImageDraw.Draw(M)
+            dM.polygon(sirt + [vt[2]], fill=255)
+            if t >= self.T_kirish:
+                yb_ = self.vtip[1] - _tk(6)
+                yo = kir_r[1] + _tk(3)
+                if t > self.T_tola:
+                    yb_ = yb_ + (yo - yb_) * min(1.0, (t - self.T_tola) / 0.3)
+                elif t < self.T_kirish + 0.25:
+                    yo = yb_ + (yo - yb_) * (t - self.T_kirish) / 0.25
+                if yo > yb_:
+                    en = _tk(5) + _tk(1) * math.sin(t * 13)
+                    cx = self.vtip[0]
+                    dM.rectangle((cx - en / 2, yb_, cx + en / 2, yo), fill=255)
+            img = self.fon_labirint.copy()
+            img.paste(self.suv_kadr(t), (0, 0), M)
+            chet = ImageChops.subtract(M, ImageChops.offset(M, 0, _tk(3)))
+            img.paste(_TB_SUV_CHETI, (0, 0), chet.point(lambda v: v * 2 // 3))
+            di = ImageDraw.Draw(img)
+            di.line([vt[0], vt[2], vt[1]], fill=(96, 102, 112), width=_tk(3))
+            img = self._bezak(img, t)
+            if t > self.T_bosh:
+                a = min(1.0, (t - self.T_bosh) / 0.7)
+                if t > self.T_oxir - 0.5:
+                    a = max(0.0, (self.T_oxir - t) / 0.5)
+                qat = Image.new("RGBA", (_TB_W, _TB_H), (8, 9, 11, int(160 * a)))
+                dq = ImageDraw.Draw(qat)
+                matn = TB_MATN[self.til]["savol"]
+                ost = TB_MATN[self.til]["yana"]
+                dq.text((_TB_W // 2, _tk(600)), matn, font=sarlavha, fill=(255, 255, 255, int(255 * a)), anchor="mm")
+                dq.text((_TB_W // 2, _tk(665)), ost, font=kichik, fill=_TB_SUV_CHETI + (int(220 * a),), anchor="mm")
+                img = Image.alpha_composite(img.convert("RGBA"), qat).convert("RGB")
+            return img
+
+    # ------------- bezaklar: labirint raqami, kanal, obuna / layk animatsiyalari
+    def _bezak(self, img, t):
+        bz = self.bezak
+        T = TB_MATN[self.til]
+        Y0 = _tk(1150)
+        qat = Image.new("RGBA", (_TB_W, _TB_H - Y0), (0, 0, 0, 0))
+        d = ImageDraw.Draw(qat)
+        dy = lambda y: y - Y0  # noqa: E731
+        # labirint raqami (chap yuqori burchak)
+        di = ImageDraw.Draw(img)
+        f_r = _tb_shrift(_tk(20))
+        matn_r = f"{T['labirint']} #{self.raqam}"
+        en_r = di.textlength(matn_r, font=f_r)
+        di.rounded_rectangle((_tk(16), _tk(16), _tk(16) + en_r + _tk(24), _tk(50)), radius=_tk(17),
+                             fill=(30, 33, 40), outline=(58, 62, 70), width=2)
+        di.text((_tk(28), _tk(33)), matn_r, font=f_r, fill=(150, 158, 172), anchor="lm")
+        # pastki qator: kanal (logo + nomi) yoki bo'lim nomi
+        cy = _tk(1252)
+        f_k = _tb_shrift(_tk(21))
+        if bz.get("kanal") and kanal_bor():
+            nom = (KANAL["nomi"] or KANAL["user"])[:30]
+            px = _tk(34)
+            en_n = d.textlength(nom, font=f_k)
+            x0 = (_TB_W - (px + _tk(10) + en_n)) / 2
+            b_ = kanal_belgisi(px)
+            qat.paste(b_, (int(x0), int(dy(cy) - px / 2)), b_)
+            d.text((x0 + px + _tk(10), dy(cy)), nom, font=f_k, fill=(170, 176, 188, 255), anchor="lm")
+        else:
+            d.text((_TB_W // 2, dy(cy)), "Tinchlan bolajon", font=f_k, fill=(100, 106, 118, 255), anchor="mm")
+        # «Obuna bo'ling» tugmasi: 2.5–7.5 s, 4.6 s da bosiladi
+        if bz.get("obuna") and 2.5 <= t <= 7.6:
+            kir = min(1.0, (t - 2.5) / 0.45)
+            chiq = max(0.0, (t - 7.1) / 0.5)
+            e = 1 - (1 - kir) ** 3
+            y = _tk(1205) + (1 - e) * _tk(110) + chiq * _tk(120)
+            a = int(255 * max(0.0, min(1.0, e * (1 - chiq))))
+            bosildi = t >= 4.6
+            pul = 1.0 + (0.06 * math.sin((t - 4.6) * 18) * max(0.0, 1 - (t - 4.6) * 3) if bosildi else 0.0)
+            matn = T["obuna_ok"] if bosildi else T["obuna"]
+            f_o = _tb_shrift(int(_tk(26) * pul))
+            en_t = d.textlength(matn, font=f_o)
+            logo = kanal_bor() and KANAL["rasm"] is not None and bz.get("kanal")
+            px = _tk(54)
+            w = en_t + _tk(84)
+            jami = w + (px + _tk(14) if logo else 0)
+            x0 = (_TB_W - jami) / 2
+            if logo:
+                b_ = kanal_belgisi(px).copy()
+                b_.putalpha(b_.getchannel("A").point(lambda v: v * a // 255))
+                qat.paste(b_, (int(x0), int(dy(y) - px / 2)), b_)
+                x0 += px + _tk(14)
+            h = _tk(31) * pul
+            rang = (96, 100, 108, a) if bosildi else (229, 57, 53, a)
+            d.rounded_rectangle((x0, dy(y) - h, x0 + w, dy(y) + h), radius=h, fill=rang)
+            # qo'ng'iroqcha
+            bx, by_ = x0 + _tk(30), dy(y)
+            s_ = _tk(11)
+            d.pieslice((bx - s_, by_ - s_ * 1.3, bx + s_, by_ + s_ * .7), 180, 360, fill=(255, 255, 255, a))
+            d.polygon([(bx - s_, by_ - s_ * .3), (bx + s_, by_ - s_ * .3), (bx + s_ * 1.3, by_ + s_ * .7),
+                       (bx - s_ * 1.3, by_ + s_ * .7)], fill=(255, 255, 255, a))
+            d.ellipse((bx - s_ * .3, by_ + s_ * .7, bx + s_ * .3, by_ + s_ * 1.2), fill=(255, 255, 255, a))
+            d.text((x0 + _tk(54), dy(y)), matn, font=f_o, fill=(255, 255, 255, a), anchor="lm")
+            # bosish izi (halqa) va barmoq nuqtasi
+            if 4.0 <= t <= 5.6:
+                tx, ty = x0 + w * 0.62, dy(y) + _tk(6)
+                if t < 4.6:
+                    q = (t - 4.0) / 0.6
+                    tx += (1 - q) * _tk(90); ty += (1 - q) * _tk(70)
+                    d.ellipse((tx - _tk(13), ty - _tk(13), tx + _tk(13), ty + _tk(13)), fill=(255, 255, 255, 200))
+                else:
+                    q = (t - 4.6) / 1.0
+                    r = _tk(14) + q * _tk(46)
+                    d.ellipse((tx - r, ty - r, tx + r, ty + r), outline=(255, 255, 255, int(220 * (1 - q))),
+                              width=_tk(3))
+        # «Layk bosing»: suv chiqishga yetganda
+        t0 = self.T_tola + 0.3
+        if bz.get("layk") and t0 <= t <= t0 + 4.2:
+            q = t - t0
+            e = min(1.0, q / 0.35)
+            chiq = max(0.0, (q - 3.7) / 0.5)
+            a = int(255 * max(0.0, min(1.0, e * (1 - chiq))))
+            bosildi = q >= 1.3
+            sk = (0.6 + 0.4 * e) * (1 + (0.18 * math.sin((q - 1.3) * 16) * max(0.0, 1 - (q - 1.3) * 2.5) if bosildi else 0))
+            y = dy(_tk(1205))
+            matn = T["layk"]
+            f_l = _tb_shrift(_tk(26))
+            en_t = d.textlength(matn, font=f_l)
+            w = _tk(70) + en_t + _tk(34)
+            x0 = (_TB_W - w) / 2
+            h = _tk(31)
+            d.rounded_rectangle((x0, y - h, x0 + w, y + h), radius=h, fill=(255, 255, 255, int(a * .95)))
+            # bosh barmoq (layk belgisi)
+            cx, s_ = x0 + _tk(38), _tk(15) * sk
+            rang = (30, 136, 229, a) if bosildi else (60, 64, 72, a)
+            d.rounded_rectangle((cx - s_ * 1.1, y - s_ * .2, cx - s_ * .55, y + s_ * 1.0), radius=s_ * .15, fill=rang)
+            d.rounded_rectangle((cx - s_ * .45, y - s_ * .25, cx + s_ * 1.05, y + s_ * 1.0), radius=s_ * .3, fill=rang)
+            d.polygon([(cx - s_ * .45, y - s_ * .1), (cx - s_ * .05, y - s_ * 1.15), (cx + s_ * .35, y - s_ * 1.05),
+                       (cx + s_ * .25, y - s_ * .25)], fill=rang)
+            d.text((x0 + _tk(70), y), matn, font=f_l, fill=(40, 44, 52, a), anchor="lm")
+            if bosildi:
+                rr = random.Random(7)
+                for j in range(7):
+                    qq = (q - 1.3) * 1.1 - j * 0.06
+                    if 0 < qq < 1:
+                        hx = cx + rr.uniform(-_tk(40), _tk(40)) + math.sin(qq * 6 + j) * _tk(6)
+                        hy = y - _tk(20) - qq * _tk(110)
+                        r_ = _tk(5) + rr.uniform(0, _tk(4))
+                        al = int(a * (1 - qq))
+                        d.ellipse((hx - r_, hy - r_, hx, hy), fill=(239, 68, 96, al))
+                        d.ellipse((hx, hy - r_, hx + r_, hy), fill=(239, 68, 96, al))
+                        d.polygon([(hx - r_, hy - r_ / 2), (hx + r_, hy - r_ / 2), (hx, hy + r_ * .8)], fill=(239, 68, 96, al))
+        bolak = img.crop((0, Y0, _TB_W, _TB_H)).convert("RGBA")
+        img.paste(Image.alpha_composite(bolak, qat).convert("RGB"), (0, Y0))
+        return img
+
+    # ------------- ovoz: tanlangan tinch kuy + past shildirash + siyrak tomchilar
+    def ovoz(self, yol, kuy=0, kuch=0.6):
+        rnd = random.Random(self.raqam * 13 + 5)
+        sr = _TB_SR
+        n = int(self.T_oxir * sr)
+        s = [0.0] * n
+        kb = tinch_kuy(kuy)
+        L = len(kb)
+        kuch = max(0.05, min(1.0, kuch))
+        for i in range(n):
+            s[i] = kb[i % L] * kuch
+        ich = self.fz.chiqish
+        dum_ch = self.T_tola + self.oq[ich][2] * self.tau_dum
+        a1 = a2 = 0.0
+        g = 0.0
+        for i in range(n):
+            t = i / sr
+            if i % 64 == 0:
+                maq = 0.0
+                if self.T_kirish < t < self.T_tola + 0.3: maq = 1.0
+                if self.T_tola < t < dum_ch + 0.6: maq = max(maq, 0.8)
+                g += 0.02 * (maq * 0.016 - g)
+            x = rnd.uniform(-1, 1)
+            a1 += 0.08 * (x - a1)
+            a2 += 0.02 * (a1 - a2)
+            s[i] += g * (a1 - a2) * 4 * (1 + 0.4 * math.sin(t * 1.7))
+
+        def tomchi(t, f0, amp, dav=0.12, egri=0.5):
+            L_ = int(dav * sr); j0 = int(t * sr)
+            ph = 0.0
+            for i in range(L_):
+                j = j0 + i
+                if j >= n: break
+                x = i / L_
+                ph += 2 * math.pi * f0 * (1 + egri * x) / sr
+                s[j] += amp * math.sin(ph) * math.exp(-x * 5) * min(1, i / 200)
+        t = 1.4
+        while t < self.T_bosh:
+            t += rnd.uniform(0.5, 1.4)
+            tomchi(t, rnd.uniform(500, 880), rnd.uniform(0.022, 0.045))
+        if self.bezak.get("obuna"):
+            tomchi(4.6, 990, 0.09, 0.09, -0.3)
+        if self.bezak.get("layk"):
+            tomchi(self.T_tola + 1.6, 1180, 0.08, 0.09, -0.3)
+        for i in range(n):
+            t = i / sr
+            if t < 0.6: s[i] *= t / 0.6
+            if t > self.T_oxir - 1.5: s[i] *= max(0.0, (self.T_oxir - t) / 1.5)
+        eng = max(1e-6, max(abs(v) for v in s))
+        k_ = min(0.85 / eng, 3.0)
+        wav_yoz(yol, [v * k_ for v in s], sr)
 
 
-def ritm_muqova(levellar, til, mavzu, shorts, yol):
-    """YouTube muqovasi: RITMJON, «Zarbda ayt!», LEVEL 1-5 va 4 ta katak (bittasi yonib turibdi)."""
-    rejim(shorts)
-    _R_KATAK_KESH.clear()
-    T = RTIL[til]
-    img = _r_fon(random.choice(PALITRALAR))
-    d = ImageDraw.Draw(img)
-    # nurlar
-    nur = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    dn = ImageDraw.Draw(nur)
-    cx0, cy0 = z(R.LW / 2), z(R.LH / 2)
-    for k in range(18):
-        a0, a1 = k * math.pi / 9, k * math.pi / 9 + math.pi / 18
-        rr = z(1600)
-        dn.polygon([(cx0, cy0), (cx0 + rr * math.cos(a0), cy0 + rr * math.sin(a0)),
-                    (cx0 + rr * math.cos(a1), cy0 + rr * math.sin(a1))], fill=(255, 255, 255, 22))
-    img.paste(nur, (0, 0), nur)
-    d = ImageDraw.Draw(img)
-    qator = levellar[-1][0]
-    narsalar = []
-    for x in qator:
-        if all(x is not y for y in narsalar):
-            narsalar.append(x)
-    narsalar = (narsalar + qator)[:4]
-    joylar, w, h = _r_joylar()
-    if not R.shorts:
-        _sarlavha_yoz(d, 330, 170, T["nom"], 112)
-        _sarlavha_yoz(d, 330, 280, T["shior"], sigdir(d, T["shior"], 64, 560), (255, 255, 255))
-        xy = [(790 + (i % 2) * 300, 230 + (i // 2) * 250) for i in range(4)]
-        bx, by = 330, 420
-    else:
-        _sarlavha_yoz(d, R.LW / 2, 190, T["nom"], 112)
-        _sarlavha_yoz(d, R.LW / 2, 300, T["shior"], sigdir(d, T["shior"], 66, R.LW - 60), (255, 255, 255))
-        xy = [(R.LW / 2 + (i % 2 - .5) * 330, 560 + (i // 2) * 270) for i in range(4)]
-        bx, by = R.LW / 2, 1060
-    for i, (x, y) in enumerate(xy):
-        if i == 1:
-            d.rounded_rectangle([z(x - w * .58 - 10), z(y - h * .58 - 10), z(x + w * .58 + 10), z(y + h * .58 + 10)],
-                                radius=z(32), fill=(255, 214, 10))
-        k = _r_katak(narsalar[i], w, h, i != 3)
-        s = 1.12 if i == 1 else 1.0
-        k = k.resize((int(k.width * s), int(k.height * s)), Image.LANCZOS)
-        img.paste(k, (int(z(x) - k.width / 2), int(z(y) - k.height / 2)), k)
-        if i == 1:
-            _r_yulduz(d, z(x + w * .5), z(y - h * .55), z(34))
-    d.rounded_rectangle([z(bx - 210), z(by - 52), z(bx + 210), z(by + 52)], radius=z(52), fill=(225, 29, 72),
-                        outline=(255, 255, 255), width=z(6))
-    d.text((z(bx), z(by + 2)), "LEVEL 1-5", font=F(62), fill=(255, 255, 255), anchor="mm",
-           stroke_width=z(4), stroke_fill=(120, 10, 40))
-    m = T["mavzu"][mavzu].upper()
-    if not R.shorts:
-        matn(d, bx, by + 110, m, sigdir(d, m, 48, 560), (255, 255, 255))
-    else:
-        matn(d, bx, by + 110, m, 52, (255, 255, 255))
-    if kanal_bor():
-        bel = kanal_belgisi(z(90))
-        img.paste(bel, (z(R.LW - 110), z(R.LH - 110)), bel)
-    img.convert("RGB").save(yol, quality=92)
+def tinch_muqova(sahna, yol):
+    """Muqova: suv labirintni yarim to'ldirgan payt + katta sarlavha."""
+    t = sahna.T_kirish + (sahna.T_tola - sahna.T_kirish) * 0.72
+    img = sahna.kadr(t, 1).convert("RGBA")
+    T = TB_MATN[sahna.til]
+    qat = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(qat)
+    for y in range(_tk(330)):
+        d.line([(0, y), (_TB_W, y)], fill=(10, 12, 16, int(235 * (1 - y / _tk(330)) ** 0.8)))
+    f1 = _tb_shrift(_tk(78))
+    f2 = _tb_shrift(_tk(34))
+    for dx, dy_ in ((0, _tk(5)),):
+        d.text((_TB_W // 2 + dx, _tk(120) + dy_), T["muqova1"], font=f1, fill=(8, 40, 70, 255), anchor="mm")
+    d.text((_TB_W // 2, _tk(120)), T["muqova1"], font=f1, fill=(120, 214, 255, 255), anchor="mm",
+           stroke_width=_tk(3), stroke_fill=(10, 60, 110, 255))
+    d.text((_TB_W // 2, _tk(205)), f"{T['muqova2']}  #{sahna.raqam}", font=f2, fill=(235, 240, 248, 255), anchor="mm")
+    img = Image.alpha_composite(img, qat).convert("RGB")
+    img.save(yol, quality=92)
     return yol
 
 
-def ritm_youtube(levellar, til, mavzu, shorts, trek):
-    T = RTIL[til]
+def tinch_youtube(raqam, til):
     u = f"\n\n{KANAL['user']}" if KANAL["user"] else ""
-    sh = " #shorts" if shorts else ""
     if til == "uz":
-        m = {"bayroq": "Davlat bayroqlari", "raqam": "Sanashni o'rganamiz", "misol": "Tez hisob"}[mavzu]
-        nomi = f"Zarbda ayt! 🥁 {m} | Level 1-5 | Bolalar uchun ritm o'yini{sh}"
-        tavsif = (f"Ritmjon — zarbga tushib aytish o'yini! 🥁\n{T['kirish'][mavzu]}\n"
-                  "5 ta level: har levelda tezlik oshadi. Siz qaysi levelgacha yetib bordingiz? Izohda yozing! 👇\n\n"
-                  "Bolalar diqqat, xotira va nutqni o'yin orqali rivojlantiradi. Oilangiz bilan birga o'ynang! 👨‍👩‍👧"
-                  f"{u}\n\n#zarbdaayt #ritm #bolalaruchun #talim #oyin{sh}")
-        teglar = "zarbda ayt, ritm oyini, bolalar uchun, say the word on beat, sanash, bayroqlar, matematika, talim"
+        nomi = f"Suv labirintni to'ldiradi 💧 Tinchlantiruvchi video | Tinchlan bolajon #{raqam} #shorts"
+        tavsif = ("Tinchlan bolajon 💧 Suv labirint bo'ylab sekin oqib, chuqurlarni to'ldiradi va chiqishni topadi.\n"
+                  "Ko'zni dam oldiruvchi, tinchlantiruvchi video — uxlashdan oldin yoki dars oralig'ida tomosha qiling.\n"
+                  f"Suv chiqishga qaysi yo'ldan borishini oldindan topa olasanmi? 👇\n\nLabirint #{raqam}\n"
+                  "Musiqa va ovozlar: Bilimjon Studio (original)"
+                  f"{u}\n\n#tinchlanish #suvlabirint #bolalaruchun #relax #satisfying #shorts")
+        teglar = "tinchlantiruvchi video, suv labirint, bolalar uchun, relax, satisfying, water maze, uyqu oldidan"
     else:
-        m = {"bayroq": "Flags of the World", "raqam": "Counting 1-10", "misol": "Quick Math"}[mavzu]
-        nomi = f"Say It on the Beat! 🥁 {m} | Level 1-5 | Rhythm Game for Kids{sh}"
-        tavsif = (f"Ritmjon — a rhythm game for kids! 🥁\n{T['kirish'][mavzu]}\n"
-                  "5 levels, faster every time. Which level did you reach? Tell us in the comments! 👇\n\n"
-                  "Builds focus, memory and speaking skills through play. Fun for the whole family! 👨‍👩‍👧"
-                  f"{u}\n\n#sayitonthebeat #rhythmgame #kids #education #learning{sh}")
-        teglar = "say the word on beat, rhythm game, kids, counting, flags, math for kids, education, brain game"
+        nomi = f"Water Fills the Maze 💧 Calm & Relaxing | Tinchlan bolajon #{raqam} #shorts"
+        tavsif = ("Watch the water slowly flow through the maze, fill every pocket and find the exit 💧\n"
+                  "A calm, relaxing video for kids — perfect before bedtime or between lessons.\n"
+                  f"Can you guess which way the water will go? 👇\n\nMaze #{raqam}\n"
+                  "Music and sounds: Bilimjon Studio (original)"
+                  f"{u}\n\n#relaxing #watermaze #satisfying #calm #kids #shorts")
+        teglar = "water maze, relaxing video, satisfying, calm, kids, asmr water, bedtime"
     return dict(nomi=nomi[:100], tavsif=tavsif, teglar=teglar)
 
 
-def ritm_video_yarat(chiqish, mavzu="bayroq", raund=2, til="uz", progress=None, kanal_nomi="", kanal_user="",
-                     kanal_rasm="", musiqa=0.8, format="long", diktor=None, musiqa_trek=None, fon=None):
-    """Ritmjon: 5 level, har levelda raund ta 8 katakli qator. musiqa_trek — RITMLAR raqami yoki None."""
+def tinch_video_yarat(chiqish, raqam=1, uzunlik=50, kuy=0, til="uz", bezak=None, progress=None,
+                      kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.6):
+    """Tinchlan bolajon: bitta Shorts video (suv labirint). raqam — 1..50 labirint, kuy — TINCH_KUYLAR raqami."""
     kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
-    if mavzu not in RITM_MAVZULARI:
-        mavzu = "bayroq"
-    raund = max(1, min(4, int(raund)))
-    if mavzu == "bayroq":
-        def yuk_xabar(i, n):
-            if progress:
-                progress(0, 1, f"Bayroq rasmlari yuklanmoqda {i}/{n}...")
-        bayroqlar_yukla(None, yuk_xabar)
-    if not isinstance(musiqa_trek, int) or not 0 <= musiqa_trek < len(RITMLAR):
-        musiqa_trek = random.randrange(len(RITMLAR))
-    asos = os.path.splitext(chiqish)[0]
-    ishlar = []
-    if format in ("long", "ikkalasi"):
-        ishlar.append((ritm_savollari(mavzu, til, raund), asos + ".mp4", False))
-    if format in ("shorts", "ikkalasi"):
-        r_ = raund
-        while True:                                 # Shorts 3 daqiqadan oshmasin
-            lv = ritm_savollari(mavzu, til, r_)
-            if r_ == 1 or _r_davom(_r_reja(lv, musiqa_trek, mavzu, {"kirish": 6, "oxiri": 5})) <= SHORTS_MAX - 8:
-                break
-            r_ -= 1
-        ishlar.append((lv, asos + ("_shorts" if format == "ikkalasi" else "") + ".mp4", True))
-    umumiy = sum(sum(len(q) for q in x[0]) for x in ishlar)
-    natija, bosh = [], 0
-    for lv, yol, shorts in ishlar:
-        belgi = ("Shorts" if shorts else "Long") + ":  "
-        davom = _ritm_bitta(lv, yol, shorts, til, mavzu, musiqa, progress, bosh, umumiy, belgi,
-                            diktor, musiqa_trek, fon)
-        bosh += sum(len(q) for q in lv)
-        muq = ritm_muqova(lv, til, mavzu, shorts, os.path.splitext(yol)[0] + "_muqova.jpg")
-        natija.append(dict(yol=yol, turi="shorts" if shorts else "long", qism=None, davom=davom, muqova=muq,
-                           youtube=ritm_youtube(lv, til, mavzu, shorts, musiqa_trek)))
-    with open(asos + "_youtube.txt", "w", encoding="utf-8") as f:
-        for n in natija:
-            f.write("=" * 70 + f"\nVIDEO:  {os.path.basename(n['yol'])}\nMUQOVA: {os.path.basename(n['muqova'])}\n"
-                    + "=" * 70 + "\n\n")
-            f.write("NOMI:\n" + n["youtube"]["nomi"] + "\n\nTAVSIF:\n" + n["youtube"]["tavsif"]
-                    + "\n\nTEGLAR:\n" + n["youtube"]["teglar"] + "\n\n\n")
+    if til not in TB_MATN:
+        til = "uz"
+    if not isinstance(kuy, int) or not 0 <= kuy < len(TINCH_KUYLAR):
+        kuy = random.randrange(len(TINCH_KUYLAR))
     if progress:
-        progress(umumiy, umumiy, "Tayyor")
+        progress(0, 1, "Suv yo'li hisoblanmoqda...")
+    s = _TbSahna(raqam, uzunlik, til, bezak)
+    if progress:
+        progress(0, 1, "Musiqa va suv ovozi tayyorlanmoqda...")
+    asos = os.path.splitext(chiqish)[0]
+    wav = asos + "_ovoz.wav"
+    s.ovoz(wav, kuy, musiqa)
+    n = int(s.T_oxir * _TB_FPS)
+    flags = 0x08000000 if os.name == "nt" else 0
+    p = subprocess.Popen(
+        [ffmpeg_topish(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{_TB_W}x{_TB_H}", "-r", str(_TB_FPS), "-i", "-", "-i", wav,
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p",
+         "-g", str(_TB_FPS * 2), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+         "-movflags", "+faststart", chiqish],
+        stdin=subprocess.PIPE, creationflags=flags)
+    try:
+        for fi in range(n):
+            p.stdin.write(s.kadr(fi / _TB_FPS, fi).tobytes())
+            if progress and fi % 30 == 0:
+                progress(fi, n, f"Kadrlar {fi}/{n}")
+        p.stdin.close()
+        if p.wait() != 0:
+            raise RuntimeError("ffmpeg videoni yoza olmadi")
+    finally:
+        try:
+            p.stdin.close()
+        except Exception:  # noqa
+            pass
+        try:
+            os.remove(wav)
+        except OSError:
+            pass
+    muq = tinch_muqova(s, asos + "_muqova.jpg")
+    natija = [dict(yol=chiqish, turi="shorts", qism=None, davom=s.T_oxir, muqova=muq,
+                   youtube=tinch_youtube(s.raqam, til))]
+    if progress:
+        progress(n, n, "Tayyor")
     return natija
-
 
 # =================================================================== PAPKA
 # 3.6: tayyor videolar Ish stolidagi «Bilimjon Studio videolari» papkasiga joylanadi.
@@ -5960,19 +6016,19 @@ def oyna():
     himoya_sahifa = tk.Frame(sahifalar, bg=FON_R)
     tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
     b_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
-    ritm_sahifa = tk.Frame(sahifalar, bg=FON_R)
-    r_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    tinch_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    t_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
 
     def sahifa_och(nom):
         for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa, tanlov_sahifa, b_tanlov_sahifa,
-                  ritm_sahifa, r_tanlov_sahifa):
+                  tinch_sahifa, t_tanlov_sahifa):
             f.pack_forget()
-        if nom in ("tanlov", "b_tanlov", "r_tanlov"):
+        if nom in ("tanlov", "b_tanlov", "t_tanlov"):
             orqaga.pack(side="right", padx=(12, 0))
             root._tanlovlar[nom]()
             if nom == "b_tanlov" and hasattr(root, "_bayroq_yukla"):
                 root._bayroq_yukla()
-            {"tanlov": tanlov_sahifa, "b_tanlov": b_tanlov_sahifa, "r_tanlov": r_tanlov_sahifa}[nom].pack(
+            {"tanlov": tanlov_sahifa, "b_tanlov": b_tanlov_sahifa, "t_tanlov": t_tanlov_sahifa}[nom].pack(
                 fill="both", expand=True)
             return
         if nom == "bosh":
@@ -5980,7 +6036,7 @@ def oyna():
             bosh_sahifa.pack(fill="both", expand=True)
         else:
             orqaga.pack(side="right", padx=(12, 0))
-            {"bayroq": bayroq_sahifa, "himoya": himoya_sahifa, "ritm": ritm_sahifa}.get(nom, raqamjon_sahifa).pack(
+            {"bayroq": bayroq_sahifa, "himoya": himoya_sahifa, "tinch": tinch_sahifa}.get(nom, raqamjon_sahifa).pack(
                 fill="both", expand=True)
     orqaga.config(command=lambda: sahifa_och("bosh"))
 
@@ -6040,7 +6096,7 @@ def oyna():
         d.ellipse([s_ * .42, s_ * .24, s_ * .58, s_ * .40], fill=(148, 163, 184))
         return im.resize((px, px), Image.LANCZOS)
 
-    bolim_kartasi(kq, 1, "Raqamjon", "Matematika misollari videosi:\nvariantlar, taymer va tushuntirish",
+    bolim_kartasi(kq, 1, "Raqamli bolajon", "Matematika misollari videosi:\nvariantlar, taymer va tushuntirish",
                   tk_rasm(ikonka_rasm(110)), KOK, True,
                   buyruq_=lambda: sahifa_och("tanlov")).pack(side="left", padx=8)
 
@@ -6060,7 +6116,7 @@ def oyna():
         d.text((px * 3, px * 3.02), "?", font=shrift(px * .9), fill=(30, 27, 75), anchor="mm")
         im.paste(fon.resize((px, px), Image.LANCZOS), (0, 0), m.resize((px, px), Image.LANCZOS))
         return im
-    bolim_kartasi(kq, 2, "Bayroqjon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
+    bolim_kartasi(kq, 2, "Bayroqli bolajon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
                   tk_rasm(bayroq_belgi(110)), BINAFSHA, True,
                   buyruq_=lambda: sahifa_och("b_tanlov")).pack(side="left", padx=8)
     def himoya_belgi(px=110):
@@ -6084,34 +6140,27 @@ def oyna():
                   tk_rasm(himoya_belgi(110)), "#16a34a", True,
                   buyruq_=lambda: sahifa_och("himoya")).pack(side="left", padx=8)
 
-    def ritm_belgi(px=110):
+    def tinch_belgi(px=110):
         K = 4
         s_ = px * K
         im = Image.new("RGBA", (s_, s_), (0, 0, 0, 0))
         m_ = Image.new("L", im.size, 0)
         ImageDraw.Draw(m_).rounded_rectangle([0, 0, s_ - 1, s_ - 1], radius=s_ // 4, fill=255)
-        fon = Image.new("RGB", im.size)
+        fon = Image.new("RGB", im.size, (20, 24, 32))
         d = ImageDraw.Draw(fon)
-        for y in range(s_):
-            t_ = y / s_
-            d.line([(0, y), (s_, y)], fill=(int(249 - 24 * t_), int(115 - 86 * t_), int(22 + 50 * t_)))
-        for i_ in range(4):
-            x_, y_ = s_ * (.27 + (i_ % 2) * .46), s_ * (.3 + (i_ // 2) * .42)
-            r_ = s_ * (.2 if i_ == 1 else .17)
-            if i_ == 1:
-                d.rounded_rectangle([x_ - r_ - s_ * .03, y_ - r_ - s_ * .03, x_ + r_ + s_ * .03, y_ + r_ + s_ * .03],
-                                    radius=s_ * .07, fill=(255, 214, 10))
-            d.rounded_rectangle([x_ - r_, y_ - r_, x_ + r_, y_ + r_], radius=s_ * .06, fill=(255, 255, 255))
-            d.ellipse([x_ - r_ * .45, y_ - r_ * .45, x_ + r_ * .45, y_ + r_ * .45], fill=_R_SON_RANG[i_ * 2])
-        for k_ in range(4):
-            x_ = s_ * (.32 + k_ * .12)
-            rr = s_ * (.045 if k_ != 1 else .065)
-            d.ellipse([x_ - rr, s_ * .9 - rr, x_ + rr, s_ * .9 + rr], fill=(255, 214, 10) if k_ == 1 else (255, 255, 255))
+        lb = tb_labirint_rasm(7, 66).resize((int(s_ * .62), int(s_ * .62 * 1.45)), Image.NEAREST)
+        lb = lb.crop((0, 0, lb.width, int(s_ * .72)))
+        fon.paste(lb, (int(s_ * .19), int(s_ * .2)))
+        d.polygon([(s_ * .5, s_ * .06), (s_ * .66, s_ * .32), (s_ * .5, s_ * .42), (s_ * .34, s_ * .32)],
+                  fill=(98, 200, 244))
+        d.ellipse([s_ * .34, s_ * .2, s_ * .66, s_ * .44], fill=(98, 200, 244))
+        d.ellipse([s_ * .41, s_ * .26, s_ * .47, s_ * .32], fill=(220, 244, 255))
+        d.rectangle([s_ * .19, s_ * .7, s_ * .81, s_ * .92], fill=(24, 128, 206))
         im.paste(fon, (0, 0), m_)
         return im.resize((px, px), Image.LANCZOS)
-    bolim_kartasi(kq, 4, "Ritmjon", "Zarbda ayt! 8 ta rasm, zarbli kuy,\n5 level — tobora tezroq",
-                  tk_rasm(ritm_belgi(110)), "#ea580c", True, belgi="YANGI",
-                  buyruq_=lambda: sahifa_och("r_tanlov")).pack(side="left", padx=8)
+    bolim_kartasi(kq, 4, "Tinchlan bolajon", "Suv labirint: tinchlantiruvchi\nShorts, 50 ta labirint, 15 ta kuy",
+                  tk_rasm(tinch_belgi(110)), "#0ea5e9", True, belgi="YANGI",
+                  buyruq_=lambda: sahifa_och("t_tanlov")).pack(side="left", padx=8)
 
     # ---------------------------------------------------------------- RAQAMJON SAHIFASI
     tana_r = tk.Frame(raqamjon_sahifa, bg=FON_R)
@@ -6338,7 +6387,7 @@ def oyna():
         Boshlash funksiyasini qaytaradi."""
         fmt, til, diktor_bor, diktor = v["fmt"], v["til"], v["diktor_bor"], v["diktor"]
         musiqa_bor, musiqa_kuch, musiqa_trek, fon_mavzu = v["musiqa_bor"], v["musiqa_kuch"], v["musiqa_trek"], v["fon"]
-        # kuylar — boshqa kuylar ro'yxati (Ritmjon: zarbli kuylar; musiqa doim yoqiq)
+        # kuylar — boshqa kuylar ro'yxati (ixtiyoriy; berilsa musiqa doim yoqiq)
         kuy_royxat = kuylar or [(mz[0], mz[1]) for mz in MUSIQALAR]
         kuy_namuna = kuy_namuna or musiqa_namuna_yoli
         # bosh_qadam — ixtiyoriy qo'shimcha 1-qadam: dict(nom, qur(ramka, yangila), xulosa() -> str, tekshir() -> xato|None)
@@ -6640,7 +6689,7 @@ def oyna():
     # ---------------------------------------------------------------- BAYROQNI TOP SAHIFASI
     bt_tana = tk.Frame(bayroq_sahifa, bg=FON_R)
     bt_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
-    kb1, bb = karta_(bt_tana, 1, "Bayroqjon — sozlamalar", BINAFSHA, "kanal nomi va logosi — Raqamjon sozlamalaridan")
+    kb1, bb = karta_(bt_tana, 1, "Bayroqli bolajon — sozlamalar", BINAFSHA, "kanal nomi va logosi — Raqamli bolajon sozlamalaridan")
     kb1.pack(fill="x")
     bb.columnconfigure(1, weight=1)
     b_toplam = tk.StringVar(value=s.get("b_toplam", "mashhur"))
@@ -6703,7 +6752,7 @@ def oyna():
                                             diktor=b_diktor.get() if b_diktor_bor.get() else None,
                                             musiqa_trek=b_musiqa_trek.get(), fon=b_fon.get(),
                                             tanlangan=list(b_tanlangan) if b_tanlash.get() == "ozim" else None)
-                keyin(b_tayyor, papkalarga_joyla(natija, "Bayroqjon"), None)
+                keyin(b_tayyor, papkalarga_joyla(natija, "Bayroqli bolajon"), None)
             except Exception as e:  # noqa
                 vaqtincha_tozala(yol)
                 keyin(b_tayyor, None, str(e))
@@ -6946,7 +6995,7 @@ def oyna():
     h_tana = tk.Frame(himoya_sahifa, bg=FON_R)
     h_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
     kh1, hb = karta_(h_tana, 1, "Raqamjon himoyada — Raqamlar jangi", "#16a34a",
-                     "kanal va musiqa — Raqamjon sozlamalaridan")
+                     "kanal va musiqa — Raqamli bolajon sozlamalaridan")
     kh1.pack(fill="x")
     hb.columnconfigure(1, weight=1)
     ttk.Label(hb, text="Har darajada", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="w")
@@ -7045,122 +7094,357 @@ def oyna():
     root._himoya_saqla = lambda: {"h_soni": h_soni.get(), "h_vaqt": h_vaqt.get(), "h_qiyin": h_qiyin.get(),
                                   "h_til": h_til.get(), "h_format": h_fmt.get(), "h_seriya": h_seriya.get()}
 
-    # ---------------------------------------------------------------- RITMJON SAHIFASI
-    r_mavzu = tk.StringVar(value=s.get("r_mavzu", "bayroq"))
-    r_raund = tk.IntVar(value=s.get("r_raund", 2))
-    r_til = tk.StringVar(value=s.get("r_til", "uz"))
-    r_fmt = tk.StringVar(value=s.get("r_format", "shorts"))
-    r_diktor_bor = tk.BooleanVar(value=s.get("r_diktor_bor", True))
-    r_diktor = tk.IntVar(value=s.get("r_diktor", 0))
-    r_musiqa_bor = tk.BooleanVar(value=True)
-    r_musiqa_kuch = tk.DoubleVar(value=s.get("r_musiqa_kuch", 80))
-    r_musiqa_trek = tk.IntVar(value=s.get("r_musiqa_trek", -1))
-    r_fon = tk.StringVar(value=s.get("r_fon", "tasodifiy"))
-    r_tana = tk.Frame(ritm_sahifa, bg=FON_R)
-    r_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
-    kr1, rb = karta_(r_tana, 1, "Ritmjon — zarbda ayt!", "#ea580c", "kanal nomi va logosi — Raqamjon sozlamalaridan")
-    kr1.pack(fill="x")
-    rb.columnconfigure(1, weight=1)
-    ttk.Label(rb, text="Tanlovlar", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="nw", pady=6)
-    rtq_ = ttk.Frame(rb)
-    rtq_.grid(row=0, column=1, sticky="nsew", pady=6)
-    r_xulosa = tk.Label(rtq_, text="", font=(SHRIFT, 10), fg="#334155", bg="#f8fafc", justify="left",
-                        anchor="w", padx=10, pady=8, highlightthickness=1, highlightbackground=CHIZIQ)
-    r_xulosa.pack(fill="x")
-    ttk.Button(rtq_, text="✏  Tanlovlarni o'zgartirish", style="Sariq.TButton",
-               command=lambda: sahifa_och("r_tanlov")).pack(anchor="w", pady=(8, 0))
-    ttk.Label(rb, text="Videoda 8 ta katak bor. Har zarbda bitta katak yonadi — bola uning nomini baland ovozda "
-                       "aytadi. 5 ta level: har levelda kuy tezlashadi va rasmlar xilma-xil bo'ladi. "
-                       "3-leveldan boshlab javob katak yongandan keyin ko'rinadi.",
-              style="Izoh.TLabel", wraplength=700).grid(row=1, column=0, columnspan=2, sticky="w", pady=(10, 0))
-    r_past = tk.Frame(ritm_sahifa, bg=FON_R)
-    r_past.pack(fill="x", padx=22, pady=(0, 16), side="bottom")
-    r_tugma = ttk.Button(r_past, text="🎬   RITMJON VIDEOSINI YARATISH", style="Katta.TButton")
-    r_tugma.pack(fill="x")
-    r_jarayon = ttk.Progressbar(r_past, mode="determinate")
-    r_jarayon.pack(fill="x", pady=(10, 0))
-    r_holat = tk.Label(r_past, text="Tayyor.", font=(SHRIFT, 10), fg="#475569", bg=FON_R, anchor="w")
-    r_holat.pack(fill="x", pady=(6, 0))
+    # ---------------------------------------------------------------- TINCHLAN BOLAJON SAHIFASI
+    t_raqam = tk.IntVar(value=max(1, min(TB_LABIRINT_SONI, int(s.get("t_raqam", 1)))))
+    t_uzunlik = tk.IntVar(value=max(TB_UZUNLIK_MIN, min(TB_UZUNLIK_MAX, int(s.get("t_uzunlik", 45)))))
+    t_kuy = tk.IntVar(value=s.get("t_kuy", 0))
+    t_kuch = tk.DoubleVar(value=s.get("t_kuch", 60))
+    t_til = tk.StringVar(value=s.get("t_til", "uz"))
+    t_obuna = tk.BooleanVar(value=s.get("t_obuna", True))
+    t_layk = tk.BooleanVar(value=s.get("t_layk", True))
+    t_kanal = tk.BooleanVar(value=s.get("t_kanal", True))
+    t_ishlatilgan = set(int(x) for x in s.get("t_ishlatilgan", []) if str(x).isdigit())
 
-    def ritm_yaratish():
+    t_tana = tk.Frame(tinch_sahifa, bg=FON_R)
+    t_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
+    kt1, tb_ = karta_(t_tana, 1, "Tinchlan bolajon — suv labirint", "#0ea5e9", "faqat Shorts")
+    kt1.pack(fill="x")
+    tb_.columnconfigure(1, weight=1)
+    ttk.Label(tb_, text="Tanlovlar", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="nw", pady=6)
+    ttq_ = ttk.Frame(tb_)
+    ttq_.grid(row=0, column=1, sticky="nsew", pady=6)
+    t_xulosa = tk.Label(ttq_, text="", font=(SHRIFT, 10), fg="#334155", bg="#f8fafc", justify="left",
+                        anchor="w", padx=10, pady=8, highlightthickness=1, highlightbackground=CHIZIQ)
+    t_xulosa.pack(fill="x")
+    ttk.Button(ttq_, text="✏  Tanlovlarni o'zgartirish", style="Sariq.TButton",
+               command=lambda: sahifa_och("t_tanlov")).pack(anchor="w", pady=(8, 0))
+    ttk.Label(tb_, text="Suv voronkadan labirintga quyiladi: pol bo'ylab oqadi, chuqurlarni to'ldiradi va pastdagi "
+                        "chiqishga yetganda quyilish to'xtaydi. Har bir labirintning o'z raqami bor — video yasalgach "
+                        "keyingi labirint o'zi tanlanadi, shuning uchun videolar takrorlanmaydi.",
+              style="Izoh.TLabel", wraplength=700).grid(row=1, column=0, columnspan=2, sticky="w", pady=(10, 0))
+    t_past = tk.Frame(tinch_sahifa, bg=FON_R)
+    t_past.pack(fill="x", padx=22, pady=(0, 16), side="bottom")
+    t_tugma = ttk.Button(t_past, text="🎬   TINCHLAN BOLAJON VIDEOSINI YARATISH", style="Katta.TButton")
+    t_tugma.pack(fill="x")
+    t_jarayon = ttk.Progressbar(t_past, mode="determinate")
+    t_jarayon.pack(fill="x", pady=(10, 0))
+    t_holat = tk.Label(t_past, text="Tayyor.", font=(SHRIFT, 10), fg="#475569", bg=FON_R, anchor="w")
+    t_holat.pack(fill="x", pady=(6, 0))
+
+    def t_xulosa_yangila(*_):
+        n_ = t_raqam.get()
+        kuy_ = t_kuy.get()
+        kuy_m = f"{kuy_ + 1}. {TINCH_KUYLAR[kuy_][0]}" if 0 <= kuy_ < len(TINCH_KUYLAR) else "har safar boshqa"
+        bz_ = [nm for v_, nm in ((t_obuna, "obuna"), (t_layk, "layk"), (t_kanal, "kanal logosi")) if v_.get()]
+        t_xulosa.config(text=f"🌀 Labirint #{n_}" + ("  (oldin ishlatilgan)" if n_ in t_ishlatilgan else "") +
+                        f"   •   ⏱ {t_uzunlik.get()} soniya   •   📱 Shorts\n🎵 {kuy_m}\n"
+                        f"{'🇺🇿 Ozbekcha' if t_til.get() == 'uz' else '🇬🇧 English'}   •   "
+                        f"✨ Bezak: {', '.join(bz_) if bz_ else 'yoq'}".replace("Ozbekcha", "O'zbekcha")
+                        .replace("yoq", "yo'q"))
+
+    def keyingi_raqam(n_):
+        for k_ in range(1, TB_LABIRINT_SONI + 1):
+            m_ = (n_ - 1 + k_) % TB_LABIRINT_SONI + 1
+            if m_ not in t_ishlatilgan:
+                return m_
+        return n_ % TB_LABIRINT_SONI + 1
+
+    def tinch_yaratish():
         try:
-            yol = vaqtincha_chiqish(f"ritmjon_{r_mavzu.get()}.mp4")
+            yol = vaqtincha_chiqish(f"tinchlan_{t_raqam.get()}.mp4")
         except OSError as e:
             messagebox.showerror("Xato", f"Ish stolida papka yaratib bo'lmadi:\n{e}"); return
         saqla()
-        for t__ in (r_tugma, b_tugma, yarat_tugma, h_tugma):
+        for t__ in (t_tugma, b_tugma, yarat_tugma, h_tugma):
             t__.state(["disabled"])
-        mus = max(.1, r_musiqa_kuch.get() / 100)
+        raqam_ = t_raqam.get()
 
         def prog(i, n, m):
-            keyin(lambda: (r_jarayon.config(maximum=n, value=i), r_holat.config(text=f"Yaratilmoqda {i}/{n}:  {m}")))
+            keyin(lambda: (t_jarayon.config(maximum=max(1, n), value=i),
+                           t_holat.config(text=f"Yaratilmoqda:  {m}")))
 
         def ish():
             try:
-                natija = ritm_video_yarat(yol, r_mavzu.get(), r_raund.get(), r_til.get(), prog,
-                                          kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), mus, r_fmt.get(),
-                                          diktor=r_diktor.get() if r_diktor_bor.get() else None,
-                                          musiqa_trek=r_musiqa_trek.get(), fon=r_fon.get())
-                keyin(r_tayyor, papkalarga_joyla(natija, "Ritmjon"), None)
+                natija = tinch_video_yarat(
+                    yol, raqam_, t_uzunlik.get(), t_kuy.get(), t_til.get(),
+                    dict(obuna=t_obuna.get(), layk=t_layk.get(), kanal=t_kanal.get()), prog,
+                    kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), max(.05, t_kuch.get() / 100))
+                keyin(t_tayyor, papkalarga_joyla(natija, "Tinchlan bolajon", f"#{raqam_}"), None, raqam_)
             except Exception as e:  # noqa
                 vaqtincha_tozala(yol)
-                keyin(r_tayyor, None, str(e))
+                keyin(t_tayyor, None, str(e), raqam_)
         threading.Thread(target=ish, daemon=True).start()
 
-    def r_tayyor(natija, xato):
-        for t__ in (r_tugma, b_tugma, yarat_tugma, h_tugma):
+    def t_tayyor(natija, xato, raqam_):
+        for t__ in (t_tugma, b_tugma, yarat_tugma, h_tugma):
             t__.state(["!disabled"])
         if xato:
-            r_holat.config(text="Xato."); messagebox.showerror("Xato", xato); return
-        r_holat.config(text=f"✅ Tayyor: {len(natija)} ta video yaratildi")
+            t_holat.config(text="Xato."); messagebox.showerror("Xato", xato); return
+        t_ishlatilgan.add(raqam_)
+        t_raqam.set(keyingi_raqam(raqam_))           # labirint har safar almashadi
+        t_holat.config(text=f"✅ Tayyor: Labirint #{raqam_}. Keyingi video uchun #{t_raqam.get()} tanlandi.")
+        t_xulosa_yangila()
+        saqla()
         youtube_oynasi(natija)
-    r_tugma.config(command=ritm_yaratish)
-    root._ritm_saqla = lambda: {"r_mavzu": r_mavzu.get(), "r_raund": r_raund.get(), "r_til": r_til.get(),
-                                "r_format": r_fmt.get(), "r_diktor_bor": r_diktor_bor.get(),
-                                "r_diktor": r_diktor.get(), "r_musiqa_kuch": r_musiqa_kuch.get(),
-                                "r_musiqa_trek": r_musiqa_trek.get(), "r_fon": r_fon.get()}
+    t_tugma.config(command=tinch_yaratish)
+    root._tinch_saqla = lambda: {"t_raqam": t_raqam.get(), "t_uzunlik": t_uzunlik.get(), "t_kuy": t_kuy.get(),
+                                 "t_kuch": t_kuch.get(), "t_til": t_til.get(), "t_obuna": t_obuna.get(),
+                                 "t_layk": t_layk.get(), "t_kanal": t_kanal.get(),
+                                 "t_ishlatilgan": sorted(t_ishlatilgan)}
 
-    def ritm_mavzu_qur(f0, yangila):
-        tk.Label(f0, text="Videoda nima bo'lsin?", font=(SHRIFT, 12, "bold"), fg=MATN_R, bg=OQ_R).pack(anchor="w")
-        mq = ttk.Frame(f0)
-        mq.pack(anchor="w", pady=(6, 16))
-        for kod, nom_ in (("bayroq", "🌍  Bayroqlar\ndavlat nomini aytadi"),
-                          ("raqam", "🔢  Sanash (1–10)\nnechta ekanini aytadi"),
-                          ("misol", "➕  Misollar\njavobni aytadi (+, −, ×)")):
-            ttk.Radiobutton(mq, text=nom_, value=kod, variable=r_mavzu, style="KChip.Toolbutton",
-                            command=yangila).pack(side="left", anchor="n", padx=(0, 14))
-        tk.Label(f0, text="Har levelda nechta qator (8 talik)?", font=(SHRIFT, 12, "bold"), fg=MATN_R,
-                 bg=OQ_R).pack(anchor="w")
-        rq = ttk.Frame(f0)
-        rq.pack(anchor="w", pady=(6, 8))
-        for n_, nom_ in ((1, "1 — qisqa (~1 daqiqa)"), (2, "2 — o'rtacha (~2 daqiqa)"),
-                         (3, "3 — uzun (~3 daqiqa)"), (4, "4 — eng uzun")):
-            ttk.Radiobutton(rq, text=nom_, value=n_, variable=r_raund, style="Chip.Toolbutton",
-                            command=yangila).pack(side="left", padx=(0, 10))
-        ttk.Label(f0, text="Shorts 3 daqiqadan oshmasligi uchun kerak bo'lsa qatorlar avtomatik kamaytiriladi.",
-                  style="Izoh.TLabel").pack(anchor="w", pady=(8, 0))
+    # --- Tinchlan bolajon tanlovlar oynasi (5 qadam)
+    T_QADAMLAR = ["Labirint", "Uzunlik", "Musiqa", "Til", "Bezak"]
+    T_MATNLAR = [("1. Labirintni tanlang", "50 ta labirint, har birining raqami bor (videoda ham ko'rinadi). ✓ — oldin "
+                                           "video yasalganlari. Video yasalgach keyingisi o'zi tanlanadi."),
+                 ("2. Video uzunligi", "30 soniyadan 1 daqiqa 10 soniyagacha. Suv tezligi shunga moslashadi."),
+                 ("3. Tinchlantiruvchi musiqa", "15 ta sokin kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
+                 ("4. Video tili", "Yakundagi yozuv, obuna/layk yozuvlari va YouTube matni shu tilda bo'ladi."),
+                 ("5. Bezak", "Videoni bezash: obuna bo'ling va layk animatsiyalari, pastda kanal logosi va nomi.")]
+    tq_qadam = tk.IntVar(value=0)
+    tw_ = tk.Frame(t_tanlov_sahifa, bg=FON_R)
+    tw_.pack(fill="both", expand=True, padx=22, pady=(14, 0))
+    tq_chiziq = tk.Frame(tw_, bg=FON_R)
+    tq_chiziq.pack(fill="x", pady=(0, 12))
+    tq_belgilar = []
+    for i_, nom_ in enumerate(T_QADAMLAR):
+        f_ = tk.Frame(tq_chiziq, bg=FON_R)
+        f_.pack(side="left", expand=True)
+        c_ = tk.Canvas(f_, width=34, height=34, bg=FON_R, highlightthickness=0)
+        c_.pack(side="left")
+        l_ = tk.Label(f_, text=nom_, font=(SHRIFT, 10, "bold"), bg=FON_R)
+        l_.pack(side="left", padx=6)
+        tq_belgilar.append((c_, l_))
+    tq_karta = tk.Frame(tw_, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
+    tq_karta.pack(fill="both", expand=True)
+    tq_sarl = tk.Label(tq_karta, text="", font=(SHRIFT, 17, "bold"), fg=MATN_R, bg=OQ_R)
+    tq_sarl.pack(anchor="w", padx=24, pady=(18, 0))
+    tq_izoh = tk.Label(tq_karta, text="", font=(SHRIFT, 10), fg=XIRA_R, bg=OQ_R, justify="left", wraplength=900)
+    tq_izoh.pack(anchor="w", padx=24, pady=(4, 10))
+    tq_tana = tk.Frame(tq_karta, bg=OQ_R)
+    tq_tana.pack(fill="both", expand=True, padx=24, pady=(0, 16))
+    tq_ramka = [ttk.Frame(tq_tana) for _ in T_QADAMLAR]
+    tq_past = tk.Frame(t_tanlov_sahifa, bg=FON_R)
+    tq_past.pack(fill="x", padx=22, pady=12)
+    tq_orqaga = ttk.Button(tq_past, text="←  Orqaga")
+    tq_orqaga.pack(side="left")
+    tq_keyingi = ttk.Button(tq_past, text="Keyingi  →", style="Kok.TButton")
+    tq_keyingi.pack(side="right", ipadx=20)
+    tq_holat = tk.Label(tq_past, text="", font=(SHRIFT, 10, "bold"), fg=KOK, bg=FON_R)
+    tq_holat.pack(side="left", padx=16)
 
-    root._tanlovlar["r_tanlov"] = tanlov_qur(
-        r_tanlov_sahifa,
-        dict(fmt=r_fmt, til=r_til, diktor_bor=r_diktor_bor, diktor=r_diktor, musiqa_bor=r_musiqa_bor,
-             musiqa_kuch=r_musiqa_kuch, musiqa_trek=r_musiqa_trek, fon=r_fon),
-        [("tasodifiy", "🎲 Har levelda boshqa", None)] +
-        [(k_, nom_, tk_rasm(bayroq_fon_namuna(k_, 176, 99))) for k_, (nom_, _i) in BAYROQ_FONLARI.items()],
-        "Kataklar oq kartada turadi — har qanday fonda aniq ko'rinadi.",
-        [("1. Mavzu", "Kataklarda nima bo'lsin va video qancha davom etsin?"),
-         ("2. Til va format", "Videodagi yozuvlar, diktor ovozi va YouTube matni shu tilda bo'ladi."),
-         ("3. Diktor ovozi", "Diktor boshida o'yinni tushuntiradi va har levelni e'lon qiladi. Kataklarni bola "
-                             "o'zi aytadi. ▶ Eshitish bilan namunani tinglab tanlang."),
-         ("4. Zarbli kuy", "10 ta zarbli kuydan birini tanlang. ▶ bosib eshitib ko'ring. Levellarda kuy "
-                           "o'zi tezlashadi."),
-         ("5. Fon rangi", "Kataklar orqasidagi yorqin rang. «Har levelda boshqa» — har level o'z rangida.")],
-        "✓  Tayyor — Ritmjon sahifasiga o'tish", "ritm", r_xulosa,
-        bosh_qadam=dict(nom="Mavzu", qur=ritm_mavzu_qur,
-                        xulosa=lambda: f"{RITM_MAVZULARI.get(r_mavzu.get(), '')}   •   har levelda {r_raund.get()} qator",
-                        tekshir=lambda: None),
-        til_formatda=True, kuylar=[(r_[0], r_[1]) for r_ in RITMLAR], kuy_namuna=ritm_namuna_yoli,
-        kuy_izoh="🥁 10 ta zarbli kuyni dastur o'zi yaratadi (baraban, qarsak, bas, ohang) — begona musiqa yo'q. "
-                 "Musiqasiz bo'lmaydi: zarb — o'yinning asosi.")
+    # 1. Labirint: 50 ta kichik rasm (aylantiriladigan ro'yxat)
+    f_l = tq_ramka[0]
+    lq_ = ttk.Frame(f_l)
+    lq_.pack(fill="x", pady=(0, 8))
+    ttk.Label(lq_, text="Raqam bilan:", style="Yorliq.TLabel").pack(side="left")
+    ttk.Spinbox(lq_, from_=1, to=TB_LABIRINT_SONI, textvariable=t_raqam, width=5,
+                command=lambda: l_belgila()).pack(side="left", padx=8)
+    ttk.Button(lq_, text="⏭  Keyingi ishlatilmagan", style="Tingla.TButton",
+               command=lambda: (t_raqam.set(keyingi_raqam(t_raqam.get() - 1 if t_raqam.get() not in t_ishlatilgan
+                                                         else t_raqam.get())), l_belgila())).pack(side="left", padx=8)
+    l_sanoq = ttk.Label(lq_, text="", style="Izoh.TLabel")
+    l_sanoq.pack(side="right")
+    l_kanva = tk.Canvas(f_l, bg=OQ_R, highlightthickness=0, height=380)
+    l_sb = ttk.Scrollbar(f_l, command=l_kanva.yview)
+    l_kanva.configure(yscrollcommand=l_sb.set)
+    l_sb.pack(side="right", fill="y")
+    l_kanva.pack(side="left", fill="both", expand=True)
+    l_ichki = tk.Frame(l_kanva, bg=OQ_R)
+    l_kanva.create_window((0, 0), window=l_ichki, anchor="nw")
+    l_ichki.bind("<Configure>", lambda e: l_kanva.configure(scrollregion=l_kanva.bbox("all")))
+    l_kanva.bind_all("<MouseWheel>", lambda e: l_kanva.yview_scroll(-e.delta // 120, "units")
+                     if str(t_tanlov_sahifa) in str(e.widget) and tq_qadam.get() == 0 else None, add="+")
+    l_kataklar = {}
+
+    def l_belgila(*_):
+        try:
+            n_ = int(t_raqam.get())
+        except (ValueError, tk.TclError):
+            return
+        for k_, (fr_, lb_) in l_kataklar.items():
+            tanlangan = k_ == n_
+            fr_.config(highlightbackground=KOK if tanlangan else ("#cbd5e1" if k_ not in t_ishlatilgan else "#86efac"),
+                       highlightthickness=3 if tanlangan else 1)
+            lb_.config(text=f"#{k_}" + ("  ✓" if k_ in t_ishlatilgan else ""),
+                       fg=KOK if tanlangan else (YASHIL_R if k_ in t_ishlatilgan else MATN_R))
+        l_sanoq.config(text=f"Ishlatilgan: {len(t_ishlatilgan)} / {TB_LABIRINT_SONI}")
+        t_xulosa_yangila()
+
+    def l_qur():
+        if l_kataklar:
+            l_belgila(); return
+        for k_ in range(1, TB_LABIRINT_SONI + 1):
+            fr_ = tk.Frame(l_ichki, bg=OQ_R, highlightthickness=1, highlightbackground="#cbd5e1", cursor="hand2")
+            fr_.grid(row=(k_ - 1) // 10, column=(k_ - 1) % 10, padx=5, pady=5)
+            im_ = tk_rasm(tb_labirint_rasm(k_, 66))
+            li_ = tk.Label(fr_, image=im_, bg="#111317", cursor="hand2")
+            li_.image = im_
+            li_.pack()
+            lb_ = tk.Label(fr_, text=f"#{k_}", font=(SHRIFT, 10, "bold"), bg=OQ_R, cursor="hand2")
+            lb_.pack(fill="x")
+            for w_ in (fr_, li_, lb_):
+                w_.bind("<Button-1>", lambda e, k_=k_: (t_raqam.set(k_), l_belgila()))
+            l_kataklar[k_] = (fr_, lb_)
+        l_belgila()
+    t_raqam.trace_add("write", lambda *_: l_belgila() if l_kataklar else None)
+
+    # 2. Uzunlik
+    f_u = tq_ramka[1]
+    uq_ = ttk.Frame(f_u)
+    uq_.pack(anchor="w", pady=(6, 10))
+    for v_, nm_ in ((30, "⚡ 30 s"), (45, "45 s"), (60, "1 daqiqa"), (70, "1:10")):
+        ttk.Radiobutton(uq_, text=nm_, value=v_, variable=t_uzunlik, style="Chip.Toolbutton",
+                        command=lambda: t_xulosa_yangila()).pack(side="left", padx=(0, 10))
+    us_ = ttk.Frame(f_u)
+    us_.pack(anchor="w", pady=(10, 0))
+    ttk.Label(us_, text="Aniq:", style="Yorliq.TLabel").pack(side="left")
+    u_sl = ttk.Scale(us_, from_=TB_UZUNLIK_MIN, to=TB_UZUNLIK_MAX, length=360,
+                     command=lambda v: (t_uzunlik.set(int(float(v))), t_xulosa_yangila()))
+    u_sl.set(t_uzunlik.get())
+    u_sl.pack(side="left", padx=10)
+    u_lbl = ttk.Label(us_, text="", style="Yorliq.TLabel")
+    u_lbl.pack(side="left")
+    t_uzunlik.trace_add("write", lambda *_: (u_lbl.config(text=f"{t_uzunlik.get()} soniya"),
+                                             u_sl.set(t_uzunlik.get()) if abs(u_sl.get() - t_uzunlik.get()) >= 1 else None))
+    u_lbl.config(text=f"{t_uzunlik.get()} soniya")
+    ttk.Label(f_u, text="Video oxirida 3 soniyalik «Tinchlandingmi?» yozuvi bor. Kompyuter tezligiga qarab "
+                        "1 daqiqalik video 3–6 daqiqada tayyor bo'ladi.",
+              style="Izoh.TLabel", wraplength=820).pack(anchor="w", pady=(16, 0))
+
+    # 3. Musiqa
+    f_m = tq_ramka[2]
+    ijro_r = [0]
+
+    def t_eshit(n_):
+        ijro_r[0] += 1
+        r_ = ijro_r[0]
+        ovoz_ijro(None)
+        tq_holat.config(text=f"⏳ «{TINCH_KUYLAR[n_][0]}» tayyorlanmoqda...", fg=XIRA_R)
+
+        def ish():
+            try:
+                yol_ = tinch_kuy_namuna_yoli(n_)
+                keyin(t_ijro, r_, yol_, n_, None)
+            except Exception as e:  # noqa
+                keyin(t_ijro, r_, None, n_, str(e))
+        threading.Thread(target=ish, daemon=True).start()
+
+    def t_ijro(r_, yol_, n_, xato):
+        if xato:
+            tq_holat.config(text="⚠ Eshittirib bo'lmadi", fg="#dc2626"); return
+        if r_ != ijro_r[0]:
+            return
+        ovoz_ijro(yol_)
+        tq_holat.config(text=f"🔊 Eshitilmoqda: {TINCH_KUYLAR[n_][0]}", fg=KOK)
+
+    def t_toxtat():
+        ijro_r[0] += 1
+        ovoz_ijro(None)
+        tq_holat.config(text="")
+    mq_ = ttk.Frame(f_m)
+    mq_.pack(fill="x", pady=(0, 8))
+    ttk.Label(mq_, text="Musiqa balandligi", style="Yorliq.TLabel").pack(side="left")
+    ttk.Scale(mq_, from_=10, to=100, variable=t_kuch, length=220).pack(side="left", padx=10)
+    ttk.Button(mq_, text="⏹ To'xtatish", style="Tingla.TButton", command=t_toxtat).pack(side="right")
+    mi_ = ttk.Frame(f_m)
+    mi_.pack(fill="x")
+    ttk.Radiobutton(mi_, text="🎲  Har safar boshqa kuy (tasodifiy)", value=-1, variable=t_kuy,
+                    style="Ovoz.TRadiobutton", command=lambda: t_xulosa_yangila()).grid(
+        row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+    for n_, kz in enumerate(TINCH_KUYLAR):
+        r_ = ttk.Frame(mi_)
+        r_.grid(row=1 + n_ // 3, column=n_ % 3, sticky="w", padx=(0, 26), pady=3)
+        ttk.Button(r_, text="▶", width=3, style="Tingla.TButton", command=lambda n_=n_: t_eshit(n_)).pack(side="left")
+        ttk.Radiobutton(r_, text=f"{n_ + 1}. {kz[0]}", value=n_, variable=t_kuy, style="Ovoz.TRadiobutton",
+                        command=lambda: t_xulosa_yangila()).pack(side="left", padx=(8, 4))
+        ttk.Label(r_, text=kz[1], style="Izoh.TLabel").pack(side="left")
+    ttk.Label(f_m, text="🎵 Hamma kuylarni dastur o'zi yaratadi (begona musiqa yo'q). Suv shildirashi va tomchilar "
+                        "ovozi musiqa ustiga sekin qo'shiladi. Birinchi eshitishda 10–20 soniya tayyorlanadi.",
+              style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w", pady=(14, 0))
+
+    # 4. Til
+    f_t = tq_ramka[3]
+    tlq_ = ttk.Frame(f_t)
+    tlq_.pack(anchor="w")
+    for kod, nom_ in (("uz", "🇺🇿  O'zbekcha"), ("en", "🇬🇧  English")):
+        ttk.Radiobutton(tlq_, text=nom_, value=kod, variable=t_til, style="KChip.Toolbutton",
+                        command=lambda: t_xulosa_yangila()).pack(side="left", anchor="n", padx=(0, 14), pady=10)
+
+    # 5. Bezak
+    f_b = tq_ramka[4]
+    for v_, nm_ in ((t_obuna, "🔔  «Obuna bo'ling» tugmasi — boshida chiqadi va bosiladi"),
+                    (t_layk, "👍  «Layk bosing» — suv chiqishga yetganda"),
+                    (t_kanal, "🖼  Pastda kanal logosi va nomi")):
+        ttk.Checkbutton(f_b, text=nm_, variable=v_, command=lambda: t_xulosa_yangila()).pack(anchor="w", pady=5)
+    kq_ = ttk.Frame(f_b)
+    kq_.pack(anchor="w", pady=(14, 0))
+    ttk.Label(kq_, text="Kanal nomi", style="Yorliq.TLabel", width=12).grid(row=0, column=0, sticky="w")
+    t_kn = ttk.Entry(kq_, width=32)
+    t_kn.grid(row=0, column=1, sticky="w", pady=4)
+
+    def t_kn_yoz(*_):
+        kanal_nomi.delete(0, "end"); kanal_nomi.insert(0, t_kn.get()); rasm_yangila(); t_logo_yangila()
+    t_kn.bind("<KeyRelease>", t_kn_yoz)
+    ttk.Label(kq_, text="Kanal rasmi", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
+    kr_ = ttk.Frame(kq_)
+    kr_.grid(row=1, column=1, sticky="w", pady=4)
+    t_logo = ttk.Label(kr_)
+    t_logo.pack(side="left", padx=(0, 10))
+
+    def t_logo_yangila():
+        try:
+            t_logo.img = ImageTk.PhotoImage(kanal_belgisi(40))
+            t_logo.config(image=t_logo.img)
+        except Exception:  # noqa
+            pass
+    ttk.Button(kr_, text="🖼  Tanlash...", style="Sariq.TButton",
+               command=lambda: (rasm_tanla(), t_logo_yangila())).pack(side="left")
+    ttk.Label(f_b, text="Animatsiyalar dasturning o'zida chiziladi. Kanal nomi va rasmi boshqa bo'limlar bilan "
+                        "umumiy (Raqamli bolajon sahifasidagi «Kanal» bilan bir xil).",
+              style="Izoh.TLabel", wraplength=820).pack(anchor="w", pady=(14, 0))
+
+    def tq_och(n):
+        tq_qadam.set(n)
+        if n != 2:
+            t_toxtat()
+        for i_, f_ in enumerate(tq_ramka):
+            if i_ == n:
+                f_.pack(fill="both", expand=True)
+            else:
+                f_.pack_forget()
+        for i_, (c_, l_) in enumerate(tq_belgilar):
+            c_.delete("all")
+            rang_ = YASHIL_R if i_ < n else KOK if i_ == n else "#cbd5e1"
+            c_.create_oval(2, 2, 32, 32, fill=rang_, outline=rang_)
+            c_.create_text(17, 17, text="✓" if i_ < n else str(i_ + 1), fill="#ffffff", font=(SHRIFT, 11, "bold"))
+            l_.config(fg=MATN_R if i_ <= n else OCH_R)
+        tq_sarl.config(text=T_MATNLAR[n][0])
+        tq_izoh.config(text=T_MATNLAR[n][1])
+        tq_orqaga.config(text="←  Orqaga" if n else "←  Bosh sahifa")
+        tq_keyingi.config(text="✓  Tayyor — Tinchlan bolajon sahifasiga o'tish" if n == len(T_QADAMLAR) - 1
+                          else "Keyingi  →")
+        if n == 0:
+            l_qur()
+        if n == 4:
+            t_kn.delete(0, "end"); t_kn.insert(0, kanal_nomi.get()); t_logo_yangila()
+
+    def tq_oldinga():
+        n = tq_qadam.get()
+        if n < len(T_QADAMLAR) - 1:
+            tq_och(n + 1)
+        else:
+            t_toxtat(); saqla(); t_xulosa_yangila(); sahifa_och("tinch")
+
+    def tq_ortga():
+        n = tq_qadam.get()
+        if n:
+            tq_och(n - 1)
+        else:
+            t_toxtat(); sahifa_och("bosh")
+    tq_keyingi.config(command=tq_oldinga)
+    tq_orqaga.config(command=tq_ortga)
+    root._tanlovlar["t_tanlov"] = lambda: tq_och(0)
+    t_xulosa_yangila()
 
     root._sah = sahifa_och
 
@@ -7197,7 +7481,7 @@ def oyna():
                      "musiqa_kuch": musiqa_kuch.get(), "format": fmt.get(),
                      "rasmli": rasmli.get(), "diktor_bor": diktor_bor.get(), "diktor": diktor.get(),
                      "musiqa_trek": musiqa_trek.get(), "fon_mavzu": fon_mavzu.get(),
-                     **root._bayroq_saqla(), **root._himoya_saqla(), **root._ritm_saqla()})
+                     **root._bayroq_saqla(), **root._himoya_saqla(), **root._tinch_saqla()})
 
     def tekshir():
         royxat = []
@@ -7279,7 +7563,7 @@ def oyna():
             try:
                 natija = video_yarat(royxat, yol, t, sarlavha.get().strip() or None, til.get(), prog,
                                    **kanal)
-                keyin(tayyor, papkalarga_joyla(natija, "Raqamjon"), None)
+                keyin(tayyor, papkalarga_joyla(natija, "Raqamli bolajon"), None)
             except Exception as e:  # noqa
                 vaqtincha_tozala(yol)
                 keyin(tayyor, None, str(e))

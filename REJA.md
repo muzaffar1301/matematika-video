@@ -83,19 +83,19 @@
 - Qoralama: `hujjatlar/qoralamalar/kubjon_bolimi_qoralama.py` (dasturga hali ulanmagan).
 - Keyingi qadam: foydalanuvchi fikri, so'ng bosh sahifaga 5-bo'lim + tanlovlar oynasi.
 
-## Bo'limlar yangi nomlari (foydalanuvchi qarori, 2026-12-09) — hali qilinmagan
+## Bo'limlar yangi nomlari (foydalanuvchi qarori, 2026-12-09) — 3.7 da bajarildi
 - «Raqamjon» bo'limi → **Raqamli bolajon**, «Bayroqjon» → **Bayroqli bolajon** (faqat oynadagi bo'lim nomlari;
   video ichidagi Raqamjon qahramoni qoladi).
 - **Ritmjon olib tashlanadi** (foydalanuvchiga yoqmadi).
 - Yangi bo'limlar: **Tinchlan bolajon** (pastda), **Topqir bolajon** (keyin).
 - «Raqamjon himoyada» haqida qaror aytilmagan — hozircha qoladi.
 
-## «Tinchlan bolajon» — suv labirint, tinchlantiruvchi Shorts (qoralama tayyor, dasturga ulanmagan)
+## «Tinchlan bolajon» — suv labirint, tinchlantiruvchi Shorts — 3.7 da dasturga qo'shildi
 - Qoralama: `hujjatlar/qoralamalar/tinchlan_bolajon_qoralama.py`. Namuna videolar: loyiha fayllari `tinchlan_bolajon/`.
 - Foydalanuvchi talablari bajarilgan: moviy suv (namunadagidek), qora fon, kulrang devor; suv tabiiy oqadi
   (pol bo'ylab sirpanadi, devorga yopishib tushadi, chuqurga yig'iladi, chayqaladi, sachraydi);
   pastda chiqish — suv yetganda tepadan quyilish to'xtaydi, chuqurlarda suv qoladi; ovoz past va tinch.
-- Dasturga qo'shish (keyingi ish, 3.7): faqat **Shorts**, tanlovlar oynasi 5 qadam:
+- 3.7: 4-bo'lim, faqat **Shorts**, tanlovlar oynasi 5 qadam (sahifalar `t_tanlov`, `tinch`, sozlamalar `t_*`):
   1. **Labirint**: 50 ta raqamlangan labirint (raqam → doimiy urug'; shakl va devorlar shu raqamdan).
      Raqam videoda ko'rinadi (masalan «#12»), foydalanuvchi qaysilarini ishlatganini kuzatadi;
      video yasalgach keyingi ishlatilmagan raqam avtomatik tanlansin («labirint har doim almashsin»).
