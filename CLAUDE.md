@@ -25,7 +25,8 @@
   (`root.after` ni oqimdan chaqirma). Bosh sahifa: 1 "Raqamjon", 2 "Bayroqjon" (BAYROQNI TOP bo'limi: `BAYROQLAR`, `bayroq_video_yarat`),
   3 "Raqamjon himoyada" (RAQAMLAR JANGI bo'limi: `himoya_video_yarat`, `_HSahna`, `askar_sprayt`, `maxluq_sprayt`;
   5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi),
-  4 "Ritmjon" (3.5, «Zarbda ayt!» ritm o'yini: `ritm_video_yarat`, `RITMLAR` 10 zarbli kuy, sahifalar `ritm` / `r_tanlov`). Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
+  4 "Tinchlan bolajon" (3.7, suv labirint Shorts: `tinch_video_yarat`, `TINCH_KUYLAR`, sahifalar `tinch` / `t_tanlov`;
+  3.5 dagi Ritmjon olib tashlangan). 3.7 dan bosh sahifada 1-2 bo'lim nomi «Raqamli bolajon», «Bayroqli bolajon». Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
   (jamoat mulki) — dastur `bayroqlar_yukla()` bilan bir marta yuklaydi (`BAYROQLAR_YUKLANADI`).
 - Raqamjon va Bayroqjonga kirishda tanlovlar oynasi (`tanlov_qur()`, sahifalar `tanlov` va `b_tanlov`, 5 qadam: format, til, diktor, musiqa, fon).
   Diktor: `DIKTORLAR`, `tts_fayllar` (edge-tts, `raqamjon_kesh/kutubxona` ga pip bilan o'rnatiladi, internet kerak).
@@ -101,7 +102,7 @@ Everything needed to continue lives in this repo. Connect `muzaffar1301/matemati
   Raqamjon (page `tanlov`): format, language, narrator, music, background.
   Bayroqjon (page `b_tanlov`): 1 flags (`bayroq_tanlash_qur`: random count/collection or own picks + seconds),
   2 language+format, 3 narrator, 4 music, 5 background. Settings keys `b_*` saved by `saqla()`.
-- RITMJON (3.5, before GPT): "Say it on the beat" rhythm game. 8 cells (Long 4x2, Shorts 2x4); one cell lights
+- (removed in 3.7) RITMJON (3.5): "Say it on the beat" rhythm game. 8 cells (Long 4x2, Shorts 2x4); one cell lights
   per beat (2 beats per cell for flags/math), kid says it aloud. 5 levels: tempo x1.0..x1.25 (`_R_LEVEL_TEZ`),
   distinct items 2..8 (`_R_XIL`), from level 3 labels appear only after the cell lights. Topics `RITM_MAVZULARI`:
   bayroq / raqam (count dots 1-10) / misol. Timeline is built in bars (`_r_reja`), audio is assembled bar by bar from
@@ -145,7 +146,14 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   Topics: flags, counting, math. Letter/word topic planned later (needs code-drawn pictures).
 - 3.6: no save dialog any more — section PAPKA (`papkalarga_joyla`, `vaqtincha_chiqish`, `ish_stoli` via SHGetFolderPathW so OneDrive Desktop works): each rendered video goes to Desktop/«Bilimjon Studio videolari»/«<date time> <section> <Long|Shorts>»/ with `video.mp4`, `muqova.jpg`, `youtube_matni.txt`. Rendering happens in a hidden `.tayyorlanmoqda_*` staging folder first.
 
-- 2026-12-09 (no release): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
+- 3.7: section TINCHLAN BOLAJON (replaces RITMJON, which was removed at the user's request): calm water-maze Shorts.
+  `tinch_video_yarat(chiqish, raqam, uzunlik, kuy, til, bezak, ...)`, `_TbSahna` (frames `kadr(t)`, decorations
+  `_bezak`, audio `ovoz`), fill-spill physics `_TbFizika`, 50 fixed mazes `tb_labirint(n)` (seeds `_TB_URUGLAR` were
+  pre-chosen so the water reaches the exit late), thumbnails `tb_labirint_rasm`, 15 calm tracks `TINCH_KUYLAR` /
+  `tinch_kuy(n)`. GUI: home card 4, custom 5-step wizard page `t_tanlov` (maze grid, length 30-70 s, music, language,
+  subscribe/like/logo), page `tinch`, settings `t_*` incl. `t_ishlatilgan` (used mazes; next unused is auto-selected).
+  Home cards renamed "Raqamli bolajon", "Bayroqli bolajon" (output folder names too).
+- 2026-12-09 (before 3.7): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
   "Bayroqli bolajon" (GUI labels only), remove Ritmjon entirely, new sections "Tinchlan bolajon" and later
   "Topqir bolajon". Tinchlan bolajon = calming water-maze Shorts; approved draft in
   `hujjatlar/qoralamalar/tinchlan_bolajon_qoralama.py` (own fill-spill water physics `Fizika`, not yet in the app).
