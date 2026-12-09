@@ -145,6 +145,13 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   Topics: flags, counting, math. Letter/word topic planned later (needs code-drawn pictures).
 - 3.6: no save dialog any more — section PAPKA (`papkalarga_joyla`, `vaqtincha_chiqish`, `ish_stoli` via SHGetFolderPathW so OneDrive Desktop works): each rendered video goes to Desktop/«Bilimjon Studio videolari»/«<date time> <section> <Long|Shorts>»/ with `video.mp4`, `muqova.jpg`, `youtube_matni.txt`. Rendering happens in a hidden `.tayyorlanmoqda_*` staging folder first.
 
+- 2026-12-09 (no release): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
+  "Bayroqli bolajon" (GUI labels only), remove Ritmjon entirely, new sections "Tinchlan bolajon" and later
+  "Topqir bolajon". Tinchlan bolajon = calming water-maze Shorts; approved draft in
+  `hujjatlar/qoralamalar/tinchlan_bolajon_qoralama.py` (own fill-spill water physics `Fizika`, not yet in the app).
+  Integration spec (5-step wizard: 50 numbered mazes, 30-70 s length, 15 synthesized calm tracks, uz/en,
+  subscribe/like/logo decorations) is in REJA.md.
+
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
   Nepal (non-rectangular) shows a frame around its transparent area.

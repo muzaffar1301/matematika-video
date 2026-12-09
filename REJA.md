@@ -82,3 +82,32 @@
 ## «Kubjon» — 3D kubik + misol Shorts (beta qoralama)
 - Qoralama: `hujjatlar/qoralamalar/kubjon_bolimi_qoralama.py` (dasturga hali ulanmagan).
 - Keyingi qadam: foydalanuvchi fikri, so'ng bosh sahifaga 5-bo'lim + tanlovlar oynasi.
+
+## Bo'limlar yangi nomlari (foydalanuvchi qarori, 2026-12-09) — hali qilinmagan
+- «Raqamjon» bo'limi → **Raqamli bolajon**, «Bayroqjon» → **Bayroqli bolajon** (faqat oynadagi bo'lim nomlari;
+  video ichidagi Raqamjon qahramoni qoladi).
+- **Ritmjon olib tashlanadi** (foydalanuvchiga yoqmadi).
+- Yangi bo'limlar: **Tinchlan bolajon** (pastda), **Topqir bolajon** (keyin).
+- «Raqamjon himoyada» haqida qaror aytilmagan — hozircha qoladi.
+
+## «Tinchlan bolajon» — suv labirint, tinchlantiruvchi Shorts (qoralama tayyor, dasturga ulanmagan)
+- Qoralama: `hujjatlar/qoralamalar/tinchlan_bolajon_qoralama.py`. Namuna videolar: loyiha fayllari `tinchlan_bolajon/`.
+- Foydalanuvchi talablari bajarilgan: moviy suv (namunadagidek), qora fon, kulrang devor; suv tabiiy oqadi
+  (pol bo'ylab sirpanadi, devorga yopishib tushadi, chuqurga yig'iladi, chayqaladi, sachraydi);
+  pastda chiqish — suv yetganda tepadan quyilish to'xtaydi, chuqurlarda suv qoladi; ovoz past va tinch.
+- Dasturga qo'shish (keyingi ish, 3.7): faqat **Shorts**, tanlovlar oynasi 5 qadam:
+  1. **Labirint**: 50 ta raqamlangan labirint (raqam → doimiy urug'; shakl va devorlar shu raqamdan).
+     Raqam videoda ko'rinadi (masalan «#12»), foydalanuvchi qaysilarini ishlatganini kuzatadi;
+     video yasalgach keyingi ishlatilmagan raqam avtomatik tanlansin («labirint har doim almashsin»).
+  2. **Uzunlik**: 30 soniyadan 1:10 gacha.
+  3. **Musiqa**: 15 ta tinchlantiruvchi kuy (kodda sintez, ▶ bilan eshitib tanlanadi).
+  4. **Til**: o'zbekcha / inglizcha (yakun yozuvi, YouTube matni).
+  5. **Bezak**: kodda chizilgan «Obuna bo'ling» / «Layk» animatsiyalari, kanal rasmi (logo) va nomi.
+- Eslatma: 50 ta rasmni tez chizish uchun labirint tanlashda fizika ishlatilmasin (chiqish faqat video yasashda).
+  Video yasash bulutda ~200 s (50 s video) — foydalanuvchi kompyuterida sekinroq bo'lishi mumkin.
+
+## «Topqir bolajon» (g'oya, keyin)
+- Foydalanuvchi 3 ta namuna video yubordi. 2 uslub, taklif qilingan nomlar:
+  1. **«Koptok qaysi stakanda?»** — stakanlar aralashadi, bola koptokni kuzatadi (12 stakanli «boss», ikki o'yin birga).
+  2. **«Ko'zingni uzma!»** — ko'p sharchalar ichida bitta belgilangan sharchani kuzatish.
+- Hamma narsa kodda chiziladi, begona kanal nomi/belgisi ishlatilmaydi.
