@@ -159,6 +159,9 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   Karplus-Strong `_tk_tor`, loop-aware reverb `_tk_aks`; still pure Python (~4-8 s per track), cache `tinch_NN_v2.wav`.
   Water fixes (user screenshot): streams only along the active path to the currently filling pool (`_TbSahna.faol`
   intervals, old branches drain), falling streams reach the pool surface, same-row connected blocks rise together.
+- 3.9: pools no longer fill before the stream reaches them (user screenshot). `_TbSahna._vaqtlar` replays the physics
+  queue and delays each pool's fill until the visual stream (`self.tv` s per block) has travelled the new path; the
+  length calibration loop in `_simulyatsiya` accounts for those delays.
 - 2026-12-09 (before 3.7): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
   "Bayroqli bolajon" (GUI labels only), remove Ritmjon entirely, new sections "Tinchlan bolajon" and later
   "Topqir bolajon". Tinchlan bolajon = calming water-maze Shorts; approved draft in

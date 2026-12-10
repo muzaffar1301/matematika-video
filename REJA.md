@@ -111,6 +111,8 @@
   Jadval-sintez (`_tk_nota`) + zal aks-sadosi (`_tk_aks`), kesh fayllari `tinch_NN_v2.wav`. Begona musiqa yo'q.
 - 3.8 suv: oqim faqat hozir to'layotgan joyga boradigan yo'lda (`self.faol` oraliqlari), tushgan oqim ko'lga uzilmay
   yetadi, bir qatordagi tutash bloklar birga to'ladi (`_simulyatsiya` dagi guruhlar).
+- 3.9 suv: ko'l oqim unga yetib kelgandan keyingina to'ladi (`_TbSahna._vaqtlar`: yo'l almashganda kechikish
+  qo'shiladi, `self.tv` — oqimning blokdan o'tish vaqti, qisqa videoda tezlashadi).
 
 ## «Topqir bolajon» (g'oya, keyin)
 - Foydalanuvchi 3 ta namuna video yubordi. 2 uslub, taklif qilingan nomlar:
