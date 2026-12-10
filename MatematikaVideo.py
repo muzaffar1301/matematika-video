@@ -39,7 +39,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "3.8"
+VERSIYA = "3.9"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -6081,6 +6081,1238 @@ def tinch_video_yarat(chiqish, raqam=1, uzunlik=50, kuy=0, til="uz", bezak=None,
         progress(n, n, "Tayyor")
     return natija
 
+# =================================================================== TOPQIR BOLAJON
+# 3.9: diqqat o'yinlari (Shorts). Ikki uslub, bir videoda bir nechta bosqich:
+#   «Koptok qaysi stakanda?» — stakanlar aralashadi (oddiy, «ikki o'yin birga», 12 stakanli BOSS);
+#   «Ko'zingni uzma!»       — ko'p sharchalar ichida belgilangan sharcha(lar)ni kuzatish.
+# Har bir video o'z raqamidan (urug') yasaladi: ranglar, naqshlar, harakatlar, bosqichlar tartibi har safar boshqa.
+# Hammasi kodda chiziladi, musiqa va ovozlar dasturda sintez qilinadi.
+_QB_W, _QB_H = 1080, 1920
+_QB_FPS = FPS
+_QB_SR = SAMPLE_RATE
+QB_USLUBLAR = [("stakan", "Koptok qaysi stakanda?", "Stakanlar aralashadi, koptokni kuzat"),
+               ("sharcha", "Ko'zingni uzma!", "Sharchalar ichida belgilanganini kuzat"),
+               ("aralash", "Aralash", "Ikkala o'yin navbatma-navbat")]
+QB_QIYINLIK = [("oson", "Oson"), ("orta", "O'rta"), ("qiyin", "Qiyin")]
+QB_BEZAK_ASL = {"obuna": True, "layk": True, "kanal": True}
+QB_MATN = {
+    "uz": dict(nomi="TOPQIR BOLAJON", shior="Diqqatingni sinab ko'r!", bosqich="{n}-BOSQICH", boss="BOSS BOSQICH",
+               stakan_sarl="KOPTOK QAYSI STAKANDA?", sharcha_sarl="KO'ZINGNI UZMA!",
+               s_oddiy="{n} ta stakan, 1 ta koptok", s_ikki="Ikkala koptokni birga kuzat",
+               s_boss="{n} ta stakan, 1 ta koptok", sh_bir="{n} ta sharcha ichida belgilanganini kuzat",
+               sh_ikki="Ikkita belgilangan sharchani kuzat",
+               savol_s="QAYSI STAKAN?", savol_sh="QAYSI RAQAM?", savol_ikki="YUQORI? PASTKI?",
+               izohga="Raqamini izohda yoz", javob_s="JAVOB: {n}-STAKAN", javob_sh="JAVOB: {n}",
+               javob_ikki="YUQORI {a}  ·  PASTKI {b}", javob_ikki_sh="JAVOB: {a} VA {b}",
+               topdingmi="Topdingmi?", yuqori="YUQORI", pastki="PASTKI",
+               oxir1="NECHTASINI TOPDING?", oxir2="Javobingni izohda yoz!", oxir3="Yana bir bor ko'r",
+               obuna="OBUNA BO'LING", obuna_ok="OBUNA BO'LINDI", layk="LAYK BOSING!",
+               muqova1="TOPA OLASANMI?", muqova_s="KOPTOK QAYERDA?", muqova_sh="QAYSI SHARCHA?"),
+    "en": dict(nomi="TOPQIR BOLAJON", shior="Test your focus!", bosqich="LEVEL {n}", boss="BOSS LEVEL",
+               stakan_sarl="WHICH CUP HAS THE BALL?", sharcha_sarl="KEEP YOUR EYES ON IT!",
+               s_oddiy="{n} cups, 1 ball", s_ikki="Track both balls at once",
+               s_boss="{n} cups, 1 ball", sh_bir="Track the marked one among {n}",
+               sh_ikki="Track the two marked balls",
+               savol_s="WHICH CUP?", savol_sh="WHICH NUMBER?", savol_ikki="TOP? BOTTOM?",
+               izohga="Comment the number", javob_s="IT WAS CUP {n}", javob_sh="ANSWER: {n}",
+               javob_ikki="TOP {a}  ·  BOTTOM {b}", javob_ikki_sh="ANSWER: {a} AND {b}",
+               topdingmi="Did you get it?", yuqori="TOP", pastki="BOTTOM",
+               oxir1="HOW MANY DID YOU GET?", oxir2="Write it in the comments!", oxir3="Watch it again",
+               obuna="SUBSCRIBE", obuna_ok="SUBSCRIBED", layk="HIT LIKE!",
+               muqova1="CAN YOU FIND IT?", muqova_s="WHERE IS THE BALL?", muqova_sh="WHICH BALL?"),
+}
+# fon mavzulari: (markaz rangi, chet rangi)
+_QB_FONLAR = [((112, 22, 40), (34, 6, 14)), ((18, 92, 92), (4, 28, 32)), ((84, 30, 120), (24, 8, 40)),
+              ((24, 52, 120), (6, 14, 40)), ((26, 96, 52), (6, 30, 16)), ((110, 60, 18), (36, 16, 6)),
+              ((40, 40, 70), (10, 10, 20)), ((120, 34, 96), (36, 8, 30)), ((14, 76, 120), (4, 20, 38))]
+# stakan ranglari (asosiy rang) va naqshlari
+_QB_STAKAN_RANG = [(214, 38, 48), (22, 150, 150), (240, 120, 20), (40, 100, 220), (140, 60, 210),
+                   (30, 160, 70), (230, 70, 150), (220, 170, 20)]
+_QB_NAQSHLAR = ["oddiy", "chiziq", "zigzag", "nuqta", "yulduz", "belbog'"]
+_QB_KOPTOK = [(150, 230, 40), (255, 196, 20), (255, 90, 170), (60, 220, 255), (255, 130, 40), (255, 255, 255)]
+# sharchalar: (oddiy rang, belgilangan rang)
+_QB_SHARCHA = [((40, 200, 230), (255, 176, 30)), ((240, 90, 160), (120, 230, 60)), ((120, 140, 255), (255, 210, 40)),
+               ((80, 220, 160), (255, 90, 90)), ((250, 250, 255), (255, 150, 30)), ((255, 140, 60), (60, 200, 255))]
+# qiyinlik: stakanlar soni, harakatlar soni, bitta harakat vaqti | sharchalar soni, harakat soniyasi, tezlik
+_QB_DARAJA = {
+    "oson": dict(st=3, hk=6, dav=0.62, sh=12, sh_t=5.0, tez=230),
+    "orta": dict(st=4, hk=9, dav=0.46, sh=18, sh_t=7.0, tez=330),
+    "qiyin": dict(st=5, hk=12, dav=0.36, sh=24, sh_t=8.5, tez=430),
+}
+
+
+def _qb_ease(u):
+    u = max(0.0, min(1.0, u))
+    return 4 * u * u * u if u < 0.5 else 1 - (-2 * u + 2) ** 3 / 2
+
+
+def _qb_chiq(u):
+    """Tez chiqib, sekin to'xtash (ease-out back)."""
+    u = max(0.0, min(1.0, u))
+    c = 1.7
+    return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2
+
+
+def _qb_aralash(a, b, k):
+    return tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
+
+
+def _qb_och(r, k):
+    return tuple(min(255, int(v + (255 - v) * k)) for v in r[:3])
+
+
+def _qb_tuq(r, k):
+    return tuple(int(v * (1 - k)) for v in r[:3])
+
+
+def _qb_fon(markaz, chet, w=_QB_W, h=_QB_H, cy=0.42):
+    """Radial gradient fon (kichik chizib kattalashtiriladi)."""
+    sw, sh = 54, 96
+    im = Image.new("RGB", (sw, sh))
+    px = []
+    for y in range(sh):
+        for x in range(sw):
+            dx = (x + .5) / sw - .5
+            dy = ((y + .5) / sh - cy) * 1.25
+            k = min(1.0, math.sqrt(dx * dx + dy * dy) * 1.55) ** 1.3
+            px.append(_qb_aralash(markaz, chet, k))
+    im.putdata(px)
+    return im.resize((w, h), Image.BICUBIC)
+
+
+_QB_SPRAYT = {}
+
+
+def _qb_stakan(w, rang, naqsh):
+    """Teskari qo'yilgan plastik stakan (RGBA). Balandligi ~1.08*w. Keshlanadi."""
+    kalit = ("st", w, rang, naqsh)
+    if kalit in _QB_SPRAYT:
+        return _QB_SPRAYT[kalit]
+    K = 3
+    W = w * K
+    H = int(w * 1.12) * K
+    yt, yb = int(W * .1), int(H - W * .1)   # tepa (stakan tubi) va pastki gardish markazlari
+    top_w, bot_w = W * .62, W * .98
+    ety, eby = W * .09, W * .13               # ellips balandliklari (yarim)
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    # tana niqobi
+    m = Image.new("L", (W, H), 0)
+    dm = ImageDraw.Draw(m)
+    dm.polygon([(W / 2 - top_w / 2, yt), (W / 2 + top_w / 2, yt), (W / 2 + bot_w / 2, yb), (W / 2 - bot_w / 2, yb)],
+               fill=255)
+    dm.ellipse([W / 2 - bot_w / 2, yb - eby, W / 2 + bot_w / 2, yb + eby], fill=255)
+    # gorizontal yorug'lik: chapdan biroz o'ngga yaltiroq, chetlari qorong'i
+    gr = Image.new("RGB", (64, 1))
+    for x in range(64):
+        u = (x + .5) / 64
+        yaltir = math.exp(-((u - .34) / .12) ** 2)
+        chet = min(1.0, abs(u - .45) * 2.1) ** 2
+        k = 0.88 + 0.12 * (1 - chet) - 0.38 * chet
+        c = tuple(max(0, min(255, int(v * k))) for v in rang)
+        gr.putpixel((x, 0), _qb_och(c, 0.55 * yaltir))
+    tana = gr.resize((W, H), Image.BILINEAR)
+    # naqsh
+    if naqsh != "oddiy":
+        dn = ImageDraw.Draw(tana)
+        och = _qb_och(rang, .78)
+        if naqsh == "chiziq":
+            n = 9
+            for i in range(n):
+                u0 = (i + .5) / n
+                bx0 = W / 2 + (u0 - .5) * top_w
+                bx1 = W / 2 + (u0 - .5) * bot_w * 1.02
+                s0, s1 = top_w / n * .22, bot_w / n * .22
+                dn.polygon([(bx0 - s0, yt), (bx0 + s0, yt), (bx1 + s1, yb + eby), (bx1 - s1, yb + eby)], fill=och)
+        elif naqsh == "zigzag":
+            for yy in (.42, .62):
+                y0 = yt + (yb - yt) * yy
+                pts = []
+                for i in range(15):
+                    pts.append((W * (i / 14), y0 + (W * .045 if i % 2 else -W * .045)))
+                dn.line(pts, fill=(255, 214, 60), width=int(W * .03), joint="curve")
+        elif naqsh == "nuqta":
+            rr = random.Random(w)
+            for j in range(4):
+                for i in range(6):
+                    x = W * (.12 + i * .16 + (j % 2) * .08)
+                    y = yt + (yb - yt) * (.25 + j * .2)
+                    r_ = W * .035
+                    dn.ellipse([x - r_, y - r_, x + r_, y + r_], fill=och)
+        elif naqsh == "yulduz":
+            for j, (x, y) in enumerate(((.3, .38), (.62, .5), (.42, .72), (.75, .8), (.2, .62))):
+                cx, cy, r_ = W * x, yt + (yb - yt) * y, W * .07
+                dn.polygon([(cx + r_ * (1 if k % 2 == 0 else .45) * math.cos(k * math.pi / 5 - math.pi / 2),
+                             cy + r_ * (1 if k % 2 == 0 else .45) * math.sin(k * math.pi / 5 - math.pi / 2))
+                            for k in range(10)], fill=(255, 226, 90))
+        elif naqsh == "belbog'":
+            y0 = yt + (yb - yt) * .5
+            dn.rectangle([0, y0 - W * .07, W, y0 + W * .07], fill=och)
+            dn.rectangle([0, y0 - W * .025, W, y0 + W * .025], fill=_qb_tuq(rang, .1))
+    im.paste(tana, (0, 0), m)
+    d = ImageDraw.Draw(im)
+    # pastki gardish (qalinroq halqa)
+    d.ellipse([W / 2 - bot_w / 2, yb - eby, W / 2 + bot_w / 2, yb + eby], outline=_qb_och(rang, .35),
+              width=int(W * .035))
+    d.arc([W / 2 - bot_w / 2, yb - eby, W / 2 + bot_w / 2, yb + eby], 0, 180, fill=_qb_tuq(rang, .35),
+          width=int(W * .03))
+    # tepa (tubi): oq-och ellips
+    d.ellipse([W / 2 - top_w / 2, yt - ety, W / 2 + top_w / 2, yt + ety], fill=(244, 240, 236),
+              outline=_qb_och(rang, .5), width=int(W * .012))
+    d.ellipse([W / 2 - top_w * .34, yt - ety * .62, W / 2 + top_w * .34, yt + ety * .62], fill=(255, 255, 255))
+    im = im.resize((w, H // K), Image.LANCZOS)
+    _QB_SPRAYT[kalit] = im
+    return im
+
+
+def _qb_shar(r, rang, nur=False):
+    """Yaltiroq shar (RGBA), diametri 2r (+nur halqasi)."""
+    kalit = ("sh", r, rang, nur)
+    if kalit in _QB_SPRAYT:
+        return _QB_SPRAYT[kalit]
+    K = 4
+    pad = int(r * 1.6) if nur else 2
+    S = (2 * r + 2 * pad) * K
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    c = S / 2
+    if nur:
+        g = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        dg = ImageDraw.Draw(g)
+        for i in range(14, 0, -1):
+            rr = r * K * (1 + 1.5 * i / 14)
+            dg.ellipse([c - rr, c - rr, c + rr, c + rr], fill=rang[:3] + (int(120 * (1 - i / 14) ** 1.6),))
+        im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(r * K * .25)))
+    d = ImageDraw.Draw(im)
+    R_ = r * K
+    for i in range(24):
+        k = i / 23
+        rr = R_ * (1 - k * .72)
+        ox, oy = -R_ * .32 * k, -R_ * .36 * k
+        d.ellipse([c + ox - rr, c + oy - rr, c + ox + rr, c + oy + rr],
+                  fill=_qb_och(_qb_tuq(rang, .38 * (1 - k)), .5 * k ** 2))
+    hx, hy, hr = c - R_ * .38, c - R_ * .42, R_ * .2
+    d.ellipse([hx - hr, hy - hr * .8, hx + hr, hy + hr * .8], fill=(255, 255, 255, 230))
+    im = im.resize((S // K, S // K), Image.LANCZOS)
+    _QB_SPRAYT[kalit] = im
+    return im
+
+
+def _qb_soya(w):
+    kalit = ("soya", w)
+    if kalit not in _QB_SPRAYT:
+        h = max(8, int(w * .28))
+        im = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0))
+        ImageDraw.Draw(im).ellipse([20, 20, 20 + w, 20 + h], fill=(0, 0, 0, 120))
+        _QB_SPRAYT[kalit] = im.filter(ImageFilter.GaussianBlur(9))
+    return _QB_SPRAYT[kalit]
+
+
+def _qb_matn(d, xy, matn, olcham, rang=(255, 255, 255), alfa=255, soya=True, chiziq=0, chiziq_rang=(0, 0, 0)):
+    f = shrift(olcham)
+    if soya:
+        d.text((xy[0], xy[1] + max(2, olcham // 14)), matn, font=f, fill=(0, 0, 0, int(alfa * .45)), anchor="mm")
+    d.text(xy, matn, font=f, fill=tuple(rang[:3]) + (alfa,), anchor="mm",
+           stroke_width=chiziq, stroke_fill=tuple(chiziq_rang[:3]) + (alfa,))
+
+
+def _qb_sigdir(d, matn, olcham, eng):
+    """Matn eng-dan oshmasin: shrift o'lchamini kichraytiradi."""
+    while olcham > 20 and d.textlength(matn, font=shrift(olcham)) > eng:
+        olcham -= 2
+    return olcham
+
+
+# ---------------------------------------------------------------- bosqichlar
+class _QbStakanBosqich:
+    """Stakan o'yini: tur = 'oddiy' | 'ikki' | 'boss'."""
+    def __init__(self, tur, daraja, rnd, nomer, til, bosh_t):
+        self.tur, self.rnd, self.nomer, self.til = tur, rnd, nomer, til
+        D = _QB_DARAJA[daraja]
+        T = QB_MATN[til]
+        self.bosh = bosh_t
+        fon_i = rnd.sample(range(len(_QB_FONLAR)), 2)
+        self.fon = _QB_FONLAR[fon_i[0]]
+        self.fon2 = _QB_FONLAR[fon_i[1]]
+        rang_i = rnd.sample(range(len(_QB_STAKAN_RANG)), 2)
+        naqsh = rnd.sample(_QB_NAQSHLAR, 2)
+        self.cups = []          # har bir stakan: dict(spr, guruh)
+        self.slotlar = []       # boshlang'ich joylar
+        if tur == "oddiy":
+            n = D["st"]
+            w = {3: 230, 4: 196, 5: 172}[n]
+            gap = min(250, 960 // n) if n > 3 else 290
+            y = 1010
+            xs = [_QB_W / 2 + (i - (n - 1) / 2) * gap for i in range(n)]
+            self.slotlar = [(x, y) for x in xs]
+            guruhlar = [0] * n
+            self.sarlavha2 = T["s_oddiy"].format(n=n)
+            hk, dav = D["hk"], D["dav"]
+        elif tur == "ikki":
+            n = 6
+            w = 200
+            gap = 290
+            self.slotlar = [(_QB_W / 2 + (i % 3 - 1) * gap, 770 if i < 3 else 1290) for i in range(6)]
+            guruhlar = [0, 0, 0, 1, 1, 1]
+            self.sarlavha2 = T["s_ikki"]
+            hk, dav = max(6, D["hk"] - 2), D["dav"] * 1.05
+        else:
+            n = 12
+            w = 150
+            self.slotlar = [(_QB_W / 2 + (i % 3 - 1) * 250, 560 + (i // 3) * 235) for i in range(12)]
+            guruhlar = [0] * 12
+            self.sarlavha2 = T["s_boss"].format(n=n)
+            hk, dav = 0, D["dav"] * 1.15
+        self.w = w
+        self.spr = [_qb_stakan(w, _QB_STAKAN_RANG[rang_i[g]], naqsh[g]) for g in (0, 1)]
+        self.cups = [dict(g=g) for g in guruhlar]
+        self.h = self.spr[0].height
+        kop = rnd.sample(range(len(_QB_KOPTOK)), 2)
+        self.koptok_rang = [_QB_KOPTOK[kop[0]], _QB_KOPTOK[kop[1]]]
+        self.r = int(w * .17)
+        # koptok qaysi stakan ostida (har guruhda bittadan)
+        if tur == "ikki":
+            self.koptok = [rnd.randrange(3), 3 + rnd.randrange(3)]
+        else:
+            self.koptok = [rnd.randrange(n)]
+        # vaqt jadvali
+        t = 0.0
+        self.t_kir = (t, t + 0.5)                        # stakanlar tushib keladi
+        self.t_kor = (0.7, 2.3)                          # koptok ko'rsatiladi (stakan ko'tariladi)
+        self.t_sanoq = (2.4, 3.6)                        # 3-2-1
+        t = 3.7
+        self.segmentlar = []                              # (t0, t1, {cup: (tur, params)})
+        joy = list(range(n))                              # joy[cup] = hozirgi joy raqami (slot)
+        self.joy_pos = {i: self.slotlar[i] for i in range(n)}
+        if tur == "boss":
+            t = self._boss_harakatlar(t, dav, joy)
+        else:
+            t = self._oddiy_harakatlar(t, hk, dav, joy, tur)
+        self.t_harakat_oxir = t
+        self.t_savol = (t + 0.35, t + 0.35 + 3.6)
+        self.t_javob = (self.t_savol[1], self.t_savol[1] + 2.7)
+        self.davom = self.t_javob[1] + 0.3
+        self.joy = joy
+        # javob: stakanlar oxirgi joyiga ko'ra raqamlanadi (o'qish tartibida, har guruh alohida 1..)
+        self.raqam = {}
+        for g in set(guruhlar):
+            cs = [c for c in range(n) if self.cups[c]["g"] == g]
+            cs.sort(key=lambda c: (round(self.slotlar[joy[c]][1]), self.slotlar[joy[c]][0]))
+            for i, c in enumerate(cs):
+                self.raqam[c] = i + 1
+        self.javob = [self.raqam[k] for k in self.koptok]
+        T_ = QB_MATN[til]
+        if tur == "ikki":
+            self.savol = T_["savol_ikki"]
+            self.javob_matn = T_["javob_ikki"].format(a=self.javob[0], b=self.javob[1])
+        else:
+            self.savol = T_["savol_s"]
+            self.javob_matn = T_["javob_s"].format(n=self.javob[0])
+        self.zarblar = [(s[0], s[1] - s[0]) for s in self.segmentlar]
+
+    # --- harakatlar
+    def _yoy(self, t0, t1, juftlar, joy, kuch=1.0):
+        """juftlar: [(cup, yangi_joy, yoy_ishorasi)] — bir vaqtda harakat."""
+        ish = {}
+        for c, yj, ish_ in juftlar:
+            x0, y0 = self.slotlar[joy[c]]
+            x1, y1 = self.slotlar[yj]
+            dist = math.hypot(x1 - x0, y1 - y0)
+            ish[c] = ("yoy", (x0, y0, x1, y1, ish_ * (55 + dist * .28) * kuch))
+        for c, yj, _ in juftlar:
+            joy[c] = yj
+        self.segmentlar.append((t0, t1, ish))
+
+    def _oddiy_harakatlar(self, t, hk, dav, joy, tur):
+        rnd = self.rnd
+        n = len(joy)
+        guruhlar = sorted(set(c["g"] for c in self.cups))
+        for k in range(hk):
+            juftlar = []
+            for g in guruhlar:
+                cs = [c for c in range(n) if self.cups[c]["g"] == g]
+                if tur == "ikki" and rnd.random() < 0.18:
+                    continue                                   # ba'zan faqat bitta o'yin harakatlanadi
+                kop = [kk for kk in self.koptok if self.cups[kk]["g"] == g][0]
+                tanlov = rnd.random()
+                if len(cs) >= 3 and tanlov < 0.22:
+                    uch = rnd.sample(cs, 3)
+                    if kop not in uch and rnd.random() < .6:
+                        uch[0] = kop
+                    jj = [joy[c] for c in uch]
+                    yon = 1 if rnd.random() < .5 else -1
+                    for i, c in enumerate(uch):
+                        juftlar.append((c, jj[(i + 1) % 3], yon * (1 if i % 2 == 0 else -1)))
+                elif len(cs) >= 4 and tanlov < 0.4:
+                    a, b, c_, d_ = rnd.sample(cs, 4)
+                    for x, y in ((a, b), (c_, d_)):
+                        s_ = 1 if rnd.random() < .5 else -1
+                        jx, jy = joy[x], joy[y]
+                        juftlar += [(x, jy, s_), (y, jx, -s_)]
+                else:
+                    a = kop if rnd.random() < .55 else rnd.choice(cs)
+                    b = rnd.choice([c for c in cs if c != a])
+                    s_ = 1 if rnd.random() < .5 else -1
+                    ja, jb = joy[a], joy[b]
+                    juftlar += [(a, jb, s_), (b, ja, -s_)]
+            if not juftlar:
+                continue
+            d_ = dav * rnd.uniform(.9, 1.15) * (1.25 if k == 0 else 1.0)
+            self._yoy(t, t + d_, juftlar, joy)
+            t += d_ + rnd.uniform(.04, .16)
+        return t
+
+    def _boss_harakatlar(self, t, dav, joy):
+        rnd = self.rnd
+        n = 12
+        cx, cy = _QB_W / 2, sum(p[1] for p in self.slotlar) / n
+        rad = 360
+        rejalar = ["juft", "juft", "aylana", "juft", "qator", "juft", "aylana", "juft"]
+        rnd.shuffle(rejalar)
+        for nom in rejalar:
+            if nom == "juft":
+                cs = rnd.sample(range(n), rnd.choice((4, 6)))
+                if self.koptok[0] not in cs and rnd.random() < .6:
+                    cs[0] = self.koptok[0]
+                juftlar = []
+                for i in range(0, len(cs), 2):
+                    a, b = cs[i], cs[i + 1]
+                    s_ = 1 if rnd.random() < .5 else -1
+                    juftlar += [(a, joy[b], s_), (b, joy[a], -s_)]
+                self._yoy(t, t + dav, juftlar, joy, .6)
+                t += dav + .1
+            elif nom == "qator":
+                r_ = rnd.randrange(4)
+                cs = [c for c in range(n) if joy[c] // 3 == r_]
+                yon = rnd.choice((1, 2))
+                self._yoy(t, t + dav * 1.1, [(c, r_ * 3 + (joy[c] % 3 + yon) % 3, 1) for c in cs], joy, .5)
+                t += dav * 1.1 + .1
+            else:
+                # aylana: hamma stakan aylanaga chiqadi, aylanadi, qaytib joylashadi
+                tartib = sorted(range(n), key=lambda c: math.atan2(self.slotlar[joy[c]][1] - cy,
+                                                                    self.slotlar[joy[c]][0] - cx))
+                bosh_a = {c: -math.pi + (i + .5) * 2 * math.pi / n for i, c in enumerate(tartib)}
+                d1 = .75
+                ish = {}
+                for c in range(n):
+                    x0, y0 = self.slotlar[joy[c]]
+                    ish[c] = ("toʻgʻri", (x0, y0, cx + rad * math.cos(bosh_a[c]), cy + rad * .95 * math.sin(bosh_a[c])))
+                self.segmentlar.append((t, t + d1, ish))
+                t += d1 + .08
+                qadam = rnd.choice((2, 3, 4, 5, -2, -3, -4))
+                d2 = .45 + abs(qadam) * .22
+                ish = {}
+                for c in range(n):
+                    ish[c] = ("aylana", (cx, cy, rad, bosh_a[c], bosh_a[c] + qadam * 2 * math.pi / n))
+                self.segmentlar.append((t, t + d2, ish))
+                t += d2 + .08
+                # qaytish: aylanadagi o'rniga mos grid joyiga
+                grid_tartib = sorted(range(n), key=lambda j: math.atan2(self.slotlar[j][1] - cy,
+                                                                        self.slotlar[j][0] - cx))
+                ish = {}
+                yangi = {}
+                for i, c in enumerate(tartib):
+                    yi = (i + qadam) % n
+                    a = bosh_a[c] + qadam * 2 * math.pi / n
+                    x0, y0 = cx + rad * math.cos(a), cy + rad * .95 * math.sin(a)
+                    yj = grid_tartib[yi]
+                    ish[c] = ("toʻgʻri", (x0, y0) + tuple(self.slotlar[yj]))
+                    yangi[c] = yj
+                self.segmentlar.append((t, t + d1, ish))
+                for c in yangi:
+                    joy[c] = yangi[c]
+                t += d1 + .12
+        return t
+
+    def pos(self, c, t):
+        p = self.slotlar[c]
+        for t0, t1, ish in self.segmentlar:
+            if t0 > t:
+                break
+            if c not in ish:
+                continue
+            tur, pr = ish[c]
+            u = _qb_ease((t - t0) / (t1 - t0)) if t < t1 else 1.0
+            if tur == "yoy":
+                x0, y0, x1, y1, h = pr
+                dx, dy = x1 - x0, y1 - y0
+                L = math.hypot(dx, dy) or 1
+                nx, ny = -dy / L, dx / L
+                b = math.sin(math.pi * u) * h
+                p = (x0 + dx * u + nx * b, y0 + dy * u + ny * b)
+            elif tur == "aylana":
+                cx, cy, r, a0, a1 = pr
+                a = a0 + (a1 - a0) * u
+                p = (cx + r * math.cos(a), cy + r * .95 * math.sin(a))
+            else:
+                x0, y0, x1, y1 = pr
+                p = (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)
+        return p
+
+    def asos(self):
+        """Bosqich foni (sarlavhasiz)."""
+        if self.tur == "ikki":
+            a = _qb_fon(*self.fon, h=_QB_H, cy=.38)
+            b = _qb_fon(*self.fon2, h=_QB_H, cy=.66)
+            m = Image.new("L", (_QB_W, _QB_H), 0)
+            ImageDraw.Draw(m).rectangle([0, 1030, _QB_W, _QB_H], fill=255)
+            a.paste(b, (0, 0), m)
+            d = ImageDraw.Draw(a)
+            d.line([(0, 1030), (_QB_W, 1030)], fill=(255, 255, 255), width=3)
+            return a
+        return _qb_fon(*self.fon)
+
+    def chiz(self, img, d, t, T):
+        """t — bosqich ichidagi vaqt."""
+        n = len(self.cups)
+        kir = _qb_chiq((t - self.t_kir[0]) / (self.t_kir[1] - self.t_kir[0]))
+        # ko'tarilish (0..1) har stakan uchun
+        lift = {}
+        k0, k1 = self.t_kor
+        if k0 <= t <= k1:
+            u = (t - k0) / (k1 - k0)
+            l_ = _qb_ease(u / .3) if u < .3 else (1.0 if u < .7 else 1 - _qb_ease((u - .7) / .3))
+            for k in self.koptok:
+                lift[k] = l_
+        j0, j1 = self.t_javob
+        if t >= j0:
+            l_ = _qb_ease((t - j0) / .45)
+            for k in self.koptok:
+                lift[k] = l_
+        pozlar = []
+        for c in range(n):
+            x, y = self.pos(c, t)
+            pozlar.append((y, c, x))
+        pozlar.sort()
+        # soyalar
+        for y, c, x in pozlar:
+            s_ = _qb_soya(int(self.w * 1.02))
+            img.paste(s_, (int(x - s_.width / 2), int(y + self.h * .42 - s_.height / 2)), s_)
+        # koptoklar (stakan ostida; faqat ko'tarilganda ko'rinadi)
+        for gi, k in enumerate(self.koptok):
+            if lift.get(k, 0) > 0.02:
+                x, y = self.pos(k, t)
+                nur = t >= j0
+                sh = _qb_shar(self.r, self.koptok_rang[gi], nur=nur)
+                img.paste(sh, (int(x - sh.width / 2), int(y + self.h * .5 - self.r * 1.05 - sh.height / 2)), sh)
+        for y, c, x in pozlar:
+            spr = self.spr[self.cups[c]["g"]]
+            dy = -lift.get(c, 0) * self.h * .62 - (1 - kir) * (_QB_H * .5 + c * 40)
+            if kir < 1:
+                pass
+            img.paste(spr, (int(x - spr.width / 2), int(y - spr.height / 2 + dy)), spr)
+        # savol: stakanlarda raqam
+        s0, s1 = self.t_savol
+        if t >= s0:
+            for y, c, x in pozlar:
+                a = min(1.0, (t - s0 - c * .04) / .25)
+                if a <= 0:
+                    continue
+                dy = -lift.get(c, 0) * self.h * .62
+                sk = _qb_chiq(a)
+                _qb_matn(d, (x, y + dy + self.h * .12), str(self.raqam[c]), int(self.w * .3 * (.6 + .4 * sk)),
+                         rang=(255, 255, 255), alfa=int(255 * a), soya=False, chiziq=max(3, self.w // 40),
+                         chiziq_rang=(30, 20, 30))
+        if self.tur == "ikki":
+            for yy, nom in ((560, T["yuqori"]), (1090, T["pastki"])):
+                d.rounded_rectangle([40, yy - 26, 40 + d.textlength(nom, font=shrift(30)) + 36, yy + 26], radius=26,
+                                    fill=(0, 0, 0, 90))
+                d.text((58, yy), nom, font=shrift(30), fill=(255, 255, 255, 200), anchor="lm")
+
+    def joy_y_past(self):
+        return max(p[1] for p in self.slotlar) + self.h * .6
+
+
+class _QbSharchaBosqich:
+    """«Ko'zingni uzma!»: tur = 'bir' (bitta nishon) | 'ikki' (ikkita nishon)."""
+    def __init__(self, tur, daraja, rnd, nomer, til, bosh_t, boss=False):
+        self.tur, self.rnd, self.til = tur, rnd, til
+        D = _QB_DARAJA[daraja]
+        T = QB_MATN[til]
+        self.bosh = bosh_t
+        self.fon = rnd.choice(_QB_FONLAR)
+        self.fon = (_qb_tuq(self.fon[0], .55), _qb_tuq(self.fon[1], .6))
+        self.rang, self.nrang = rnd.choice(_QB_SHARCHA)
+        n = D["sh"] + (8 if boss else 0)
+        if tur == "ikki":
+            n = max(n, 16)
+        self.n = n
+        self.shakl = rnd.choice(("kvadrat", "kvadrat", "doira"))
+        self.qx0, self.qy0, self.qx1, self.qy1 = 90, 470, _QB_W - 90, 1370
+        self.r = 30 if n <= 14 else 27 if n <= 22 else 24
+        self.sarlavha2 = T["sh_ikki"] if tur == "ikki" else T["sh_bir"].format(n=n)
+        # boshlang'ich panjara
+        cols = int(math.ceil(math.sqrt(n)))
+        rows = int(math.ceil(n / cols))
+        cx, cy = (self.qx0 + self.qx1) / 2, (self.qy0 + self.qy1) / 2
+        qad = min((self.qx1 - self.qx0) / (cols + .6), (self.qy1 - self.qy0) / (rows + .6), 150)
+        if self.shakl == "doira":
+            qad *= .78
+        p = []
+        for i in range(n):
+            rr, cc = divmod(i, cols)
+            qator_n = min(cols, n - rr * cols)
+            p.append([cx + (cc - (qator_n - 1) / 2) * qad, cy + (rr - (rows - 1) / 2) * qad])
+        self.nishon = rnd.sample(range(n), 2 if tur == "ikki" else 1)
+        self.t_kor = (0.3, 2.9)
+        self.t_sanoq = (1.6, 2.9)
+        hv = D["sh_t"] + (1.5 if boss else 0)
+        self.t_harakat = (3.0, 3.0 + hv)
+        self.t_savol = (self.t_harakat[1] + .3, self.t_harakat[1] + .3 + 3.6)
+        self.t_javob = (self.t_savol[1], self.t_savol[1] + 2.7)
+        self.davom = self.t_javob[1] + .3
+        # harakatni oldindan hisoblash (60 kadr/s)
+        tez = D["tez"] * (1.12 if boss else 1.0)
+        v = []
+        for i in range(n):
+            a = rnd.uniform(0, 2 * math.pi)
+            v.append([math.cos(a) * tez, math.sin(a) * tez])
+        dt = 1 / _QB_FPS
+        kadrlar = int(hv * _QB_FPS) + 2
+        self.yollar = []
+        r2 = (2 * self.r + 2) ** 2
+        for f in range(kadrlar):
+            u = f / max(1, kadrlar - 1)
+            kk = min(1.0, u / .12) * min(1.0, (1 - u) / .12)     # sekin boshlanib, sekin to'xtaydi
+            kk = kk * kk * (3 - 2 * kk)
+            for i in range(n):
+                if rnd.random() < .02:                            # ba'zan yo'nalishini biroz o'zgartiradi
+                    a = math.atan2(v[i][1], v[i][0]) + rnd.uniform(-.8, .8)
+                    s_ = math.hypot(*v[i])
+                    v[i] = [math.cos(a) * s_, math.sin(a) * s_]
+                p[i][0] += v[i][0] * dt * kk
+                p[i][1] += v[i][1] * dt * kk
+                self._devor(p[i], v[i])
+            for i in range(n):
+                for j in range(i + 1, n):
+                    dx, dy = p[j][0] - p[i][0], p[j][1] - p[i][1]
+                    q = dx * dx + dy * dy
+                    if 1e-6 < q < r2:
+                        L = math.sqrt(q)
+                        nx, ny = dx / L, dy / L
+                        ust = (2 * self.r + 2 - L) / 2
+                        p[i][0] -= nx * ust; p[i][1] -= ny * ust
+                        p[j][0] += nx * ust; p[j][1] += ny * ust
+                        vi = v[i][0] * nx + v[i][1] * ny
+                        vj = v[j][0] * nx + v[j][1] * ny
+                        if vi - vj > 0:
+                            v[i][0] += (vj - vi) * nx; v[i][1] += (vj - vi) * ny
+                            v[j][0] += (vi - vj) * nx; v[j][1] += (vi - vj) * ny
+            self.yollar.append([tuple(q_) for q_ in p])
+        # raqamlash: o'qish tartibida (qatorlar bo'yicha)
+        oxir = self.yollar[-1]
+        qat_h = self.r * 3
+        tartib = sorted(range(n), key=lambda i: (int((oxir[i][1] - self.qy0) // qat_h), oxir[i][0]))
+        self.raqam = {i: k + 1 for k, i in enumerate(tartib)}
+        self.javob = sorted(self.raqam[i] for i in self.nishon)
+        if tur == "ikki":
+            self.savol = T["savol_sh"]
+            self.javob_matn = T["javob_ikki_sh"].format(a=self.javob[0], b=self.javob[1])
+        else:
+            self.savol = T["savol_sh"]
+            self.javob_matn = T["javob_sh"].format(n=self.javob[0])
+        self.zarblar = []
+
+    def _devor(self, p, v):
+        r = self.r
+        if self.shakl == "doira":
+            cx, cy = (self.qx0 + self.qx1) / 2, (self.qy0 + self.qy1) / 2
+            R_ = (self.qx1 - self.qx0) / 2 - r
+            dx, dy = p[0] - cx, p[1] - cy
+            L = math.hypot(dx, dy)
+            if L > R_:
+                nx, ny = dx / L, dy / L
+                p[0], p[1] = cx + nx * R_, cy + ny * R_
+                vn = v[0] * nx + v[1] * ny
+                if vn > 0:
+                    v[0] -= 2 * vn * nx; v[1] -= 2 * vn * ny
+            return
+        if p[0] < self.qx0 + r: p[0] = self.qx0 + r; v[0] = abs(v[0])
+        if p[0] > self.qx1 - r: p[0] = self.qx1 - r; v[0] = -abs(v[0])
+        if p[1] < self.qy0 + r: p[1] = self.qy0 + r; v[1] = abs(v[1])
+        if p[1] > self.qy1 - r: p[1] = self.qy1 - r; v[1] = -abs(v[1])
+
+    def pozlar(self, t):
+        h0, h1 = self.t_harakat
+        if t <= h0:
+            return self.yollar[0]
+        f = min(len(self.yollar) - 1, int((t - h0) * _QB_FPS))
+        return self.yollar[f]
+
+    def asos(self):
+        im = _qb_fon(*self.fon)
+        d = ImageDraw.Draw(im)
+        chiz_r = _qb_och(self.rang, .1)
+        if self.shakl == "doira":
+            d.ellipse([self.qx0, self.qy0, self.qx1, self.qy1], outline=chiz_r + (0,), width=3)
+            d.ellipse([self.qx0, self.qy0, self.qx1, self.qy1], outline=_qb_tuq(chiz_r, .45), width=3)
+        else:
+            d.rectangle([self.qx0, self.qy0, self.qx1, self.qy1], outline=_qb_tuq(chiz_r, .45), width=3)
+            for x, y in ((self.qx0, self.qy0), (self.qx1, self.qy0), (self.qx0, self.qy1), (self.qx1, self.qy1)):
+                d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=_qb_och(chiz_r, .3))
+        return im
+
+    def chiz(self, img, d, t, T):
+        P = self.pozlar(t)
+        k0, k1 = self.t_kor
+        korsat = k0 <= t <= self.t_harakat[0] + .15
+        javob = t >= self.t_javob[0]
+        kir = min(1.0, t / .35)
+        for i, (x, y) in enumerate(P):
+            nishon = i in self.nishon
+            a_ = min(1.0, max(0.0, (t - i * .015) / .3))
+            if a_ <= 0:
+                continue
+            if nishon and (korsat or javob):
+                sh = _qb_shar(self.r, self.nrang, nur=True)
+            else:
+                sh = _qb_shar(self.r, self.rang)
+            img.paste(sh, (int(x - sh.width / 2), int(y - sh.height / 2 + (1 - _qb_chiq(a_)) * 40)), sh)
+            if nishon and (korsat or javob):
+                pul = 1 + .12 * math.sin(t * 9)
+                rr = self.r * 1.45 * pul
+                d.ellipse([x - rr, y - rr, x + rr, y + rr], outline=self.nrang + (230,), width=4)
+        s0 = self.t_savol[0]
+        if t >= s0:
+            for i, (x, y) in enumerate(P):
+                a = min(1.0, (t - s0 - self.raqam[i] * .02) / .25)
+                if a > 0:
+                    d.text((x, y + 1), str(self.raqam[i]), font=shrift(int(self.r * .95)),
+                           fill=(20, 24, 40, int(255 * a)), anchor="mm")
+        del kir
+
+    def joy_y_past(self):
+        return self.qy1 + 10
+
+
+# ---------------------------------------------------------------- sahna
+class _QbSahna:
+    def __init__(self, raqam, uslub, daraja, bosqichlar, boss, til, bezak):
+        self.raqam = int(raqam)
+        self.til = til if til in QB_MATN else "uz"
+        self.bezak = dict(QB_BEZAK_ASL, **(bezak or {}))
+        self.uslub = uslub if uslub in ("stakan", "sharcha", "aralash") else "aralash"
+        daraja = daraja if daraja in _QB_DARAJA else "orta"
+        rnd = random.Random(self.raqam * 7919 + {"stakan": 1, "sharcha": 2, "aralash": 3}[self.uslub] * 104729
+                            + {"oson": 0, "orta": 11, "qiyin": 23}[daraja])
+        self.rnd = rnd
+        T = QB_MATN[self.til]
+        n = max(1, min(5, int(bosqichlar)))
+        darajalar = ["oson", "orta", "qiyin"]
+        di = darajalar.index(daraja)
+        # bosqichlar rejasi
+        reja = []
+        for i in range(n):
+            oxirgi = i == n - 1
+            bs = boss and oxirgi and n >= 1
+            if self.uslub == "stakan":
+                tur_ = "stakan"
+            elif self.uslub == "sharcha":
+                tur_ = "sharcha"
+            else:
+                tur_ = ("stakan", "sharcha")[(i + rnd.randrange(2) * 0) % 2] if i else rnd.choice(("stakan", "sharcha"))
+                if i and reja:
+                    tur_ = "sharcha" if reja[-1][0] == "stakan" else "stakan"
+            # qiyinlik oxiriga qarab biroz oshadi
+            dd = darajalar[min(2, di + (1 if (n >= 3 and i >= n - 1 and not bs) else 0))]
+            if tur_ == "stakan":
+                if bs:
+                    v = "boss"
+                else:
+                    v = "ikki" if (i >= 1 and rnd.random() < .45) else "oddiy"
+            else:
+                v = "ikki" if bs else "bir"
+            reja.append((tur_, v, dd, bs))
+        # ketma-ket ikkita bir xil ko'rinish bo'lmasin
+        for i in range(1, len(reja)):
+            if reja[i][:2] == reja[i - 1][:2] and not reja[i][3]:
+                t_, v_, dd_, bs_ = reja[i]
+                alt = {"oddiy": "ikki", "ikki": "oddiy", "bir": "ikki"}[v_]
+                reja[i] = (t_, alt, dd_, bs_)
+        self.T_kirish = 2.0
+        t = self.T_kirish
+        self.bosqichlar = []
+        for i, (tur_, v, dd, bs) in enumerate(reja):
+            if tur_ == "stakan":
+                b = _QbStakanBosqich(v, dd, random.Random(rnd.random()), i + 1, self.til, t)
+            else:
+                b = _QbSharchaBosqich(v, dd, random.Random(rnd.random()), i + 1, self.til, t, boss=bs)
+            b.turi = tur_
+            b.boss = bs
+            b.sarlavha = T["boss"] if bs else T["bosqich"].format(n=i + 1)
+            b.sarlavha_osti = T["stakan_sarl"] if tur_ == "stakan" else T["sharcha_sarl"]
+            self.bosqichlar.append(b)
+            t += b.davom + .5
+        self.T_oxir_bosh = t
+        self.T_oxir = t + 3.6
+        self._asos_kesh = {}
+        self.kirish_fon = _qb_fon(*self.bosqichlar[0].fon)
+
+    # --- fon + sarlavha (bosqich uchun bir marta)
+    def _asos(self, i):
+        if i in self._asos_kesh:
+            return self._asos_kesh[i]
+        b = self.bosqichlar[i]
+        im = b.asos().convert("RGB")
+        d = ImageDraw.Draw(im, "RGBA")
+        sar = b.sarlavha
+        rang = (255, 214, 64) if b.boss else (255, 255, 255)
+        _qb_matn(d, (_QB_W / 2, 150), sar, 84, rang=rang, chiziq=3, chiziq_rang=(40, 10, 20))
+        ost = b.sarlavha_osti
+        o_ = _qb_sigdir(d, ost, 40, _QB_W - 120)
+        _qb_matn(d, (_QB_W / 2, 232), ost, o_, rang=(255, 255, 255))
+        o2 = _qb_sigdir(d, b.sarlavha2, 34, _QB_W - 140)
+        _qb_matn(d, (_QB_W / 2, 290), b.sarlavha2, o2, rang=(200, 210, 225))
+        # video raqami (chap yuqori)
+        f_ = shrift(26)
+        m_ = f"#{self.raqam}"
+        d.rounded_rectangle([24, 24, 24 + d.textlength(m_, font=f_) + 30, 66], radius=21, fill=(0, 0, 0, 90))
+        d.text((39, 45), m_, font=f_, fill=(255, 255, 255, 170), anchor="lm")
+        # bosqich nuqtalari (o'ng yuqori)
+        N = len(self.bosqichlar)
+        for k in range(N):
+            x = _QB_W - 40 - (N - 1 - k) * 34
+            r_ = 10
+            fill = (255, 214, 64, 255) if k == i else (255, 255, 255, 150 if k < i else 60)
+            d.ellipse([x - r_, 45 - r_, x + r_, 45 + r_], fill=fill)
+        self._asos_kesh = {i: im}
+        return im
+
+    def bosqich_va_vaqt(self, t):
+        for i, b in enumerate(self.bosqichlar):
+            if b.bosh <= t < b.bosh + b.davom + .5:
+                return i, t - b.bosh
+        return None, 0.0
+
+    def kadr(self, t):
+        T = QB_MATN[self.til]
+        if t < self.T_kirish:
+            return self._kirish(t)
+        if t >= self.T_oxir_bosh:
+            return self._oxir(t - self.T_oxir_bosh)
+        i, tl = self.bosqich_va_vaqt(t)
+        if i is None:
+            return self._oxir(0)
+        b = self.bosqichlar[i]
+        img = self._asos(i).copy()
+        d = ImageDraw.Draw(img, "RGBA")
+        b.chiz(img, d, tl, T)
+        self._bosqich_matnlari(img, d, b, tl, T)
+        # bosqichlar orasida yumshoq o'tish (qorong'ilashib-yorishish)
+        q = 0.0
+        if tl < .3:
+            q = 1 - tl / .3
+        elif tl > b.davom + .2:
+            q = min(1.0, (tl - b.davom - .2) / .3)
+        if q > 0:
+            img = Image.blend(img, Image.new("RGB", img.size, (0, 0, 0)), q * .85)
+        return self._bezak(img, t)
+
+    def _bosqich_matnlari(self, img, d, b, tl, T):
+        # 3-2-1 sanoq
+        s0, s1 = b.t_sanoq
+        if s0 <= tl < s1:
+            k = int((tl - s0) / ((s1 - s0) / 3))
+            u = ((tl - s0) % ((s1 - s0) / 3)) / ((s1 - s0) / 3)
+            son = str(3 - min(2, k))
+            y = b.joy_y_past() + 110 if b.turi == "stakan" and b.tur != "ikki" else 1500
+            if b.tur == "ikki" and b.turi == "stakan":
+                y = 1030
+            a = int(255 * (1 - u) ** .7)
+            _qb_matn(d, (_QB_W / 2, y), son, int(120 * (1.25 - .25 * _qb_chiq(min(1, u * 3)))),
+                     rang=(255, 255, 255), alfa=max(0, a))
+        # sharchalar harakatida qolgan vaqt
+        if b.turi == "sharcha":
+            h0, h1 = b.t_harakat
+            if h0 <= tl < h1:
+                qol = int(math.ceil(h1 - tl))
+                _qb_matn(d, (_QB_W / 2, 395), str(qol), 52, rang=_qb_och(b.rang, .3))
+        # savol + vaqt chizig'i
+        s0, s1 = b.t_savol
+        y0 = 1530 if not (b.turi == "stakan" and b.tur == "ikki") else 1540
+        if s0 <= tl < s1:
+            a = min(1.0, (tl - s0) / .3)
+            _qb_matn(d, (_QB_W / 2, y0), b.savol, 64, rang=(255, 255, 255), alfa=int(255 * a), chiziq=2,
+                     chiziq_rang=(20, 20, 30))
+            _qb_matn(d, (_QB_W / 2, y0 + 62), T["izohga"], 34, rang=(210, 215, 228), alfa=int(255 * a))
+            u = (tl - s0) / (s1 - s0)
+            bw = 300
+            d.rounded_rectangle([_QB_W / 2 - bw / 2, y0 + 104, _QB_W / 2 + bw / 2, y0 + 116], radius=6,
+                                fill=(255, 255, 255, int(60 * a)))
+            d.rounded_rectangle([_QB_W / 2 - bw / 2, y0 + 104, _QB_W / 2 - bw / 2 + bw * (1 - u), y0 + 116],
+                                radius=6, fill=(255, 214, 64, int(255 * a)))
+        j0 = b.t_javob[0]
+        if tl >= j0:
+            a = min(1.0, (tl - j0) / .3)
+            sk = _qb_chiq(min(1.0, (tl - j0) / .4))
+            o_ = _qb_sigdir(d, b.javob_matn, 66, _QB_W - 80)
+            _qb_matn(d, (_QB_W / 2, y0), b.javob_matn, int(o_ * (.7 + .3 * sk)), rang=(140, 240, 90),
+                     alfa=int(255 * a), chiziq=3, chiziq_rang=(10, 40, 10))
+            _qb_matn(d, (_QB_W / 2, y0 + 66), T["topdingmi"], 38, rang=(235, 238, 245), alfa=int(255 * a))
+            # konfetti
+            rr = random.Random(int(b.bosh * 100))
+            q = tl - j0
+            for k in range(40):
+                x0 = rr.uniform(80, _QB_W - 80)
+                vx = rr.uniform(-160, 160)
+                vy = rr.uniform(-900, -500)
+                x = x0 + vx * q
+                y = y0 - 40 + vy * q + 900 * q * q
+                if y > _QB_H or q > 2.2:
+                    continue
+                c = rr.choice(((255, 214, 64), (140, 240, 90), (255, 110, 160), (90, 200, 255)))
+                s_ = rr.uniform(7, 13)
+                d.rectangle([x - s_, y - s_ / 2, x + s_, y + s_ / 2], fill=c + (int(255 * max(0, 1 - q / 2.2)),))
+
+    def _kirish(self, t):
+        T = QB_MATN[self.til]
+        img = self.kirish_fon.copy()
+        d = ImageDraw.Draw(img, "RGBA")
+        u = _qb_chiq(min(1.0, t / .6))
+        # aylanuvchi nurlar
+        cx, cy = _QB_W / 2, 820
+        for k in range(16):
+            a = k * math.pi / 8 + t * .5
+            d.polygon([(cx, cy), (cx + 1500 * math.cos(a - .09), cy + 1500 * math.sin(a - .09)),
+                       (cx + 1500 * math.cos(a + .09), cy + 1500 * math.sin(a + .09))], fill=(255, 255, 255, 14))
+        # bir nechta stakan / sharcha bezak
+        b = self.bosqichlar[0]
+        spr = _qb_stakan(150, _QB_STAKAN_RANG[self.raqam % len(_QB_STAKAN_RANG)], _QB_NAQSHLAR[self.raqam % 6])
+        for k, x in enumerate((250, 540, 830)):
+            yy = 1180 + 30 * math.sin(t * 4 + k)
+            yy += (1 - _qb_chiq(min(1.0, max(0.0, (t - .2 - k * .12) / .5)))) * 900
+            img.paste(spr, (int(x - spr.width / 2), int(yy - spr.height / 2)), spr)
+        sh = _qb_shar(26, _QB_KOPTOK[self.raqam % len(_QB_KOPTOK)], nur=True)
+        img.paste(sh, (int(540 - sh.width / 2 + 290 * math.sin(t * 3)), int(1330 - sh.height / 2)), sh)
+        o_ = _qb_sigdir(d, T["nomi"], 104, _QB_W - 80)
+        _qb_matn(d, (_QB_W / 2, 640 - (1 - u) * 300), T["nomi"], int(o_ * (.6 + .4 * u)), rang=(255, 214, 64),
+                 chiziq=5, chiziq_rang=(60, 20, 10))
+        a = int(255 * min(1.0, max(0.0, (t - .4) / .4)))
+        _qb_matn(d, (_QB_W / 2, 760), T["shior"], 48, rang=(255, 255, 255), alfa=a)
+        _qb_matn(d, (_QB_W / 2, 850), f"#{self.raqam}", 40, rang=(255, 255, 255), alfa=int(a * .7))
+        if t > self.T_kirish - .3:
+            img = Image.blend(img, Image.new("RGB", img.size, (0, 0, 0)), (t - self.T_kirish + .3) / .3 * .85)
+        del b
+        return self._bezak(img, t)
+
+    def _oxir(self, q):
+        T = QB_MATN[self.til]
+        img = self.kirish_fon.copy()
+        d = ImageDraw.Draw(img, "RGBA")
+        u = _qb_chiq(min(1.0, q / .5))
+        o_ = _qb_sigdir(d, T["oxir1"], 78, _QB_W - 80)
+        _qb_matn(d, (_QB_W / 2, 560), T["oxir1"], int(o_ * (.6 + .4 * u)), rang=(255, 214, 64), chiziq=4,
+                 chiziq_rang=(60, 20, 10))
+        N = len(self.bosqichlar)
+        for k, b in enumerate(self.bosqichlar):
+            x = _QB_W / 2 + (k - (N - 1) / 2) * 170
+            a = min(1.0, max(0.0, (q - .3 - k * .2) / .3))
+            if a <= 0:
+                continue
+            y = 800
+            d.rounded_rectangle([x - 70, y - 70, x + 70, y + 70], radius=30, fill=(255, 255, 255, int(40 * a)),
+                                outline=(255, 255, 255, int(120 * a)), width=3)
+            jm = " · ".join(str(j) for j in b.javob)
+            o2 = _qb_sigdir(d, jm, 54, 130)
+            _qb_matn(d, (x, y), jm, o2, rang=(140, 240, 90), alfa=int(255 * a))
+            _qb_matn(d, (x, y + 100), str(k + 1), 30, rang=(220, 225, 235), alfa=int(200 * a))
+        a = int(255 * min(1.0, max(0.0, (q - .9) / .4)))
+        _qb_matn(d, (_QB_W / 2, 1060), T["oxir2"], 48, rang=(255, 255, 255), alfa=a)
+        _qb_matn(d, (_QB_W / 2, 1140), T["oxir3"], 36, rang=(200, 210, 225), alfa=int(a * .8))
+        if q > 3.0:
+            img = Image.blend(img, Image.new("RGB", img.size, (0, 0, 0)), min(1.0, (q - 3.0) / .6))
+        return self._bezak(img, self.T_oxir_bosh + q)
+
+    # --- bezak: pastda kanal nomi, «Obuna bo'ling» (boshida), «Layk bosing» (oxirida)
+    def _bezak(self, img, t):
+        bz = self.bezak
+        T = QB_MATN[self.til]
+        Y0 = 1660
+        qat = Image.new("RGBA", (_QB_W, _QB_H - Y0), (0, 0, 0, 0))
+        d = ImageDraw.Draw(qat)
+        dy = lambda y: y - Y0  # noqa: E731
+        cy = 1870
+        f_k = shrift(30)
+        if bz.get("kanal") and kanal_bor():
+            nom = (KANAL["nomi"] or KANAL["user"])[:30]
+            px = 50
+            en_n = d.textlength(nom, font=f_k)
+            x0 = (_QB_W - (px + 14 + en_n)) / 2
+            b_ = kanal_belgisi(px)
+            qat.paste(b_, (int(x0), int(dy(cy) - px / 2)), b_)
+            d.text((x0 + px + 14, dy(cy)), nom, font=f_k, fill=(220, 224, 232, 200), anchor="lm")
+        else:
+            d.text((_QB_W // 2, dy(cy)), "Topqir bolajon", font=f_k, fill=(255, 255, 255, 110), anchor="mm")
+        yb = 1770
+        if bz.get("obuna") and 2.6 <= t <= 7.8:
+            kir = min(1.0, (t - 2.6) / .45)
+            chiq = max(0.0, (t - 7.3) / .5)
+            e = 1 - (1 - kir) ** 3
+            y = yb + (1 - e) * 120 + chiq * 130
+            a = int(255 * max(0.0, min(1.0, e * (1 - chiq))))
+            bosildi = t >= 4.8
+            pul = 1.0 + (0.06 * math.sin((t - 4.8) * 18) * max(0.0, 1 - (t - 4.8) * 3) if bosildi else 0.0)
+            matn = T["obuna_ok"] if bosildi else T["obuna"]
+            f_o = shrift(int(36 * pul))
+            en_t = d.textlength(matn, font=f_o)
+            w = en_t + 120
+            x0 = (_QB_W - w) / 2
+            h = 44 * pul
+            d.rounded_rectangle((x0, dy(y) - h, x0 + w, dy(y) + h), radius=h,
+                                fill=(96, 100, 108, a) if bosildi else (229, 57, 53, a))
+            bx, by_, s_ = x0 + 44, dy(y), 16
+            d.pieslice((bx - s_, by_ - s_ * 1.3, bx + s_, by_ + s_ * .7), 180, 360, fill=(255, 255, 255, a))
+            d.polygon([(bx - s_, by_ - s_ * .3), (bx + s_, by_ - s_ * .3), (bx + s_ * 1.3, by_ + s_ * .7),
+                       (bx - s_ * 1.3, by_ + s_ * .7)], fill=(255, 255, 255, a))
+            d.ellipse((bx - s_ * .3, by_ + s_ * .7, bx + s_ * .3, by_ + s_ * 1.2), fill=(255, 255, 255, a))
+            d.text((x0 + 80, dy(y)), matn, font=f_o, fill=(255, 255, 255, a), anchor="lm")
+            if 4.2 <= t <= 5.8:
+                tx, ty = x0 + w * .62, dy(y) + 8
+                if t < 4.8:
+                    qq = (t - 4.2) / .6
+                    tx += (1 - qq) * 130; ty += (1 - qq) * 100
+                    d.ellipse((tx - 19, ty - 19, tx + 19, ty + 19), fill=(255, 255, 255, 200))
+                else:
+                    qq = (t - 4.8) / 1.0
+                    r = 20 + qq * 70
+                    d.ellipse((tx - r, ty - r, tx + r, ty + r), outline=(255, 255, 255, int(220 * (1 - qq))), width=4)
+        t0 = self.T_oxir_bosh + .4
+        if bz.get("layk") and t0 <= t <= t0 + 3.4:
+            q = t - t0
+            e = min(1.0, q / .35)
+            chiq = max(0.0, (q - 2.9) / .5)
+            a = int(255 * max(0.0, min(1.0, e * (1 - chiq))))
+            bosildi = q >= 1.2
+            sk = (.6 + .4 * e) * (1 + (.18 * math.sin((q - 1.2) * 16) * max(0.0, 1 - (q - 1.2) * 2.5) if bosildi else 0))
+            y = dy(yb)
+            matn = T["layk"]
+            f_l = shrift(36)
+            en_t = d.textlength(matn, font=f_l)
+            w = 100 + en_t + 50
+            x0 = (_QB_W - w) / 2
+            h = 44
+            d.rounded_rectangle((x0, y - h, x0 + w, y + h), radius=h, fill=(255, 255, 255, int(a * .95)))
+            cx, s_ = x0 + 54, 22 * sk
+            rang = (30, 136, 229, a) if bosildi else (60, 64, 72, a)
+            d.rounded_rectangle((cx - s_ * 1.1, y - s_ * .2, cx - s_ * .55, y + s_ * 1.0), radius=s_ * .15, fill=rang)
+            d.rounded_rectangle((cx - s_ * .45, y - s_ * .25, cx + s_ * 1.05, y + s_ * 1.0), radius=s_ * .3, fill=rang)
+            d.polygon([(cx - s_ * .45, y - s_ * .1), (cx - s_ * .05, y - s_ * 1.15), (cx + s_ * .35, y - s_ * 1.05),
+                       (cx + s_ * .25, y - s_ * .25)], fill=rang)
+            d.text((x0 + 100, y), matn, font=f_l, fill=(40, 44, 52, a), anchor="lm")
+        bolak = img.crop((0, Y0, _QB_W, _QB_H)).convert("RGBA")
+        img.paste(Image.alpha_composite(bolak, qat).convert("RGB"), (0, Y0))
+        return img
+
+    # --- ovoz: tanlangan kuy (past) + effektlar
+    def ovoz(self, yol, kuy=-1, kuch=0.5):
+        sr = _QB_SR
+        n = int(self.T_oxir * sr) + sr
+        s = [0.0] * n
+        rnd = random.Random(self.raqam * 31 + 7)
+        if kuy is None or not isinstance(kuy, int) or not 0 <= kuy < len(MUSIQALAR):
+            kuy = rnd.randrange(len(MUSIQALAR))
+        self.kuy = kuy
+        kb = musiqa_trek(kuy)
+        L = len(kb)
+        kuch = max(0.0, min(1.0, kuch)) * .55
+        if kuch > 0:
+            for i in range(n):
+                s[i] = kb[i % L] * kuch
+
+        def ton(t, f0, dav, amp, f1=None, garm=.3):
+            j0 = int(t * sr)
+            N = int(dav * sr)
+            ph = 0.0
+            for i in range(N):
+                j = j0 + i
+                if j >= n:
+                    break
+                x = i / N
+                f = f0 if f1 is None else f0 + (f1 - f0) * x
+                ph += 2 * math.pi * f / sr
+                env = min(1.0, i / 150) * math.exp(-x * 4)
+                s[j] += amp * env * (math.sin(ph) + garm * math.sin(2 * ph))
+
+        def shuv(t, dav, amp):
+            j0 = int(t * sr)
+            N = int(dav * sr)
+            a1 = a2 = 0.0
+            r_ = random.Random(int(t * 1000))
+            for i in range(N):
+                j = j0 + i
+                if j >= n:
+                    break
+                x = i / N
+                k = .02 + .2 * math.sin(math.pi * x)
+                a1 += k * (r_.uniform(-1, 1) - a1)
+                a2 += .5 * (a1 - a2)
+                s[j] += amp * math.sin(math.pi * x) ** 1.5 * a2 * 3
+
+        ton(0.15, 330, .5, .12, 660)
+        for b in self.bosqichlar:
+            b0 = b.bosh
+            ton(b0 + .05, 520, .25, .08, 780)
+            if b.turi == "stakan":
+                ton(b0 + b.t_kor[0] + .1, 660, .35, .07)
+                for t0, d_ in b.zarblar:
+                    shuv(b0 + t0, max(.18, d_), .09)
+            else:
+                ton(b0 + b.t_kor[0], 880, .4, .07)
+                h0, h1 = b.t_harakat
+                tt = h0
+                while tt < h1 - .2:                     # tik-tak
+                    ton(b0 + tt, 1500 if int(tt * 2) % 2 == 0 else 1200, .05, .035, garm=0)
+                    tt += .5
+            s0, s1 = b.t_sanoq
+            for k in range(3):
+                ton(b0 + s0 + k * (s1 - s0) / 3, 700 + k * 120, .12, .09, garm=0)
+            q0, q1 = b.t_savol
+            tt = q0
+            while tt < q1 - .1:
+                ton(b0 + tt, 1100, .04, .03, garm=0)
+                tt += .45
+            j0 = b0 + b.t_javob[0]
+            for k, f in enumerate((523, 659, 784, 1047)):
+                ton(j0 + k * .09, f, .5, .07)
+        o0 = self.T_oxir_bosh
+        for k, f in enumerate((392, 523, 659, 784)):
+            ton(o0 + .2 + k * .12, f, .7, .07)
+        if self.bezak.get("obuna"):
+            ton(4.8, 990, .1, .1, 700, garm=0)
+        if self.bezak.get("layk"):
+            ton(o0 + 1.6, 1180, .1, .1, 850, garm=0)
+        oxir = self.T_oxir
+        for i in range(n):
+            t = i / sr
+            if t < .4:
+                s[i] *= t / .4
+            if t > oxir - 1.2:
+                s[i] *= max(0.0, (oxir - t) / 1.2)
+        eng = max(1e-6, max(abs(v) for v in s))
+        k_ = min(.88 / eng, 3.0)
+        wav_yoz(yol, [v * k_ for v in s], sr)
+
+
+def topqir_muqova(sahna, yol):
+    """Muqova: eng qiziq bosqichning savol payti + katta «TOPA OLASANMI?»."""
+    T = QB_MATN[sahna.til]
+    i = max(range(len(sahna.bosqichlar)), key=lambda k: (sahna.bosqichlar[k].boss,
+                                                         sahna.bosqichlar[k].turi == "stakan", k))
+    b = sahna.bosqichlar[i]
+    t = b.bosh + (b.t_kor[0] + b.t_kor[1]) / 2 if b.turi == "stakan" else b.bosh + 1.2
+    img = b.asos().convert("RGB")
+    d = ImageDraw.Draw(img, "RGBA")
+    b.chiz(img, d, t - b.bosh, T)
+    img = img.convert("RGBA")
+    qat = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(qat)
+    d.rectangle([0, 0, _QB_W, 330], fill=(0, 0, 0, 150))
+    m1 = T["muqova1"]
+    o_ = _qb_sigdir(d, m1, 120, _QB_W - 60)
+    _qb_matn(d, (_QB_W / 2, 120), m1, o_, rang=(255, 214, 64), chiziq=6, chiziq_rang=(80, 20, 10))
+    m2 = T["muqova_s"] if b.turi == "stakan" else T["muqova_sh"]
+    _qb_matn(d, (_QB_W / 2, 250), m2, _qb_sigdir(d, m2, 64, _QB_W - 80), rang=(255, 255, 255), chiziq=3,
+             chiziq_rang=(20, 20, 30))
+    # katta savol belgisi
+    _qb_matn(d, (_QB_W - 150, 1520), "?", 300, rang=(255, 214, 64), chiziq=8, chiziq_rang=(80, 20, 10))
+    d.rounded_rectangle([40, 1690, 40 + d.textlength(f"#{sahna.raqam}", font=shrift(44)) + 50, 1770], radius=40,
+                        fill=(0, 0, 0, 140))
+    d.text((65, 1730), f"#{sahna.raqam}", font=shrift(44), fill=(255, 255, 255, 230), anchor="lm")
+    img = Image.alpha_composite(img, qat).convert("RGB")
+    img.save(yol, quality=92)
+    return yol
+
+
+def topqir_youtube(sahna):
+    u = f"\n\n{KANAL['user']}" if KANAL["user"] else ""
+    raqam, til = sahna.raqam, sahna.til
+    turlar = set(b.turi for b in sahna.bosqichlar)
+    boss = any(b.boss for b in sahna.bosqichlar)
+    javoblar = "\n".join(f"{k + 1}) " + ", ".join(str(j) for j in b.javob) for k, b in enumerate(sahna.bosqichlar))
+    if til == "uz":
+        if turlar == {"stakan"}:
+            nomi = "Koptok qaysi stakanda? 🔴 Diqqatingni sinab ko'r"
+        elif turlar == {"sharcha"}:
+            nomi = "Ko'zingni uzma! 👀 Sariq sharchani kuzat"
+        else:
+            nomi = "Topa olasanmi? 👀 Koptok va sharchalar"
+        nomi += (" | BOSS bosqich" if boss else "") + f" | Topqir bolajon #{raqam} #shorts"
+        tavsif = ("Topqir bolajon 🧠 Diqqat va xotirani charxlovchi o'yin!\n"
+                  "Stakanlar aralashadi, sharchalar yuguradi — ko'zingni uzmasdan kuzat va javobni izohda yoz 👇\n\n"
+                  f"Bosqichlar: {len(sahna.bosqichlar)}\nJavoblar (avval o'zing top!):\n{javoblar}\n\n"
+                  "Musiqa va ovozlar: Bilimjon Studio (original)"
+                  f"{u}\n\n#topqirbolajon #diqqat #bolalaruchun #boshqotirma #shorts")
+        teglar = "diqqat o'yini, koptok qaysi stakanda, bolalar uchun, boshqotirma, mantiq, xotira, shorts"
+    else:
+        if turlar == {"stakan"}:
+            nomi = "Which Cup Has the Ball? 🔴 Test Your Focus"
+        elif turlar == {"sharcha"}:
+            nomi = "Keep Your Eyes On It! 👀 Track the Gold Ball"
+        else:
+            nomi = "Can You Find It? 👀 Cups & Balls Challenge"
+        nomi += (" | BOSS LEVEL" if boss else "") + f" | Topqir bolajon #{raqam} #shorts"
+        tavsif = ("A fun focus and memory game for kids 🧠\n"
+                  "Cups shuffle, balls bounce — keep your eyes on it and write your answer in the comments 👇\n\n"
+                  f"Levels: {len(sahna.bosqichlar)}\nAnswers (try first!):\n{javoblar}\n\n"
+                  "Music and sounds: Bilimjon Studio (original)"
+                  f"{u}\n\n#focus #shellgame #kids #brainteaser #shorts")
+        teglar = "shell game, which cup, focus test, kids games, brain teaser, memory game, shorts"
+    return dict(nomi=nomi[:100], tavsif=tavsif, teglar=teglar)
+
+
+def topqir_davomiyligi(uslub, daraja, bosqichlar, boss, raqam=1):
+    """Taxminiy video uzunligi (soniya) — oynada ko'rsatish uchun."""
+    try:
+        s = _QbSahna(raqam, uslub, daraja, bosqichlar, boss, "uz", None)
+        return s.T_oxir
+    except Exception:  # noqa
+        return 15.0 * bosqichlar + 6
+
+
+def topqir_video_yarat(chiqish, raqam=1, uslub="aralash", daraja="orta", bosqichlar=3, boss=True, kuy=-1,
+                       til="uz", bezak=None, progress=None, kanal_nomi="", kanal_user="", kanal_rasm="",
+                       musiqa=0.5):
+    """Topqir bolajon: bitta Shorts video. raqam — video raqami (urug'), kuy — MUSIQALAR raqami yoki -1 (tasodifiy)."""
+    kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
+    if progress:
+        progress(0, 1, "Bosqichlar tayyorlanmoqda...")
+    s = _QbSahna(raqam, uslub, daraja, bosqichlar, boss, til, bezak)
+    if progress:
+        progress(0, 1, "Musiqa va ovozlar tayyorlanmoqda...")
+    asos = os.path.splitext(chiqish)[0]
+    wav = asos + "_ovoz.wav"
+    s.ovoz(wav, kuy, musiqa)
+    n = int(s.T_oxir * _QB_FPS)
+    flags = 0x08000000 if os.name == "nt" else 0
+    p = subprocess.Popen(
+        [ffmpeg_topish(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{_QB_W}x{_QB_H}", "-r", str(_QB_FPS), "-i", "-", "-i", wav,
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p",
+         "-g", str(_QB_FPS * 2), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+         "-movflags", "+faststart", chiqish],
+        stdin=subprocess.PIPE, creationflags=flags)
+    try:
+        for fi in range(n):
+            p.stdin.write(s.kadr(fi / _QB_FPS).tobytes())
+            if progress and fi % 30 == 0:
+                progress(fi, n, f"Kadrlar {fi}/{n}")
+        p.stdin.close()
+        if p.wait() != 0:
+            raise RuntimeError("ffmpeg videoni yoza olmadi")
+    finally:
+        try:
+            p.stdin.close()
+        except Exception:  # noqa
+            pass
+        try:
+            os.remove(wav)
+        except OSError:
+            pass
+    muq = topqir_muqova(s, asos + "_muqova.jpg")
+    natija = [dict(yol=chiqish, turi="shorts", qism=None, davom=s.T_oxir, muqova=muq,
+                   youtube=topqir_youtube(s))]
+    if progress:
+        progress(n, n, "Tayyor")
+    return natija
+
 # =================================================================== PAPKA
 # 3.6: tayyor videolar Ish stolidagi «Bilimjon Studio videolari» papkasiga joylanadi.
 # Har bir video o'z papkasida: video.mp4, muqova.jpg, youtube_matni.txt (nomi, tavsif, teglar).
@@ -6584,17 +7816,20 @@ def oyna():
     b_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
     tinch_sahifa = tk.Frame(sahifalar, bg=FON_R)
     t_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    topqir_sahifa = tk.Frame(sahifalar, bg=FON_R)
+    q_tanlov_sahifa = tk.Frame(sahifalar, bg=FON_R)
 
     def sahifa_och(nom):
         for f in (bosh_sahifa, raqamjon_sahifa, bayroq_sahifa, himoya_sahifa, tanlov_sahifa, b_tanlov_sahifa,
-                  tinch_sahifa, t_tanlov_sahifa):
+                  tinch_sahifa, t_tanlov_sahifa, topqir_sahifa, q_tanlov_sahifa):
             f.pack_forget()
-        if nom in ("tanlov", "b_tanlov", "t_tanlov"):
+        if nom in ("tanlov", "b_tanlov", "t_tanlov", "q_tanlov"):
             orqaga.pack(side="right", padx=(12, 0))
             root._tanlovlar[nom]()
             if nom == "b_tanlov" and hasattr(root, "_bayroq_yukla"):
                 root._bayroq_yukla()
-            {"tanlov": tanlov_sahifa, "b_tanlov": b_tanlov_sahifa, "t_tanlov": t_tanlov_sahifa}[nom].pack(
+            {"tanlov": tanlov_sahifa, "b_tanlov": b_tanlov_sahifa, "t_tanlov": t_tanlov_sahifa,
+             "q_tanlov": q_tanlov_sahifa}[nom].pack(
                 fill="both", expand=True)
             return
         if nom == "bosh":
@@ -6602,7 +7837,8 @@ def oyna():
             bosh_sahifa.pack(fill="both", expand=True)
         else:
             orqaga.pack(side="right", padx=(12, 0))
-            {"bayroq": bayroq_sahifa, "himoya": himoya_sahifa, "tinch": tinch_sahifa}.get(nom, raqamjon_sahifa).pack(
+            {"bayroq": bayroq_sahifa, "himoya": himoya_sahifa, "tinch": tinch_sahifa,
+             "topqir": topqir_sahifa}.get(nom, raqamjon_sahifa).pack(
                 fill="both", expand=True)
     orqaga.config(command=lambda: sahifa_och("bosh"))
 
@@ -6618,7 +7854,7 @@ def oyna():
     def bolim_kartasi(ota, raqam, nom, izoh, rasm, rang, faol, belgi=None, buyruq_=None):
         fon = OQ_R if faol else "#f1f5f9"
         k = tk.Frame(ota, bg=fon, highlightthickness=2 if faol else 1,
-                     highlightbackground=rang if faol else "#cbd5e1", width=238, height=380)
+                     highlightbackground=rang if faol else "#cbd5e1", width=200, height=380)
         k.pack_propagate(False)
         bq = tk.Frame(k, bg=fon)
         bq.pack(fill="x", padx=16, pady=(18, 0))
@@ -6627,10 +7863,10 @@ def oyna():
             tk.Label(bq, text=belgi, font=(SHRIFT, 9, "bold"), fg="#92400e", bg="#fef3c7",
                      padx=8, pady=2).pack(side="right")
         tk.Label(k, image=rasm, bg=fon).pack(pady=(16, 10))
-        tk.Label(k, text=nom, font=(SHRIFT, 16 if len(nom) > 12 else 18, "bold"), fg=MATN_R if faol else OCH_R,
+        tk.Label(k, text=nom, font=(SHRIFT, 14 if len(nom) > 15 else 16 if len(nom) > 12 else 18, "bold"), fg=MATN_R if faol else OCH_R,
                  bg=fon).pack()
         tk.Label(k, text=izoh, font=(SHRIFT, 10), fg=XIRA_R if faol else OCH_R, bg=fon,
-                 wraplength=214, justify="center").pack(pady=(6, 14))
+                 wraplength=180, justify="center").pack(pady=(6, 14))
         t = ttk.Button(k, text="Ochish  →" if faol else "Tez kunda", style="Kok.TButton",
                        command=buyruq_)
         if not faol:
@@ -6664,7 +7900,7 @@ def oyna():
 
     bolim_kartasi(kq, 1, "Raqamli bolajon", "Matematika misollari videosi:\nvariantlar, taymer va tushuntirish",
                   tk_rasm(ikonka_rasm(110)), KOK, True,
-                  buyruq_=lambda: sahifa_och("tanlov")).pack(side="left", padx=8)
+                  buyruq_=lambda: sahifa_och("tanlov")).pack(side="left", padx=5)
 
     def bayroq_belgi(px=110):
         im = Image.new("RGBA", (px, px), (0, 0, 0, 0))
@@ -6684,7 +7920,7 @@ def oyna():
         return im
     bolim_kartasi(kq, 2, "Bayroqli bolajon", "Davlatlar bayroqlari viktorinasi:\n3 ta javob, taymer, poytaxt",
                   tk_rasm(bayroq_belgi(110)), BINAFSHA, True,
-                  buyruq_=lambda: sahifa_och("b_tanlov")).pack(side="left", padx=8)
+                  buyruq_=lambda: sahifa_och("b_tanlov")).pack(side="left", padx=5)
     def himoya_belgi(px=110):
         K = 4
         im = Image.new("RGBA", (px * K, px * K), (0, 0, 0, 0))
@@ -6704,7 +7940,7 @@ def oyna():
         return im.resize((px, px), Image.LANCZOS)
     bolim_kartasi(kq, 3, "Raqamjon himoyada", "Raqamlar jangi: askarlar misolni\nyechib maxluqlarni yengadi (5 daraja)",
                   tk_rasm(himoya_belgi(110)), "#16a34a", True,
-                  buyruq_=lambda: sahifa_och("himoya")).pack(side="left", padx=8)
+                  buyruq_=lambda: sahifa_och("himoya")).pack(side="left", padx=5)
 
     def tinch_belgi(px=110):
         K = 4
@@ -6725,8 +7961,30 @@ def oyna():
         im.paste(fon, (0, 0), m_)
         return im.resize((px, px), Image.LANCZOS)
     bolim_kartasi(kq, 4, "Tinchlan bolajon", "Suv labirint: tinchlantiruvchi\nShorts, 50 ta labirint, 15 ta kuy",
-                  tk_rasm(tinch_belgi(110)), "#0ea5e9", True, belgi="YANGI",
-                  buyruq_=lambda: sahifa_och("t_tanlov")).pack(side="left", padx=8)
+                  tk_rasm(tinch_belgi(110)), "#0ea5e9", True,
+                  buyruq_=lambda: sahifa_och("t_tanlov")).pack(side="left", padx=5)
+
+    def topqir_belgi(px=110):
+        K = 4
+        s_ = px * K
+        im = Image.new("RGBA", (s_, s_), (0, 0, 0, 0))
+        m_ = Image.new("L", im.size, 0)
+        ImageDraw.Draw(m_).rounded_rectangle([0, 0, s_ - 1, s_ - 1], radius=s_ // 4, fill=255)
+        fon = _qb_fon((112, 22, 40), (34, 6, 14), s_, s_, .5).convert("RGBA")
+        sp = _qb_stakan(int(s_ * .3), (214, 38, 48), "oddiy")
+        for k_, x_ in enumerate((.2, .5, .8)):
+            if k_ == 2:
+                sh_ = _qb_shar(int(s_ * .05), (150, 230, 40), nur=True)
+                fon.paste(sh_, (int(s_ * x_ - sh_.width / 2), int(s_ * .78 - sh_.height / 2)), sh_)
+            fon.paste(sp, (int(s_ * x_ - sp.width / 2), int(s_ * (.42 if k_ == 2 else .6) - sp.height / 2)), sp)
+        d = ImageDraw.Draw(fon)
+        d.text((s_ * .5, s_ * .2), "?", font=shrift(s_ * .3), fill=(255, 214, 64), anchor="mm",
+               stroke_width=K * 3, stroke_fill=(80, 20, 10))
+        im.paste(fon, (0, 0), m_)
+        return im.resize((px, px), Image.LANCZOS)
+    bolim_kartasi(kq, 5, "Topqir bolajon", "Diqqat o'yinlari: koptok qaysi\nstakanda va «Ko'zingni uzma!»",
+                  tk_rasm(topqir_belgi(110)), "#f59e0b", True, belgi="YANGI",
+                  buyruq_=lambda: sahifa_och("q_tanlov")).pack(side="left", padx=5)
 
     # ---------------------------------------------------------------- RAQAMJON SAHIFASI
     tana_r = tk.Frame(raqamjon_sahifa, bg=FON_R)
@@ -8012,6 +9270,388 @@ def oyna():
     root._tanlovlar["t_tanlov"] = lambda: tq_och(0)
     t_xulosa_yangila()
 
+    # ---------------------------------------------------------------- TOPQIR BOLAJON SAHIFASI
+    q_raqam = tk.IntVar(value=max(1, int(s.get("q_raqam", 1) or 1)))
+    q_uslub = tk.StringVar(value=s.get("q_uslub", "aralash"))
+    q_daraja = tk.StringVar(value=s.get("q_daraja", "orta"))
+    q_bosqich = tk.IntVar(value=max(1, min(5, int(s.get("q_bosqich", 3) or 3))))
+    q_boss = tk.BooleanVar(value=s.get("q_boss", True))
+    q_kuy = tk.IntVar(value=s.get("q_kuy", -1))
+    q_kuch = tk.DoubleVar(value=s.get("q_kuch", 45))
+    q_til = tk.StringVar(value=s.get("q_til", "uz"))
+    q_obuna = tk.BooleanVar(value=s.get("q_obuna", True))
+    q_layk = tk.BooleanVar(value=s.get("q_layk", True))
+    q_kanal = tk.BooleanVar(value=s.get("q_kanal", True))
+
+    q_tana = tk.Frame(topqir_sahifa, bg=FON_R)
+    q_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
+    kq1, qb_ = karta_(q_tana, 1, "Topqir bolajon — diqqat o'yinlari", "#f59e0b", "faqat Shorts")
+    kq1.pack(fill="x")
+    qb_.columnconfigure(1, weight=1)
+    ttk.Label(qb_, text="Tanlovlar", style="Yorliq.TLabel", width=14).grid(row=0, column=0, sticky="nw", pady=6)
+    qtq_ = ttk.Frame(qb_)
+    qtq_.grid(row=0, column=1, sticky="nsew", pady=6)
+    q_xulosa = tk.Label(qtq_, text="", font=(SHRIFT, 10), fg="#334155", bg="#f8fafc", justify="left",
+                        anchor="w", padx=10, pady=8, highlightthickness=1, highlightbackground=CHIZIQ)
+    q_xulosa.pack(fill="x")
+    ttk.Button(qtq_, text="✏  Tanlovlarni o'zgartirish", style="Sariq.TButton",
+               command=lambda: sahifa_och("q_tanlov")).pack(anchor="w", pady=(8, 0))
+    ttk.Label(qb_, text="«Koptok qaysi stakanda?» — stakanlar aralashadi, bola koptokni kuzatadi (oddiy, ikki o'yin "
+                        "birga, 12 stakanli BOSS). «Ko'zingni uzma!» — sharchalar yuguradi, bola belgilanganini "
+                        "kuzatadi. Har videoning o'z raqami bor: ranglar, naqshlar va harakatlar shu raqamdan "
+                        "yasaladi, video yasalgach raqam o'zi bittaga oshadi — videolar takrorlanmaydi.",
+              style="Izoh.TLabel", wraplength=700).grid(row=1, column=0, columnspan=2, sticky="w", pady=(10, 0))
+    q_past = tk.Frame(topqir_sahifa, bg=FON_R)
+    q_past.pack(fill="x", padx=22, pady=(0, 16), side="bottom")
+    q_tugma = ttk.Button(q_past, text="🎬   TOPQIR BOLAJON VIDEOSINI YARATISH", style="Katta.TButton")
+    q_tugma.pack(fill="x")
+    q_jarayon = ttk.Progressbar(q_past, mode="determinate")
+    q_jarayon.pack(fill="x", pady=(10, 0))
+    q_holat = tk.Label(q_past, text="Tayyor.", font=(SHRIFT, 10), fg="#475569", bg=FON_R, anchor="w")
+    q_holat.pack(fill="x", pady=(6, 0))
+    q_uzun = {}
+
+    def q_xulosa_yangila(*_):
+        try:
+            q_raqam.get(); q_bosqich.get()
+        except (tk.TclError, ValueError):
+            return
+        usl = {k: n for k, n, _ in QB_USLUBLAR}.get(q_uslub.get(), "Aralash")
+        dar = dict(QB_QIYINLIK).get(q_daraja.get(), "O'rta")
+        kuy_ = q_kuy.get()
+        kuy_m = f"{kuy_ + 1}. {MUSIQALAR[kuy_][0]}" if 0 <= kuy_ < len(MUSIQALAR) else "har safar boshqa"
+        bz_ = [nm for v_, nm in ((q_obuna, "obuna"), (q_layk, "layk"), (q_kanal, "kanal logosi")) if v_.get()]
+        kalit_ = (q_raqam.get(), q_uslub.get(), q_daraja.get(), q_bosqich.get(), q_boss.get())
+        if kalit_ not in q_uzun:
+            q_uzun[kalit_] = topqir_davomiyligi(q_uslub.get(), q_daraja.get(), q_bosqich.get(), q_boss.get(),
+                                                q_raqam.get())
+        sek = int(round(q_uzun[kalit_]))
+        q_xulosa.config(text=f"🧠 Video #{q_raqam.get()}   •   {usl}   •   {dar}   •   {q_bosqich.get()} bosqich"
+                             + ("  (oxirida BOSS)" if q_boss.get() else "") +
+                             f"\n⏱ ~{sek // 60}:{sek % 60:02d}   •   📱 Shorts   •   🎵 {kuy_m}\n"
+                             f"{'🇺🇿 O`zbekcha' if q_til.get() == 'uz' else '🇬🇧 English'}   •   "
+                             f"✨ Bezak: {', '.join(bz_) if bz_ else 'yoq'}".replace("O`zbekcha", "O'zbekcha")
+                        .replace("yoq", "yo'q"))
+
+    def topqir_yaratish():
+        try:
+            yol = vaqtincha_chiqish(f"topqir_{q_raqam.get()}.mp4")
+        except OSError as e:
+            messagebox.showerror("Xato", f"Ish stolida papka yaratib bo'lmadi:\n{e}"); return
+        saqla()
+        for t__ in (q_tugma, t_tugma, b_tugma, yarat_tugma, h_tugma):
+            t__.state(["disabled"])
+        raqam_ = q_raqam.get()
+
+        def prog(i, n, m):
+            keyin(lambda: (q_jarayon.config(maximum=max(1, n), value=i),
+                           q_holat.config(text=f"Yaratilmoqda:  {m}")))
+
+        def ish():
+            try:
+                natija = topqir_video_yarat(
+                    yol, raqam_, q_uslub.get(), q_daraja.get(), q_bosqich.get(), q_boss.get(), q_kuy.get(),
+                    q_til.get(), dict(obuna=q_obuna.get(), layk=q_layk.get(), kanal=q_kanal.get()), prog,
+                    kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), max(0.0, q_kuch.get() / 100))
+                keyin(q_tayyor, papkalarga_joyla(natija, "Topqir bolajon", f"#{raqam_}"), None, raqam_)
+            except Exception as e:  # noqa
+                vaqtincha_tozala(yol)
+                keyin(q_tayyor, None, str(e), raqam_)
+        threading.Thread(target=ish, daemon=True).start()
+
+    def q_tayyor(natija, xato, raqam_):
+        for t__ in (q_tugma, t_tugma, b_tugma, yarat_tugma, h_tugma):
+            t__.state(["!disabled"])
+        if xato:
+            q_holat.config(text="Xato."); messagebox.showerror("Xato", xato); return
+        q_raqam.set(raqam_ + 1)                       # keyingi video boshqacha bo'ladi
+        q_holat.config(text=f"✅ Tayyor: Video #{raqam_}. Keyingi video uchun #{q_raqam.get()} tanlandi.")
+        q_xulosa_yangila()
+        saqla()
+        youtube_oynasi(natija)
+    q_tugma.config(command=topqir_yaratish)
+    root._topqir_saqla = lambda: {"q_raqam": q_raqam.get(), "q_uslub": q_uslub.get(), "q_daraja": q_daraja.get(),
+                                  "q_bosqich": q_bosqich.get(), "q_boss": q_boss.get(), "q_kuy": q_kuy.get(),
+                                  "q_kuch": q_kuch.get(), "q_til": q_til.get(), "q_obuna": q_obuna.get(),
+                                  "q_layk": q_layk.get(), "q_kanal": q_kanal.get()}
+
+    # --- Topqir bolajon tanlovlar oynasi (5 qadam)
+    Q_QADAMLAR = ["Uslub", "Bosqichlar", "Musiqa", "Til", "Bezak"]
+    Q_MATNLAR = [("1. O'yin uslubi", "Qaysi o'yin bo'lsin? «Aralash» tanlansa, bosqichlar navbatma-navbat almashadi."),
+                 ("2. Qiyinlik va bosqichlar", "Bitta videoda 1–5 ta bosqich. Oxirgi bosqich BOSS bo'lishi mumkin "
+                                               "(12 ta stakan yoki ko'p sharcha va 2 ta nishon)."),
+                 ("3. Fon musiqasi", "30 ta kuydan birini tanlang yoki har safar boshqasi. ▶ bosib eshitib ko'ring."),
+                 ("4. Video tili", "Sarlavhalar, savol, javob va YouTube matni shu tilda bo'ladi."),
+                 ("5. Bezak", "Obuna bo'ling va layk animatsiyalari, pastda kanal logosi va nomi.")]
+    qq_qadam = tk.IntVar(value=0)
+    qw_ = tk.Frame(q_tanlov_sahifa, bg=FON_R)
+    qw_.pack(fill="both", expand=True, padx=22, pady=(14, 0))
+    qq_chiziq = tk.Frame(qw_, bg=FON_R)
+    qq_chiziq.pack(fill="x", pady=(0, 12))
+    qq_belgilar = []
+    for i_, nom_ in enumerate(Q_QADAMLAR):
+        f_ = tk.Frame(qq_chiziq, bg=FON_R)
+        f_.pack(side="left", expand=True)
+        c_ = tk.Canvas(f_, width=34, height=34, bg=FON_R, highlightthickness=0)
+        c_.pack(side="left")
+        l_ = tk.Label(f_, text=nom_, font=(SHRIFT, 10, "bold"), bg=FON_R)
+        l_.pack(side="left", padx=6)
+        qq_belgilar.append((c_, l_))
+    qq_karta = tk.Frame(qw_, bg=OQ_R, highlightthickness=1, highlightbackground=CHIZIQ)
+    qq_karta.pack(fill="both", expand=True)
+    qq_sarl = tk.Label(qq_karta, text="", font=(SHRIFT, 17, "bold"), fg=MATN_R, bg=OQ_R)
+    qq_sarl.pack(anchor="w", padx=24, pady=(18, 0))
+    qq_izoh = tk.Label(qq_karta, text="", font=(SHRIFT, 10), fg=XIRA_R, bg=OQ_R, justify="left", wraplength=900)
+    qq_izoh.pack(anchor="w", padx=24, pady=(4, 10))
+    qq_tana = tk.Frame(qq_karta, bg=OQ_R)
+    qq_tana.pack(fill="both", expand=True, padx=24, pady=(0, 16))
+    qq_ramka = [ttk.Frame(qq_tana) for _ in Q_QADAMLAR]
+    qq_past = tk.Frame(q_tanlov_sahifa, bg=FON_R)
+    qq_past.pack(fill="x", padx=22, pady=12)
+    qq_orqaga = ttk.Button(qq_past, text="←  Orqaga")
+    qq_orqaga.pack(side="left")
+    qq_keyingi = ttk.Button(qq_past, text="Keyingi  →", style="Kok.TButton")
+    qq_keyingi.pack(side="right", ipadx=20)
+    qq_holat = tk.Label(qq_past, text="", font=(SHRIFT, 10, "bold"), fg=KOK, bg=FON_R)
+    qq_holat.pack(side="left", padx=16)
+
+    # 1. Uslub: 3 ta katta karta (rasm bilan)
+    def q_uslub_rasm(kod, px=150):
+        im = Image.new("RGB", (px * 2, px * 2), (0, 0, 0))
+        if kod in ("stakan", "aralash"):
+            im = _qb_fon((112, 22, 40), (34, 6, 14), px * 2, px * 2, .45)
+        else:
+            im = _qb_fon((18, 60, 70), (4, 16, 20), px * 2, px * 2, .45)
+        if kod == "stakan":
+            sp = _qb_stakan(int(px * .52), (214, 38, 48), "oddiy")
+            for k_, x_ in enumerate((.22, .5, .78)):
+                dy_ = -int(px * .35) if k_ == 1 else 0
+                if k_ == 1:
+                    sh_ = _qb_shar(int(px * .09), (150, 230, 40), nur=True)
+                    im.paste(sh_, (int(px * 2 * x_ - sh_.width / 2), int(px * 1.28 - sh_.height / 2)), sh_)
+                im.paste(sp, (int(px * 2 * x_ - sp.width / 2), int(px * 1.0 - sp.height / 2 + dy_)), sp)
+        elif kod == "sharcha":
+            rr_ = random.Random(3)
+            for k_ in range(14):
+                sh_ = _qb_shar(int(px * .085), (255, 176, 30) if k_ == 5 else (40, 200, 230), nur=k_ == 5)
+                x_, y_ = rr_.uniform(.25, 1.75) * px, rr_.uniform(.3, 1.7) * px
+                im.paste(sh_, (int(x_ - sh_.width / 2), int(y_ - sh_.height / 2)), sh_)
+        else:
+            sp = _qb_stakan(int(px * .45), (22, 150, 150), "zigzag")
+            for x_ in (.25, .55):
+                im.paste(sp, (int(px * 2 * x_ - sp.width / 2), int(px * .7 - sp.height / 2)), sp)
+            for k_, (x_, y_) in enumerate(((.5, 1.4), (.9, 1.55), (1.3, 1.35), (1.6, 1.6), (1.45, .7), (1.7, 1.0))):
+                sh_ = _qb_shar(int(px * .085), (255, 176, 30) if k_ == 2 else (240, 90, 160), nur=k_ == 2)
+                im.paste(sh_, (int(x_ * px - sh_.width / 2), int(y_ * px - sh_.height / 2)), sh_)
+        return im.resize((px, px), Image.LANCZOS)
+
+    f_us = qq_ramka[0]
+    usq_ = tk.Frame(f_us, bg=OQ_R)
+    usq_.pack(anchor="w", pady=(4, 0))
+    q_us_kartalar = {}
+
+    def q_us_belgila():
+        for k_, fr_ in q_us_kartalar.items():
+            tan_ = k_ == q_uslub.get()
+            fr_.config(highlightbackground="#f59e0b" if tan_ else "#cbd5e1", highlightthickness=3 if tan_ else 1)
+        q_xulosa_yangila()
+    for kod, nom_, iz_ in QB_USLUBLAR:
+        fr_ = tk.Frame(usq_, bg=OQ_R, highlightthickness=1, highlightbackground="#cbd5e1", cursor="hand2")
+        fr_.pack(side="left", padx=(0, 16))
+        im_ = tk_rasm(q_uslub_rasm(kod))
+        li_ = tk.Label(fr_, image=im_, bg=OQ_R, cursor="hand2")
+        li_.image = im_
+        li_.pack(padx=10, pady=(10, 6))
+        l1_ = tk.Label(fr_, text=nom_, font=(SHRIFT, 12, "bold"), fg=MATN_R, bg=OQ_R, cursor="hand2")
+        l1_.pack()
+        l2_ = tk.Label(fr_, text=iz_, font=(SHRIFT, 9), fg=XIRA_R, bg=OQ_R, wraplength=180, cursor="hand2")
+        l2_.pack(pady=(2, 10))
+        for w_ in (fr_, li_, l1_, l2_):
+            w_.bind("<Button-1>", lambda e, kod=kod: (q_uslub.set(kod), q_us_belgila()))
+        q_us_kartalar[kod] = fr_
+
+    # 2. Qiyinlik, bosqichlar, BOSS, video raqami
+    f_bq = qq_ramka[1]
+    bq1 = ttk.Frame(f_bq)
+    bq1.pack(anchor="w", pady=(4, 10))
+    ttk.Label(bq1, text="Qiyinlik", style="Yorliq.TLabel", width=16).pack(side="left")
+    for kod, nom_ in QB_QIYINLIK:
+        ttk.Radiobutton(bq1, text=nom_, value=kod, variable=q_daraja, style="Chip.Toolbutton",
+                        command=lambda: q_xulosa_yangila()).pack(side="left", padx=(0, 10))
+    bq2 = ttk.Frame(f_bq)
+    bq2.pack(anchor="w", pady=10)
+    ttk.Label(bq2, text="Bosqichlar soni", style="Yorliq.TLabel", width=16).pack(side="left")
+    for k_ in range(1, 6):
+        ttk.Radiobutton(bq2, text=str(k_), value=k_, variable=q_bosqich, style="Chip.Toolbutton",
+                        command=lambda: q_xulosa_yangila()).pack(side="left", padx=(0, 10))
+    ttk.Checkbutton(f_bq, text="👑  Oxirgi bosqich BOSS bo'lsin (12 ta stakan / ko'p sharcha, 2 ta nishon)",
+                    variable=q_boss, command=lambda: q_xulosa_yangila()).pack(anchor="w", pady=10)
+    bq3 = ttk.Frame(f_bq)
+    bq3.pack(anchor="w", pady=10)
+    ttk.Label(bq3, text="Video raqami", style="Yorliq.TLabel", width=16).pack(side="left")
+    ttk.Spinbox(bq3, from_=1, to=99999, textvariable=q_raqam, width=7,
+                command=lambda: q_xulosa_yangila()).pack(side="left")
+    ttk.Label(bq3, text="   har video yasalganda o'zi bittaga oshadi", style="Izoh.TLabel").pack(side="left")
+    q_uz_lbl = ttk.Label(f_bq, text="", style="Yorliq.TLabel")
+    q_uz_lbl.pack(anchor="w", pady=(12, 0))
+    ttk.Label(f_bq, text="Bir bosqich ~15–20 soniya. Har bosqich oxirida «Qaysi stakan?» savoli va 3,5 soniya o'ylash "
+                         "vaqti, keyin javob ko'rsatiladi. Kompyuter tezligiga qarab 1 daqiqalik video 2–5 daqiqada "
+                         "tayyor bo'ladi.", style="Izoh.TLabel", wraplength=820).pack(anchor="w", pady=(8, 0))
+
+    def q_uz_yangila(*_):
+        try:
+            k_ = (q_raqam.get(), q_uslub.get(), q_daraja.get(), q_bosqich.get(), q_boss.get())
+        except (tk.TclError, ValueError):
+            return
+        q_xulosa_yangila()
+        sek = int(round(q_uzun.get(k_, 0)))
+        q_uz_lbl.config(text=f"⏱ Video uzunligi: ~{sek // 60}:{sek % 60:02d}")
+    for v_ in (q_daraja, q_bosqich, q_boss, q_raqam, q_uslub):
+        v_.trace_add("write", q_uz_yangila)
+
+    # 3. Musiqa (Raqamli bolajonning 30 ta kuyi)
+    f_qm = qq_ramka[2]
+    q_ijro = [0]
+
+    def q_eshit(n_):
+        q_ijro[0] += 1
+        r_ = q_ijro[0]
+        ovoz_ijro(None)
+        qq_holat.config(text=f"⏳ «{MUSIQALAR[n_][0]}» tayyorlanmoqda...", fg=XIRA_R)
+
+        def ish():
+            try:
+                keyin(q_ijro_bosh, r_, musiqa_namuna_yoli(n_), n_, None)
+            except Exception as e:  # noqa
+                keyin(q_ijro_bosh, r_, None, n_, str(e))
+        threading.Thread(target=ish, daemon=True).start()
+
+    def q_ijro_bosh(r_, yol_, n_, xato):
+        if xato:
+            qq_holat.config(text="⚠ Eshittirib bo'lmadi", fg="#dc2626"); return
+        if r_ != q_ijro[0]:
+            return
+        ovoz_ijro(yol_)
+        qq_holat.config(text=f"🔊 Eshitilmoqda: {MUSIQALAR[n_][0]}", fg=KOK)
+
+    def q_toxtat():
+        q_ijro[0] += 1
+        ovoz_ijro(None)
+        qq_holat.config(text="")
+    qmq_ = ttk.Frame(f_qm)
+    qmq_.pack(fill="x", pady=(0, 8))
+    ttk.Label(qmq_, text="Musiqa balandligi", style="Yorliq.TLabel").pack(side="left")
+    ttk.Scale(qmq_, from_=0, to=100, variable=q_kuch, length=220).pack(side="left", padx=10)
+    ttk.Button(qmq_, text="⏹ To'xtatish", style="Tingla.TButton", command=q_toxtat).pack(side="right")
+    qm_kanva = tk.Canvas(f_qm, bg=OQ_R, highlightthickness=0, height=330)
+    qm_sb = ttk.Scrollbar(f_qm, command=qm_kanva.yview)
+    qm_kanva.configure(yscrollcommand=qm_sb.set)
+    qm_sb.pack(side="right", fill="y")
+    qm_kanva.pack(side="left", fill="both", expand=True)
+    qm_ichki = ttk.Frame(qm_kanva)
+    qm_kanva.create_window((0, 0), window=qm_ichki, anchor="nw")
+    qm_ichki.bind("<Configure>", lambda e: qm_kanva.configure(scrollregion=qm_kanva.bbox("all")))
+    qm_kanva.bind_all("<MouseWheel>", lambda e: qm_kanva.yview_scroll(-e.delta // 120, "units")
+                      if str(q_tanlov_sahifa) in str(e.widget) and qq_qadam.get() == 2 else None, add="+")
+    ttk.Radiobutton(qm_ichki, text="🎲  Har safar boshqa kuy (tasodifiy)", value=-1, variable=q_kuy,
+                    style="Ovoz.TRadiobutton", command=lambda: q_xulosa_yangila()).grid(
+        row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+    for n_, mz in enumerate(MUSIQALAR):
+        r_ = ttk.Frame(qm_ichki)
+        r_.grid(row=1 + n_ // 3, column=n_ % 3, sticky="w", padx=(0, 26), pady=3)
+        ttk.Button(r_, text="▶", width=3, style="Tingla.TButton", command=lambda n_=n_: q_eshit(n_)).pack(side="left")
+        ttk.Radiobutton(r_, text=f"{n_ + 1}. {mz[0]}", value=n_, variable=q_kuy, style="Ovoz.TRadiobutton",
+                        command=lambda: q_xulosa_yangila()).pack(side="left", padx=(8, 4))
+    ttk.Label(qm_ichki, text="🎵 Kuylarni dastur o'zi yaratadi (begona musiqa yo'q). Stakan shuvillashi, tik-tak va "
+                             "javob jiringlashi musiqa ustiga qo'shiladi.",
+              style="Izoh.TLabel", wraplength=820, justify="left").grid(row=12, column=0, columnspan=3,
+                                                                        sticky="w", pady=(12, 0))
+
+    # 4. Til
+    f_qt = qq_ramka[3]
+    qtl_ = ttk.Frame(f_qt)
+    qtl_.pack(anchor="w")
+    for kod, nom_ in (("uz", "🇺🇿  O'zbekcha"), ("en", "🇬🇧  English")):
+        ttk.Radiobutton(qtl_, text=nom_, value=kod, variable=q_til, style="KChip.Toolbutton",
+                        command=lambda: q_xulosa_yangila()).pack(side="left", anchor="n", padx=(0, 14), pady=10)
+
+    # 5. Bezak
+    f_qb = qq_ramka[4]
+    for v_, nm_ in ((q_obuna, "🔔  «Obuna bo'ling» tugmasi — boshida chiqadi va bosiladi"),
+                    (q_layk, "👍  «Layk bosing» — oxirida"),
+                    (q_kanal, "🖼  Pastda kanal logosi va nomi")):
+        ttk.Checkbutton(f_qb, text=nm_, variable=v_, command=lambda: q_xulosa_yangila()).pack(anchor="w", pady=5)
+    qkq_ = ttk.Frame(f_qb)
+    qkq_.pack(anchor="w", pady=(14, 0))
+    ttk.Label(qkq_, text="Kanal nomi", style="Yorliq.TLabel", width=12).grid(row=0, column=0, sticky="w")
+    q_kn = ttk.Entry(qkq_, width=32)
+    q_kn.grid(row=0, column=1, sticky="w", pady=4)
+
+    def q_kn_yoz(*_):
+        kanal_nomi.delete(0, "end"); kanal_nomi.insert(0, q_kn.get()); rasm_yangila(); q_logo_yangila()
+    q_kn.bind("<KeyRelease>", q_kn_yoz)
+    ttk.Label(qkq_, text="Kanal rasmi", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
+    qkr_ = ttk.Frame(qkq_)
+    qkr_.grid(row=1, column=1, sticky="w", pady=4)
+    q_logo = ttk.Label(qkr_)
+    q_logo.pack(side="left", padx=(0, 10))
+
+    def q_logo_yangila():
+        try:
+            q_logo.img = ImageTk.PhotoImage(kanal_belgisi(40))
+            q_logo.config(image=q_logo.img)
+        except Exception:  # noqa
+            pass
+    ttk.Button(qkr_, text="🖼  Tanlash...", style="Sariq.TButton",
+               command=lambda: (rasm_tanla(), q_logo_yangila())).pack(side="left")
+    ttk.Label(f_qb, text="Kanal nomi va rasmi boshqa bo'limlar bilan umumiy.",
+              style="Izoh.TLabel", wraplength=820).pack(anchor="w", pady=(14, 0))
+
+    def qq_och(n):
+        qq_qadam.set(n)
+        if n != 2:
+            q_toxtat()
+        for i_, f_ in enumerate(qq_ramka):
+            if i_ == n:
+                f_.pack(fill="both", expand=True)
+            else:
+                f_.pack_forget()
+        for i_, (c_, l_) in enumerate(qq_belgilar):
+            c_.delete("all")
+            rang_ = YASHIL_R if i_ < n else KOK if i_ == n else "#cbd5e1"
+            c_.create_oval(2, 2, 32, 32, fill=rang_, outline=rang_)
+            c_.create_text(17, 17, text="✓" if i_ < n else str(i_ + 1), fill="#ffffff", font=(SHRIFT, 11, "bold"))
+            l_.config(fg=MATN_R if i_ <= n else OCH_R)
+        qq_sarl.config(text=Q_MATNLAR[n][0])
+        qq_izoh.config(text=Q_MATNLAR[n][1])
+        qq_orqaga.config(text="←  Orqaga" if n else "←  Bosh sahifa")
+        qq_keyingi.config(text="✓  Tayyor — Topqir bolajon sahifasiga o'tish" if n == len(Q_QADAMLAR) - 1
+                          else "Keyingi  →")
+        if n == 0:
+            q_us_belgila()
+        if n == 1:
+            q_uz_yangila()
+        if n == 4:
+            q_kn.delete(0, "end"); q_kn.insert(0, kanal_nomi.get()); q_logo_yangila()
+
+    def qq_oldinga():
+        n = qq_qadam.get()
+        if n < len(Q_QADAMLAR) - 1:
+            qq_och(n + 1)
+        else:
+            q_toxtat(); saqla(); q_xulosa_yangila(); sahifa_och("topqir")
+
+    def qq_ortga():
+        n = qq_qadam.get()
+        if n:
+            qq_och(n - 1)
+        else:
+            q_toxtat(); sahifa_och("bosh")
+    qq_keyingi.config(command=qq_oldinga)
+    qq_orqaga.config(command=qq_ortga)
+    root._tanlovlar["q_tanlov"] = lambda: qq_och(0)
+    q_xulosa_yangila()
+
     root._sah = sahifa_och
 
     # Ctrl+V/C/X/A klaviatura qaysi tilda bo'lsa ham ishlasin, o'ng tugmada menyu
@@ -8047,7 +9687,8 @@ def oyna():
                      "musiqa_kuch": musiqa_kuch.get(), "format": fmt.get(),
                      "rasmli": rasmli.get(), "diktor_bor": diktor_bor.get(), "diktor": diktor.get(),
                      "musiqa_trek": musiqa_trek.get(), "fon_mavzu": fon_mavzu.get(),
-                     **root._bayroq_saqla(), **root._himoya_saqla(), **root._tinch_saqla()})
+                     **root._bayroq_saqla(), **root._himoya_saqla(), **root._tinch_saqla(),
+                     **root._topqir_saqla()})
 
     def tekshir():
         royxat = []
