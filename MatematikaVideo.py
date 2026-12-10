@@ -5506,7 +5506,52 @@ class _TbSahna:
         self.T_tola = self.T_kirish + Tch      # chiqishga yetdi -> tepadan quyilish to'xtaydi
         self.nav = [(i, self.T_kirish + t, d) for (i, t, d) in nav]
         self.oq = {i: (self.T_kirish + t, ota, mas) for i, (t, ota, mas) in oq.items()}
-        self.t_cho = {i: (t, d) for (i, t, d) in self.nav}
+        # 3.8: bir qatordagi tutash bloklar bitta ko'l bo'lib birga ko'tariladi (to'rtburchak-to'rtburchak emas)
+        guruhlar = []
+        for (i, tb, d) in self.nav:
+            g_ = guruhlar[-1] if guruhlar else None
+            if (g_ and fz.h[i] == fz.h[g_[0][0]] and tb <= g_[-1][1] + g_[-1][2] + 0.05
+                    and any(j in fz.qosh[i] for (j, _, _) in g_)):
+                g_.append((i, tb, d))
+            else:
+                guruhlar.append([(i, tb, d)])
+        self.t_cho = {}
+        oynalar, oldin = [], self.T_kirish
+        for g_ in guruhlar:
+            bosh, oxir = g_[0][1], g_[-1][1] + g_[-1][2]
+            for (i, _, _) in g_:
+                self.t_cho[i] = (bosh, oxir - bosh)
+            oynalar.append((oldin, oxir, g_[0][0]))
+            oldin = oxir
+        oynalar.append((oldin, self.T_tola, fz.chiqish))
+        # 3.8: oqim faqat hozir to'layotgan joyga boradigan yo'lda ko'rinadi; yo'l almashsa eski oqim oqib tugaydi
+        # (avval suv hamma tekis yo'laklarga yupqa qatlam bo'lib yoyilib, devor chetlarida osilib qolardi)
+        def yol(i):
+            p_ = []
+            while i >= 0 and i in self.oq and len(p_) < 4000:
+                p_.append(i)
+                i = self.oq[i][1]
+            return p_[::-1]
+        self.faol = {}
+        avval = []
+        for (s_, e_, tg) in oynalar:
+            P = yol(tg)
+            Ps = set(P)
+            k = 0
+            for j in avval:
+                if j not in Ps and self.faol[j][-1][1] is None:
+                    self.faol[j][-1][1] = s_ + k * self.tau
+                    k += 1
+            k = 0
+            for j in P:
+                if j in self.faol and self.faol[j][-1][1] is None:
+                    continue
+                self.faol.setdefault(j, []).append([max(s_ + k * self.tau, self.oq[j][0]), None])
+                k += 1
+            avval = P
+        for j, iv in self.faol.items():
+            if iv[-1][1] is None:
+                iv[-1][1] = self.T_tola + self.oq[j][2] * self.tau_dum
         self.T_bosh = self.T_tola + self.oq[fz.chiqish][2] * self.tau_dum + 2.2
         self.T_oxir = self.T_bosh + 3.2
         # har oqim bloki uchun tushish x nuqtasi: yondan kelsa shu devorga yopishib tushadi
@@ -5657,14 +5702,18 @@ class _TbSahna:
                         d.rectangle((x0 / H2, (y0 - 2) / H2, x1 / H2, (y1 + 2) / H2), fill=255)
                 # --- oqim / yupqa qatlam
                 o = self.oq.get(i)
-                if o is None or f >= 0.999:
+                fa = self.faol.get(i)
+                if o is None or fa is None or f >= 0.999:
                     continue
-                ta, ota, mas = o
-                if t < ta:
+                _ta, ota, mas = o
+                iv = None
+                for a_, b_ in fa:
+                    if a_ <= t <= b_ + tau:
+                        iv = (a_, b_)
+                        break
+                if iv is None:
                     continue
-                dum = self.T_tola + mas * self.tau_dum   # quyilish to'xtagach oqim dumi
-                if t > dum + tau:
-                    continue
+                ta, dum = iv                              # oqim keladi (ta) va dumi o'tib ketadi (dum)
                 g = min(1.0, (t - ta) / tau)
                 gd = max(0.0, min(1.0, (t - dum) / tau))   # dum o'tib bo'lgan ulush
                 pj = fz.past[i]
@@ -5688,17 +5737,23 @@ class _TbSahna:
                         d.rectangle(((cx - en / 2) / H2, ya / H2, (cx + en / 2) / H2, (yb + 2) / H2), fill=255)
                     if g >= 1 and pj >= 0 and gd == 0:
                         pr = self.rect_l[pj]
-                        if C[pj] > 0.05:
-                            sy = pr[3] - C[pj] * (pr[3] - pr[1])
-                        elif fz.past[pj] < 0:
-                            sy = pr[3]
-                        else:
-                            sy = None
+                        sy = pr[3] - C[pj] * (pr[3] - pr[1]) if C[pj] > 0.05 else None   # sachrash faqat ko'lga
                         if sy is not None:
                             for _ in range(3):
                                 tomchilar.append((cx + rr.uniform(-_tk(10), _tk(10)), sy - rr.uniform(_tk(1), _tk(10)), rr.uniform(_tk(1.4), _tk(2.6))))
                 else:
                     qal = _tk(5.5) + _tk(1.3) * math.sin(t * 6 + x0 / _tk(9))
+                    if ob is not None and ob[1] < b[1]:
+                        # 3.8: tepadan tushgan oqim polgacha / ko'l sirtigacha uzilmay yetib boradi
+                        en = _tk(4.5) + _tk(1.0) * math.sin(t * 11 + i)
+                        cx = self.sx[i] + _tk(0.8) * math.sin(t * 7 + i * 0.7)
+                        ya, yb = y0 + gd * (y1 - y0), y0 + g * (y1 - y0)
+                        if yb > ya:
+                            d.rectangle(((cx - en / 2) / H2, (ya - 2) / H2, (cx + en / 2) / H2, (yb + 2) / H2), fill=255)
+                        if g >= 1 and gd == 0 and f > 0.05:
+                            sy = y1 - f * bh
+                            for _ in range(3):
+                                tomchilar.append((cx + rr.uniform(-_tk(10), _tk(10)), sy - rr.uniform(_tk(1), _tk(10)), rr.uniform(_tk(1.4), _tk(2.6))))
                     if ob is not None and ob[1] == b[1]:
                         if ob[0] < b[0]:
                             xa, xb = x0 + gd * bw, x0 + g * bw

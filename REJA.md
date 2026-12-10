@@ -109,6 +109,8 @@
   (nomi, tavsif, uslub); har uslub alohida funksiya `_tk_kuy_<uslub>`: musiqa qutisi, pianino, yomg'ir, dengiz,
   qo'ng'iroqlar, kosmos, o'rmon qushlari, fleyta, arfa/gitara (Karplus-Strong), kosa, torlar, beshik, qor, kalimba).
   Jadval-sintez (`_tk_nota`) + zal aks-sadosi (`_tk_aks`), kesh fayllari `tinch_NN_v2.wav`. Begona musiqa yo'q.
+- 3.8 suv: oqim faqat hozir to'layotgan joyga boradigan yo'lda (`self.faol` oraliqlari), tushgan oqim ko'lga uzilmay
+  yetadi, bir qatordagi tutash bloklar birga to'ladi (`_simulyatsiya` dagi guruhlar).
 
 ## «Topqir bolajon» (g'oya, keyin)
 - Foydalanuvchi 3 ta namuna video yubordi. 2 uslub, taklif qilingan nomlar:
