@@ -39,7 +39,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "3.7"
+VERSIYA = "3.8"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -4663,77 +4663,588 @@ def _tb_shrift(olcham, serif=False):
     return _TB_SHRIFT[olcham]
 
 
-# --- 15 ta tinchlantiruvchi kuy (sekin, barabansiz; pad + bas + siyrak qo'ng'iroqcha/kalimba + sokin ohang)
-# (nomi, tavsif, BPM, tonika (MIDI), akkord yurishi (_YURISHLAR), arpedjio tembri, ohang tembri, zichlik, urug')
+# --- 15 ta tinchlantiruvchi kuy (3.8: qayta yaratildi — har biri o'z uslubida, bir-biriga o'xshamaydi)
+# Hammasi shu yerda sintez qilinadi: begona musiqa yo'q. Har kuy ~40–48 soniyalik halqa (loop),
+# keng "zal" aks-sadosi (reverb) bilan; barabansiz, sekin.
+# (nomi, tavsif, uslub funksiyasi nomi)
 TINCH_KUYLAR = [
-    ("Osuda tun",          "kalimba, juda sekin",       60, 57, 2, "kalimba",  "qongiroq", .40, 11),
-    ("Sokin ko'l",         "qo'ng'iroqcha",             64, 60, 0, "qongiroq", "kalimba",  .35, 12),
-    ("Bulutlar",           "musiqa qutisi",             66, 62, 3, "quticha",  None,       .50, 13),
-    ("Yulduzli osmon",     "qo'ng'iroq, keng pad",      58, 59, 6, "qongiroq", "quticha",  .30, 14),
-    ("Tong shabadasi",     "fleyta ohangi",             68, 60, 1, "kalimba",  "fleyta",   .35, 15),
-    ("Yomg'ir tomchilari", "marimba tomchilari",        70, 64, 0, "marimba",  None,       .55, 16),
-    ("Oy nuri",            "minor, mayin",              60, 57, 8, "kalimba",  "fleyta",   .30, 17),
-    ("Dengiz qirg'og'i",   "sekin to'lqin",             56, 55, 3, "pianino",  "qongiroq", .30, 18),
-    ("Bog'dagi tinchlik",  "pianino, iliq",             66, 62, 5, "pianino",  "kalimba",  .40, 19),
-    ("Uyqu oldidan",       "beshik qo'shig'iga o'xshash", 58, 60, 7, "quticha", "fleyta",  .35, 20),
-    ("Kamalak",            "yorug', yengil",            72, 65, 4, "kalimba",  "quticha",  .45, 21),
-    ("Qor parchalari",     "qo'ng'iroqcha, sekin",      62, 67, 1, "quticha",  "qongiroq", .40, 22),
-    ("Shamol qo'shig'i",   "fleyta, minor",             60, 57, 9, "kalimba",  "fleyta",   .30, 23),
-    ("Iliq quyosh",        "pianino + kalimba",         68, 60, 2, "pianino",  "kalimba",  .40, 24),
-    ("Sehrli o'rmon",      "sirli, mayin",              62, 59, 8, "qongiroq", "quticha",  .35, 25),
+    ("Osuda tun",          "musiqa qutisi allasi",     "quticha"),
+    ("Sokin ko'l",         "sekin pianino",            "pianino"),
+    ("Yomg'ir ostida",     "yomg'ir + mayin tomchi",   "yomgir"),
+    ("Dengiz to'lqinlari", "to'lqin shovqini",         "dengiz"),
+    ("Shamol qo'ng'iroqlari", "qo'ng'iroqchalar",      "qongiroq"),
+    ("Kosmos",             "chuqur, uzun sado",        "kosmos"),
+    ("O'rmon tongi",       "qushlar sayrashi",         "ormon"),
+    ("Tog' fleytasi",      "fleyta ohangi",            "fleyta"),
+    ("Arfa",               "arfa, oqib turgan",        "arfa"),
+    ("Kechki gitara",      "mayin gitara",             "gitara"),
+    ("Kuylovchi kosa",     "meditatsiya kosasi",       "kosa"),
+    ("Iliq torlar",        "skripka torlari",          "torlar"),
+    ("Beshik qo'shig'i",   "tebranuvchi alla",         "beshik"),
+    ("Qor parchalari",     "yaltiroq qo'ng'iroqcha",   "qor"),
+    ("Kalimba bog'i",      "kalimba, yengil",          "kalimba"),
 ]
+
+_TK_N = 4096
+# tembr: (garmonikalar [(karra, kuch)], hujum s, so'nish 1/s, yuqori garmonikalar tezroq so'nishi, vibrato, xor)
+_TK_TEMBR = {
+    "pad":      ([(1, 1), (2, .3), (3, .1), (4, .04)], 1.6, .10, .2, 0, .0025),
+    "torlar":   ([(1, 1), (2, .5), (3, .32), (4, .22), (5, .14), (6, .09), (7, .05)], 1.3, .07, .3, .0025, .003),
+    "quticha":  ([(1, 1), (2, .06), (4, .16), (5.9, .05)], .002, 1.5, 1.6, 0, 0),
+    "celesta":  ([(1, 1), (2, .22), (3, .05), (4, .08)], .003, 1.1, 1.2, 0, 0),
+    "kalimba":  ([(1, 1), (3, .10), (5.8, .04)], .003, 2.2, 1.5, 0, 0),
+    "pianino":  ([(1, 1), (2, .40), (3, .16), (4, .08), (5, .04)], .006, .55, 1.0, 0, .0006),
+    "qongiroq": ([(1, 1), (2.76, .35), (5.4, .15), (8.93, .05)], .002, .45, .8, 0, 0),
+    "glok":     ([(1, 1), (2.76, .25), (5.4, .08)], .001, 1.0, 1.4, 0, 0),
+    "marimba":  ([(1, 1), (4, .2), (9.9, .03)], .002, 3.0, 1.5, 0, 0),
+    "kosa":     ([(1, 1), (2.71, .45), (5.13, .22), (8.3, .08)], .04, .18, .5, 0, .0018),
+    "fleyta":   ([(1, 1), (2, .14), (3, .05), (4, .02)], .22, .12, 0, .005, 0),
+    "bas":      ([(1, 1), (2, .18), (3, .04)], .06, .45, .6, 0, 0),
+}
+_TK_JADVAL = {}
+
+
+def _tk_hz(m):
+    return 440 * 2 ** ((m - 69) / 12)
+
+
+def _tk_jadval(garm, nyq_karra):
+    """Bitta davr jadvali: (asosiy ton, yuqori garmonikalar) — juda yuqorilari tashlab yuboriladi."""
+    k = (tuple(garm), nyq_karra)
+    if k not in _TK_JADVAL:
+        N = _TK_N
+        ws = [(m, a) for m, a in garm if m < nyq_karra]
+        jami = sum(a for _, a in ws) or 1
+        A = [math.sin(2 * math.pi * i / N) * garm[0][1] / jami for i in range(N)]
+        B = [sum(a * math.sin(2 * math.pi * m * i / N) for m, a in ws[1:]) / jami for i in range(N)]
+        _TK_JADVAL[k] = (A, B)
+    return _TK_JADVAL[k]
+
+
+def _tk_nota(f, dav, tb, kuch, kesh):
+    """Bitta nota (jadval-sintez — sof Python'da ham tez)."""
+    k = (round(f, 2), round(dav, 3), tb, round(kuch, 4))
+    if k in kesh:
+        return kesh[k]
+    garm, hujum, sond, yuq, vib, xor = _TK_TEMBR[tb]
+    sr, N = SAMPLE_RATE, _TK_N
+    n = max(1, int(dav * sr))
+    nyq = sr / 2.3 / f
+    # butun karrali garmonikalar bitta jadvalga; qo'ng'iroqsimonlar (butun emas) — har qism alohida
+    if all(float(m).is_integer() for m, _ in garm):
+        A, B = _tk_jadval(garm, nyq)
+        qismlar = [(A, B, 1.0)]
+    else:                                   # garmonik emas: har bir qismni alohida sinus qilib olamiz
+        qismlar = None
+    import itertools
+    import operator
+    eA = math.exp(-sond / sr)
+    eB = math.exp(-sond * (1 + yuq) / sr)
+    envA = list(itertools.accumulate(itertools.repeat(eA, n), operator.mul))
+    envB = list(itertools.accumulate(itertools.repeat(eB, n), operator.mul))
+    detun = [1.0] if not xor else [1 - xor, 1 + xor]
+    out = [0.0] * n
+    msk = N - 1
+    for d in detun:
+        if qismlar:
+            A, B, _ = qismlar[0]
+            inc = f * d * N / sr
+            if vib:
+                vw = 2 * math.pi * 4.8 / sr
+                vd = vib * N * f / (2 * math.pi * 4.8)
+                idx = [int(i * inc + vd * math.sin(vw * i)) & msk for i in range(n)]
+            else:
+                idx = [int(i * inc) & msk for i in range(n)]
+            out = [o + A[j] * ea + B[j] * eb for o, j, ea, eb in zip(out, idx, envA, envB)]
+        else:
+            jami = sum(a for m, a in garm if m < nyq) or 1
+            S = _tk_jadval([(1, 1)], 2)[0]
+            for m, a in garm:
+                if m >= nyq:
+                    continue
+                inc = f * m * d * N / sr
+                env = envA if m == 1 else envB
+                c = a / jami
+                out = [o + c * S[int(i * inc) & msk] * e for o, i, e in zip(out, range(n), env)]
+    h = max(1, int(hujum * sr))
+    s = kuch / len(detun)
+    rel = min(n // 3, max(200, int(min(hujum, 1.0) * sr)))
+    for i in range(min(h, n)):
+        out[i] *= i / h
+    for i in range(rel):
+        out[n - 1 - i] *= i / rel
+    out = [v * s for v in out]
+    kesh[k] = out
+    return out
+
+
+def _tk_tor(f, dav, kuch, yorqin, urug):
+    """Chertiladigan tor (Karplus-Strong): arfa, gitara."""
+    sr = SAMPLE_RATE
+    n = int(dav * sr)
+    rnd = random.Random(urug)
+    D = sr / f - 0.5
+    Di = int(D)
+    fr = D - Di
+    y = [0.0] * n
+    shov = [rnd.uniform(-1, 1) for _ in range(Di + 2)]
+    for _ in range(int(2 + (1 - yorqin) * 6)):          # boshlang'ich shovqinni yumshatish -> mayinroq ton
+        shov = [(shov[i] + shov[i - 1]) * .5 for i in range(len(shov))]
+    y[:Di + 2] = shov[:min(n, Di + 2)]
+    g = .996 + .0035 * yorqin
+    for i in range(Di + 2, n):
+        y[i] = g * ((1 - fr) * (y[i - Di] + y[i - Di - 1]) * .5 + fr * (y[i - Di - 1] + y[i - Di - 2]) * .5)
+    for i in range(min(300, n)):
+        y[n - 1 - i] *= i / 300
+    eng = max(1e-9, max(abs(v) for v in y[:Di * 4]))
+    return [v * kuch / eng for v in y]
+
+
+def _tk_shovqin(n, rnd):
+    r = rnd.random
+    return [r() * 2 - 1 for _ in range(n)]
+
+
+def _tk_past(x, a, takror=True):
+    """Bir qutbli past chastota filtri (halqa uchun ikki marta o'tadi — ulanish joyi silliq)."""
+    y = x[-1] * 0
+    if takror:
+        for v in x[-4000:]:
+            y += a * (v - y)
+    out = [0.0] * len(x)
+    for i, v in enumerate(x):
+        y += a * (v - y)
+        out[i] = y
+    return out
+
+
+def _tk_comb(x, D, g):
+    y = list(x[:D])
+    for s in range(D, len(x), D):
+        y.extend([a + g * b for a, b in zip(x[s:s + D], y[s - D:s])])
+    return y
+
+
+def _tk_allpass(x, D, g):
+    y = [-g * a for a in x[:D]]
+    for s in range(D, len(x), D):
+        y.extend([-g * a + b + g * c for a, b, c in zip(x[s:s + D], x[s - D:s], y[s - D:s])])
+    return y
+
+
+def _tk_aks(buf, nam=.35, uzun=.84, yorug=.25):
+    """Keng zal aks-sadosi (halqa bo'ylab: oxiridagi sado boshiga ulanadi)."""
+    L = len(buf)
+    dum = min(L, int(SAMPLE_RATE * 5))
+    x = _tk_past(buf[-dum:] + buf, yorug, False)
+    w = [0.0] * len(x)
+    for D in (1557, 1617, 1491, 1422, 1277, 1356):
+        c = _tk_comb(x, int(D * SAMPLE_RATE / 44100), uzun)
+        w = [a + b for a, b in zip(w, c)]
+    for D in (556, 441, 341):
+        w = _tk_allpass(w, int(D * SAMPLE_RATE / 44100), .5)
+    w = w[dum:]
+    k = nam / 6
+    return [a * (1 - nam * .5) + b * k for a, b in zip(buf, w)]
+
+
+# gamma pog'onalari
+_TK_MAJ = [0, 2, 4, 5, 7, 9, 11]
+_TK_MIN = [0, 2, 3, 5, 7, 8, 10]
+
+
+def _tk_d(dar, gamma=_TK_MAJ):
+    """1-asosli pog'ona (8 = keyingi oktava, 0/-1 = pastki)."""
+    d = dar - 1
+    return 12 * (d // 7) + gamma[d % 7]
+
+
+def _tk_kuy_quticha(Q, rnd):
+    """Musiqa qutisi allasi, 3/4."""
+    ton, bpm = 65, 72
+    z = 60 / bpm
+    ohang = [(5, 2), (3, 1), (4, 2), (2, 1), (3, 1), (2, 1), (1, 1), (2, 3),
+             (5, 2), (3, 1), (6, 2), (5, 1), (4, 1), (3, 1), (2, 1), (1, 3),
+             (3, 2), (4, 1), (5, 2), (6, 1), (5, 1), (4, 1), (3, 1), (2, 3),
+             (5, 2), (3, 1), (4, 2), (2, 1), (3, 1), (2, 1), (0, 1), (1, 3)]
+    akk = [1, 5, 1, 5, 1, 4, 5, 1, 6, 4, 1, 5, 1, 5, 5, 1]
+    L = Q.boshla(16 * 3 * z)
+    t = 0
+    for d, b in ohang:
+        Q.nota(t, ton + 12 + _tk_d(d), z * 3.5, "quticha", .16)
+        t += b * z
+    for b, a in enumerate(akk):
+        t0 = b * 3 * z
+        r = _tk_d(a)
+        Q.nota(t0, ton - 12 + r, z * 3, "quticha", .12)
+        for k, dd in ((1, 2), (2, 4)):
+            Q.nota(t0 + k * z, ton + _tk_d(a + dd) , z * 2, "quticha", .055)
+        if b % 2 == 0:
+            for dd in (0, 2, 4):
+                Q.nota(t0, ton - 12 + _tk_d(a + dd), z * 6.2, "pad", .022)
+    return L, .38
+
+
+def _tk_kuy_pianino(Q, rnd):
+    """Sekin pianino: maj7 akkordlar yoyilib chalinadi, ustida siyrak ohang."""
+    ton, bpm = 62, 54
+    z = 60 / bpm
+    ak = {"I": (0, [4, 7, 11, 14]), "IV": (5, [9, 12, 16, 19]), "vi": (-3, [12, 16, 19, 21]),
+          "iii": (4, [7, 11, 14, 16]), "ii": (2, [5, 9, 12, 14]), "V": (-5, [9, 12, 14, 17])}
+    yur = ["I", "IV", "vi", "iii", "IV", "I", "ii", "V", "IV", "V"]
+    tepa = [16, None, 19, 14, None, 16, 12, None, 14, 11]
+    L = Q.boshla(len(yur) * 4 * z)
+    for b, a in enumerate(yur):
+        t0 = b * 4 * z
+        bas, nt = ak[a]
+        Q.nota(t0, ton - 24 + bas % 12, 6, "pianino", .09)
+        Q.nota(t0, ton - 12 + bas % 12, 5, "pianino", .07)
+        for k, (q, ix) in enumerate(((1, 0), (1.5, 1), (2, 2), (2.5, 3), (3.25, 1))):
+            Q.nota(t0 + q * z, ton + nt[ix], 4.5, "pianino", .075 - .006 * k)
+        if tepa[b] is not None:
+            Q.nota(t0 + .02, ton + 12 + tepa[b], 5, "pianino", .085)
+    return L, .42
+
+
+def _tk_kuy_yomgir(Q, rnd):
+    """Yomg'ir shovqini + mayin marimba tomchilari + minor pad."""
+    ton, sek = 57, 48.0
+    L = Q.boshla(sek)
+    sr = SAMPLE_RATE
+    sh = _tk_shovqin(L, rnd)
+    p1 = _tk_past(sh, .3)
+    p2 = _tk_past(sh, .08)
+    for i in range(L):                                   # shitirlash: o'rta-yuqori chastotalar
+        t = i / sr
+        Q.buf[i] += (p1[i] - p2[i]) * (.08 + .02 * math.sin(2 * math.pi * t * 3 / sek))
+    for _ in range(int(sek * 9)):                       # alohida tomchilar
+        t0 = rnd.random() * sek
+        Q.nota(t0, ton + 36 + rnd.choice([0, 3, 7, 10, 12]), .05, "marimba", .012)
+    yur = [(0, [0, 3, 7]), (8, [8, 12, 15]), (3, [3, 7, 10]), (10, [10, 14, 17])]
+    for k, (b, uch) in enumerate(yur):
+        t0 = k * sek / 4
+        Q.nota(t0, ton - 24 + b, sek / 4 + 2, "bas", .06)
+        for m in uch:
+            Q.nota(t0, ton - 12 + m, sek / 4 + 2.5, "pad", .03)
+    pent = [0, 3, 5, 7, 10, 12, 15]
+    t = 1.0
+    while t < sek - 1:
+        Q.nota(t, ton + 12 + rnd.choice(pent), 1.2, "marimba", .085)
+        t += rnd.choice([1.6, 2.4, 3.2, 2.0])
+    return L, .45
+
+
+def _tk_kuy_dengiz(Q, rnd):
+    """Dengiz to'lqinlari: shovqin ko'tarilib-tushadi + juda mayin pad."""
+    ton, sek = 52, 48.0
+    L = Q.boshla(sek)
+    sr = SAMPLE_RATE
+    sh = _tk_shovqin(L, rnd)
+    p_past = _tk_past(sh, .03)
+    p_yuq = _tk_past(sh, .25)
+    davr = [8.5, 7.0, 9.0, 7.5, 8.0, 8.0]                # jami 48 s
+    kuch = [1.0, .7, .9, .65, .85, .75]
+    chegara, s = [], 0
+    for d in davr:
+        chegara.append(s)
+        s += d
+    for i in range(L):
+        t = i / sr
+        k = 0
+        while k + 1 < len(chegara) and t >= chegara[k + 1]:
+            k += 1
+        x = (t - chegara[k]) / davr[k]
+        e = (x / .45) ** 2 if x < .45 else math.exp(-(x - .45) * 5)   # sekin ko'tarilib, ohista qaytadi
+        e = e * kuch[k] + .06
+        Q.buf[i] += p_past[i] * e * 1.6 + p_yuq[i] * e * e * .12
+    for k, (b, uch) in enumerate([(0, [4, 7, 11]), (5, [9, 12, 16]), (-3, [7, 12, 16]), (5, [9, 12, 14])]):
+        t0 = k * 12
+        Q.nota(t0, ton - 12 + b, 14, "bas", .04)
+        for m in uch:
+            Q.nota(t0, ton + m, 14, "pad", .022)
+    return L, .3
+
+
+def _tk_kuy_qongiroq(Q, rnd):
+    """Shamol qo'ng'iroqlari: tasodifiy to'plamlar, orqada shamol."""
+    ton, sek = 72, 44.0
+    L = Q.boshla(sek)
+    sr = SAMPLE_RATE
+    sh = _tk_shovqin(L, rnd)
+    a = _tk_past(sh, .04)
+    b = _tk_past(sh, .008)
+    for i in range(L):
+        t = i / sr
+        Q.buf[i] += (a[i] - b[i]) * (.25 + .2 * math.sin(2 * math.pi * t * 2 / sek) ** 2)
+    nay = [0, 2, 4, 7, 9, 12, 14]
+    t = .5
+    while t < sek - .5:
+        for _ in range(rnd.randint(2, 5)):
+            Q.nota(t, ton + rnd.choice(nay), 4.5, "qongiroq", rnd.uniform(.03, .065))
+            t += rnd.uniform(.09, .35)
+        t += rnd.uniform(2.2, 4.5)
+    Q.nota(0, ton - 36, sek / 2 + 3, "pad", .05)
+    Q.nota(sek / 2, ton - 36 + 7, sek / 2 + 3, "pad", .04)
+    return L, .5
+
+
+def _tk_kuy_kosmos(Q, rnd):
+    """Kosmos: chuqur uzun pad, sekin almashadigan minor akkordlar, ba'zan yaltiroq."""
+    ton, sek = 45, 48.0
+    L = Q.boshla(sek)
+    yur = [(0, [0, 7, 15, 19]), (8, [8, 15, 20, 24]), (5, [5, 12, 17, 20]), (3, [3, 10, 15, 19])]
+    for k, (b, nt) in enumerate(yur):
+        t0 = k * 12
+        Q.nota(t0 - 1, ton - 12 + b, 15, "pad", .07)
+        for m in nt:
+            Q.nota(t0 - 1, ton + 12 + m, 15, "pad", .03)
+    for k in range(7):
+        Q.nota(2 + k * 6.6 + rnd.uniform(0, 1.5), ton + 36 + rnd.choice([0, 3, 7, 10, 14]), 3, "glok", .02)
+    return L, .65
+
+
+def _tk_kuy_ormon(Q, rnd):
+    """O'rmon tongi: qushlar sayrashi + iliq pad + ba'zan fleyta."""
+    ton, sek = 55, 48.0
+    L = Q.boshla(sek)
+    sr = SAMPLE_RATE
+
+    def qush(t0, f0, tur):
+        bo = []
+        if tur == 0:      # "chiv-chiv"
+            for k in range(rnd.randint(2, 4)):
+                bo.append((k * .16, .07, f0, f0 * 1.35))
+        elif tur == 1:    # uzun hushtak pastga
+            bo.append((0, .35, f0 * 1.3, f0 * .85))
+        else:             # tez trel
+            for k in range(8):
+                bo.append((k * .05, .035, f0, f0 * 1.15))
+        for dt, dav, fa, fb in bo:
+            n = int(dav * sr)
+            j0 = int((t0 + dt) * sr)
+            ph = 0.0
+            for i in range(n):
+                x = i / n
+                ph += 2 * math.pi * (fa + (fb - fa) * x) / sr
+                Q.buf[(j0 + i) % L] += .035 * math.sin(ph) * math.sin(math.pi * x)
+    t = .7
+    while t < sek - 1:
+        qush(t, rnd.uniform(2400, 3600), rnd.choice([0, 0, 1, 2]))
+        t += rnd.uniform(1.0, 3.2)
+    for k, (b, nt) in enumerate([(0, [0, 4, 7]), (5, [5, 9, 12]), (2, [2, 5, 9]), (7, [7, 11, 14])]):
+        t0 = k * 12
+        Q.nota(t0, ton - 12 + b, 13, "bas", .05)
+        for m in nt:
+            Q.nota(t0, ton + 12 + m, 13, "pad", .025)
+    for t0, m, d in ((5, 19, 2), (7, 16, 3), (29, 21, 2), (31, 19, 3.5)):
+        Q.nota(t0, ton + 12 + m, d, "fleyta", .06)
+    return L, .4
+
+
+def _tk_kuy_fleyta(Q, rnd):
+    """Tog' fleytasi: pentatonik ohang, ostida doimiy tonika + kvinta."""
+    ton, bpm = 62, 56
+    z = 60 / bpm
+    p = [-5, -2, 0, 3, 5, 7, 10, 12, 15]
+    ohang = [(2, 2), (3, 1), (4, 3), (None, 2), (4, 1), (5, 1), (3, 2), (2, 4), (None, 2),
+             (5, 2), (6, 1), (7, 3), (6, 1), (5, 1), (4, 4), (None, 2),
+             (3, 1.5), (4, .5), (3, 1), (2, 1), (1, 2), (2, 4), (None, 2),
+             (4, 2), (3, 1), (2, 1), (1, 1), (0, 1), (2, 6), (None, 2)]
+    jami = sum(b for _, b in ohang)
+    L = Q.boshla(jami * z)
+    t = 0
+    for d, b in ohang:
+        if d is not None:
+            Q.nota(t, ton + 12 + p[d], b * z * 1.15 + .2, "fleyta", .11)
+        t += b * z
+    yarim = jami * z / 2
+    for t0 in (0, yarim):
+        Q.nota(t0, ton - 12, yarim + 2, "pad", .07)
+        Q.nota(t0, ton - 5, yarim + 2, "pad", .05)
+        Q.nota(t0, ton, yarim + 2, "pad", .03)
+    return L, .5
+
+
+def _tk_kuy_arfa(Q, rnd):
+    """Arfa: har taktda ikki oktava bo'ylab ko'tariluvchi yoyilma."""
+    ton, bpm = 63, 66
+    z = 60 / bpm
+    yur = [(0, [0, 4, 7]), (4, [4, 7, 11]), (5, [5, 9, 12]), (0, [0, 4, 7]),
+           (9, [9, 12, 16]), (5, [5, 9, 12]), (2, [2, 5, 9]), (7, [7, 11, 14])]
+    L = Q.boshla(len(yur) * 2 * 4 * z)
+    for b, (bas, uch) in enumerate(yur * 2):
+        t0 = b * 4 * z
+        Q.tor(t0, ton - 24 + bas % 12, 4, .08, .3)
+        nt = sorted(set([m % 12 for m in uch]))
+        seq = [ton - 12 + x for x in nt] + [ton + x for x in nt] + [ton + 12 + nt[0]]
+        if b % 2:
+            seq = seq[::-1]
+        for k, m in enumerate(seq[:8]):
+            Q.tor(t0 + k * z * .5, m, 3, .075, .55)
+    return L, .45
+
+
+def _tk_kuy_gitara(Q, rnd):
+    """Kechki gitara: barmoq bilan sekin chertish, I-vi-IV-V."""
+    ton, bpm = 55, 62
+    z = 60 / bpm
+    ak = [(0, [12, 16, 19, 24]), (9, [12, 16, 21, 24]), (5, [12, 17, 21, 24]), (7, [11, 14, 19, 23])]
+    naqsh = [0, 2, 3, 4, 1, 3, 2, 3]
+    L = Q.boshla(len(ak) * 3 * 4 * z)
+    for b in range(len(ak) * 3):
+        bas, nt = ak[b % 4]
+        t0 = b * 4 * z
+        for k, q in enumerate(naqsh):
+            m = ton - 12 + bas - (12 if bas > 5 else 0) if q == 0 else ton + nt[q - 1] - 12
+            Q.tor(t0 + k * z * .5 + rnd.uniform(0, .012), m, 3.5, .09 if q == 0 else .07 + .01 * (k == 4), .35)
+    return L, .35
+
+
+def _tk_kuy_kosa(Q, rnd):
+    """Kuylovchi kosa: uch xil kosa uzoq jaranglaydi."""
+    sek = 48.0
+    L = Q.boshla(sek)
+    kosalar = [(48, .09), (55, .09), (64, .07)]
+    reja = [(0, 0), (5.5, 1), (11, 2), (16, 0), (22, 1), (26.5, 2), (32, 0), (37.5, 2), (42, 1)]
+    for t0, k in reja:
+        m, kuch = kosalar[k]
+        Q.nota(t0, m, 14, "kosa", kuch)
+    Q.nota(0, 48, sek / 2 + 3, "pad", .025)
+    Q.nota(sek / 2, 48, sek / 2 + 3, "pad", .025)
+    return L, .55
+
+
+def _tk_kuy_torlar(Q, rnd):
+    """Iliq torlar: sekin kiruvchi akkordlar, ovozlar silliq yuradi."""
+    ton, sek = 60, 48.0
+    L = Q.boshla(sek)
+    ak = [(0, [-5, 4, 7, 12]), (-8, [-5, 4, 7, 11]), (-7, [-3, 5, 9, 12]), (-12, [-5, 4, 7, 12]),
+          (-3, [-3, 4, 9, 12]), (-7, [-3, 5, 9, 12]), (-10, [-3, 5, 9, 14]), (-5, [-1, 5, 7, 14])]
+    d = sek / len(ak)
+    for k, (bas, nt) in enumerate(ak):
+        t0 = k * d
+        Q.nota(t0 - .5, ton - 12 + bas, d + 2.5, "torlar", .07)
+        for m in nt:
+            Q.nota(t0 - .5, ton + m, d + 2.5, "torlar", .035)
+    return L, .5
+
+
+def _tk_kuy_beshik(Q, rnd):
+    """Beshik qo'shig'i: 6/8 tebranish, celesta ohang, pianino bas."""
+    ton, sakkiz = 60, .43
+    ohang = [(3, 3), (2, 1), (3, 2), (5, 3), (3, 3),
+             (4, 3), (3, 1), (2, 2), (1, 6),
+             (3, 3), (2, 1), (3, 2), (5, 3), (6, 3),
+             (5, 3), (4, 1), (3, 2), (2, 6),
+             (6, 3), (5, 1), (4, 2), (5, 3), (3, 3),
+             (4, 3), (3, 1), (2, 2), (3, 6),
+             (5, 3), (4, 1), (3, 2), (2, 3), (0, 3),
+             (1, 6), (None, 6)]
+    jami = sum(b for _, b in ohang)
+    L = Q.boshla(jami * sakkiz)
+    t = 0
+    for dd, b in ohang:
+        if dd is not None:
+            Q.nota(t, ton + 12 + _tk_d(dd), b * sakkiz + 1.5, "celesta", .12)
+        t += b * sakkiz
+    takt = 6 * sakkiz
+    akk = [1, 1, 4, 1, 1, 1, 5, 5, 6, 6, 4, 1, 1, 5, 1, 1]
+    for k in range(int(round(jami / 6))):
+        a = akk[k % len(akk)]
+        t0 = k * takt
+        Q.nota(t0, ton - 12 + _tk_d(a), takt, "pianino", .09)
+        Q.nota(t0 + 3 * sakkiz, ton - 12 + _tk_d(a + 4), takt * .7, "pianino", .055)
+        Q.nota(t0 + 1 * sakkiz, ton + _tk_d(a + 2) - 12, 1.5, "pianino", .035)
+        Q.nota(t0 + 4 * sakkiz, ton + _tk_d(a + 2) - 12, 1.5, "pianino", .035)
+    return L, .4
+
+
+def _tk_kuy_qor(Q, rnd):
+    """Qor parchalari: ohista pastga tushuvchi glokenshpil uchliklari, ostida iliq lidiy pad."""
+    ton, bpm = 64, 60
+    z = 60 / bpm
+    L = Q.boshla(48 * z)
+    lid = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19]
+    for k in range(4):
+        t0 = k * 12 * z
+        bas, nt = ((0, [0, 4, 7, 11]), (2, [2, 6, 9, 14]))[k % 2]
+        Q.nota(t0, ton - 24 + bas, 12 * z + 2, "bas", .05)
+        for m in nt:
+            Q.nota(t0, ton - 12 + m, 12 * z + 2, "pad", .025)
+    for k in range(0, 48, 2):
+        if rnd.random() < .25:
+            continue
+        i0 = rnd.randrange(4, len(lid))
+        for j in range(3):
+            Q.nota(k * z + j * z * .33, ton + 12 + lid[max(0, i0 - j * rnd.choice([1, 2]))], 2.5, "glok", .05 - .01 * j)
+    return L, .5
+
+
+def _tk_kuy_kalimba(Q, rnd):
+    """Kalimba bog'i: takrorlanuvchi kalimba naqshi, ostida yumshoq bas."""
+    ton, bpm = 57, 74
+    z = 60 / bpm
+    ak = [(0, [0, 4, 7]), (5, [5, 9, 12]), (9, [9, 12, 16]), (7, [7, 11, 14])]
+    naqsh = [0, 2, 1, 3, 2, 1, 0, 2]
+    L = Q.boshla(len(ak) * 3 * 4 * z)
+    for b in range(len(ak) * 3):
+        bas, uch = ak[b % 4]
+        nt = uch + [uch[0] + 12]
+        t0 = b * 4 * z
+        Q.nota(t0, ton - 24 + bas % 12, 4 * z + 1, "bas", .05)
+        for k, q in enumerate(naqsh):
+            if b % 3 == 2 and k == 7:
+                continue
+            Q.nota(t0 + k * z * .5, ton + 12 + nt[q], 1.6, "kalimba", .07 if k % 2 == 0 else .05)
+        if b % 4 == 0:
+            for m in uch:
+                Q.nota(t0, ton + m, 4 * 4 * z, "pad", .015)
+    return L, .4
+
+
+class _TkQurilma:
+    def __init__(self, urug):
+        self.kesh = {}
+        self.buf = []
+        self.urug = urug
+
+    def boshla(self, sek):
+        self.buf = [0.0] * int(sek * SAMPLE_RATE)
+        return len(self.buf)
+
+    def nota(self, t0, midi, dav, tembr, kuch):
+        _qosh_buf(self.buf, int(t0 * SAMPLE_RATE), _tk_nota(_tk_hz(midi), dav, tembr, kuch, self.kesh))
+
+    def tor(self, t0, midi, dav, kuch, yorqin):
+        k = ("tor", midi, round(dav, 2), round(kuch, 3), yorqin)
+        if k not in self.kesh:
+            self.kesh[k] = _tk_tor(_tk_hz(midi), dav, kuch, yorqin, midi * 31 + self.urug)
+        _qosh_buf(self.buf, int(t0 * SAMPLE_RATE), self.kesh[k])
 
 
 def tinch_kuy(n):
-    """n-tinch kuy (0..14): 8 taktli halqa (loop). Diskda keshlanadi."""
+    """n-tinch kuy (0..14): halqa (loop). Diskda keshlanadi."""
     kalit = f"tinch{n}"
     if kalit in _MUSIQA_KESH:
         return _MUSIQA_KESH[kalit]
-    yol = os.path.join(KESH_PAPKA, "musiqa", f"tinch_{n + 1:02d}_v1.wav")
+    yol = os.path.join(KESH_PAPKA, "musiqa", f"tinch_{n + 1:02d}_v2.wav")
     if os.path.isfile(yol):
         try:
             _MUSIQA_KESH[kalit] = wav_oqi(yol)
             return _MUSIQA_KESH[kalit]
         except Exception:  # noqa
             pass
-    _nomi, _t, bpm, ton, yur, arp_t, ohang_t, zich, urug = TINCH_KUYLAR[n]
-    rnd = random.Random(urug * 104729)
-    sr = SAMPLE_RATE
-    zarb = 60 / bpm
-    takt = 4 * zarb
-    buf = [0.0] * int(sr * takt * 8)
-    hz = lambda m: 440 * 2 ** ((m - 69) / 12)  # noqa: E731
-    kesh = {}
-    yurish = [_PG[p] for p in _YURISHLAR[yur]]
-    pent = [0, 2, 4, 7, 9, 12, 14, 16]
-    if yurish[0][1][1] - yurish[0][1][0] == 3:          # minor bo'lsa minor pentatonika
-        pent = [0, 3, 5, 7, 10, 12, 15, 17]
-    motiv = [None if rnd.random() < .45 else rnd.choice(pent) for _ in range(8)]
-    for b in range(8):
-        bas_q, uch = yurish[b % 4]
-        t0 = b * takt
-        for m in uch:                                   # mayin pad (ikki marta urilib, uzoq so'nadi)
-            for yarim in (0, 2):
-                _qosh_buf(buf, int((t0 + yarim * zarb) * sr), _nota_tolqin(hz(ton + m), takt * .9, "fleyta", .028, kesh))
-        _qosh_buf(buf, int(t0 * sr), _nota_tolqin(hz(ton - 24 + bas_q), takt * 1.2, "pianino", .13, kesh))
-        notalar = uch + [uch[0] + 12]
-        for z_ in range(4):                             # siyrak arpedjio
-            if rnd.random() < zich:
-                _qosh_buf(buf, int((t0 + z_ * zarb) * sr),
-                          _nota_tolqin(hz(ton + 12 + rnd.choice(notalar)), 2.2, arp_t, .06, kesh))
-        if ohang_t:                                     # sokin ohang: har yarim taktda bitta nota
-            for h_ in range(2):
-                m = motiv[(b % 4) * 2 + h_]
-                if m is None or (b >= 4 and rnd.random() < .3):
-                    continue
-                _qosh_buf(buf, int((t0 + h_ * 2 * zarb) * sr),
-                          _nota_tolqin(hz(ton + 12 + m), zarb * 2.4, ohang_t, .05, kesh))
+    uslub = TINCH_KUYLAR[n][2]
+    rnd = random.Random(1000 + n * 7919)
+    Q = _TkQurilma(n * 101 + 7)
+    _L, nam = globals()["_tk_kuy_" + uslub](Q, rnd)
+    buf = _tk_aks(Q.buf, nam)
+    buf = _tk_past(buf, .55)                            # ozgina yumshatish
     rms = math.sqrt(sum(v * v for v in buf[::7]) / len(buf[::7])) or 1
-    k = .26 / rms
-    eng = max(abs(v) for v in buf) * k
-    if eng > .95:
-        k *= .95 / eng
-    buf = [v * k for v in buf]
+    eng = max(abs(v) for v in buf) or 1
+    k = min(.2 / rms, 1.5 / eng)                       # hamma kuy bir xil balandlikda
+    th = math.tanh
+    buf = [.92 * th(v * k / .92) for v in buf]          # cho'qqilar yumshoq cheklanadi
     try:
         os.makedirs(os.path.dirname(yol), exist_ok=True)
         wav_yoz(yol, buf)
@@ -4745,7 +5256,7 @@ def tinch_kuy(n):
 
 def tinch_kuy_namuna_yoli(n):
     tinch_kuy(n)
-    return os.path.join(KESH_PAPKA, "musiqa", f"tinch_{n + 1:02d}_v1.wav")
+    return os.path.join(KESH_PAPKA, "musiqa", f"tinch_{n + 1:02d}_v2.wav")
 
 
 def _tb_sh_qum_soati(u, v):  return abs(u) <= 0.30 + 0.70 * abs(2 * v - 1)
@@ -4995,7 +5506,52 @@ class _TbSahna:
         self.T_tola = self.T_kirish + Tch      # chiqishga yetdi -> tepadan quyilish to'xtaydi
         self.nav = [(i, self.T_kirish + t, d) for (i, t, d) in nav]
         self.oq = {i: (self.T_kirish + t, ota, mas) for i, (t, ota, mas) in oq.items()}
-        self.t_cho = {i: (t, d) for (i, t, d) in self.nav}
+        # 3.8: bir qatordagi tutash bloklar bitta ko'l bo'lib birga ko'tariladi (to'rtburchak-to'rtburchak emas)
+        guruhlar = []
+        for (i, tb, d) in self.nav:
+            g_ = guruhlar[-1] if guruhlar else None
+            if (g_ and fz.h[i] == fz.h[g_[0][0]] and tb <= g_[-1][1] + g_[-1][2] + 0.05
+                    and any(j in fz.qosh[i] for (j, _, _) in g_)):
+                g_.append((i, tb, d))
+            else:
+                guruhlar.append([(i, tb, d)])
+        self.t_cho = {}
+        oynalar, oldin = [], self.T_kirish
+        for g_ in guruhlar:
+            bosh, oxir = g_[0][1], g_[-1][1] + g_[-1][2]
+            for (i, _, _) in g_:
+                self.t_cho[i] = (bosh, oxir - bosh)
+            oynalar.append((oldin, oxir, g_[0][0]))
+            oldin = oxir
+        oynalar.append((oldin, self.T_tola, fz.chiqish))
+        # 3.8: oqim faqat hozir to'layotgan joyga boradigan yo'lda ko'rinadi; yo'l almashsa eski oqim oqib tugaydi
+        # (avval suv hamma tekis yo'laklarga yupqa qatlam bo'lib yoyilib, devor chetlarida osilib qolardi)
+        def yol(i):
+            p_ = []
+            while i >= 0 and i in self.oq and len(p_) < 4000:
+                p_.append(i)
+                i = self.oq[i][1]
+            return p_[::-1]
+        self.faol = {}
+        avval = []
+        for (s_, e_, tg) in oynalar:
+            P = yol(tg)
+            Ps = set(P)
+            k = 0
+            for j in avval:
+                if j not in Ps and self.faol[j][-1][1] is None:
+                    self.faol[j][-1][1] = s_ + k * self.tau
+                    k += 1
+            k = 0
+            for j in P:
+                if j in self.faol and self.faol[j][-1][1] is None:
+                    continue
+                self.faol.setdefault(j, []).append([max(s_ + k * self.tau, self.oq[j][0]), None])
+                k += 1
+            avval = P
+        for j, iv in self.faol.items():
+            if iv[-1][1] is None:
+                iv[-1][1] = self.T_tola + self.oq[j][2] * self.tau_dum
         self.T_bosh = self.T_tola + self.oq[fz.chiqish][2] * self.tau_dum + 2.2
         self.T_oxir = self.T_bosh + 3.2
         # har oqim bloki uchun tushish x nuqtasi: yondan kelsa shu devorga yopishib tushadi
@@ -5146,14 +5702,18 @@ class _TbSahna:
                         d.rectangle((x0 / H2, (y0 - 2) / H2, x1 / H2, (y1 + 2) / H2), fill=255)
                 # --- oqim / yupqa qatlam
                 o = self.oq.get(i)
-                if o is None or f >= 0.999:
+                fa = self.faol.get(i)
+                if o is None or fa is None or f >= 0.999:
                     continue
-                ta, ota, mas = o
-                if t < ta:
+                _ta, ota, mas = o
+                iv = None
+                for a_, b_ in fa:
+                    if a_ <= t <= b_ + tau:
+                        iv = (a_, b_)
+                        break
+                if iv is None:
                     continue
-                dum = self.T_tola + mas * self.tau_dum   # quyilish to'xtagach oqim dumi
-                if t > dum + tau:
-                    continue
+                ta, dum = iv                              # oqim keladi (ta) va dumi o'tib ketadi (dum)
                 g = min(1.0, (t - ta) / tau)
                 gd = max(0.0, min(1.0, (t - dum) / tau))   # dum o'tib bo'lgan ulush
                 pj = fz.past[i]
@@ -5177,17 +5737,23 @@ class _TbSahna:
                         d.rectangle(((cx - en / 2) / H2, ya / H2, (cx + en / 2) / H2, (yb + 2) / H2), fill=255)
                     if g >= 1 and pj >= 0 and gd == 0:
                         pr = self.rect_l[pj]
-                        if C[pj] > 0.05:
-                            sy = pr[3] - C[pj] * (pr[3] - pr[1])
-                        elif fz.past[pj] < 0:
-                            sy = pr[3]
-                        else:
-                            sy = None
+                        sy = pr[3] - C[pj] * (pr[3] - pr[1]) if C[pj] > 0.05 else None   # sachrash faqat ko'lga
                         if sy is not None:
                             for _ in range(3):
                                 tomchilar.append((cx + rr.uniform(-_tk(10), _tk(10)), sy - rr.uniform(_tk(1), _tk(10)), rr.uniform(_tk(1.4), _tk(2.6))))
                 else:
                     qal = _tk(5.5) + _tk(1.3) * math.sin(t * 6 + x0 / _tk(9))
+                    if ob is not None and ob[1] < b[1]:
+                        # 3.8: tepadan tushgan oqim polgacha / ko'l sirtigacha uzilmay yetib boradi
+                        en = _tk(4.5) + _tk(1.0) * math.sin(t * 11 + i)
+                        cx = self.sx[i] + _tk(0.8) * math.sin(t * 7 + i * 0.7)
+                        ya, yb = y0 + gd * (y1 - y0), y0 + g * (y1 - y0)
+                        if yb > ya:
+                            d.rectangle(((cx - en / 2) / H2, (ya - 2) / H2, (cx + en / 2) / H2, (yb + 2) / H2), fill=255)
+                        if g >= 1 and gd == 0 and f > 0.05:
+                            sy = y1 - f * bh
+                            for _ in range(3):
+                                tomchilar.append((cx + rr.uniform(-_tk(10), _tk(10)), sy - rr.uniform(_tk(1), _tk(10)), rr.uniform(_tk(1.4), _tk(2.6))))
                     if ob is not None and ob[1] == b[1]:
                         if ob[0] < b[0]:
                             xa, xb = x0 + gd * bw, x0 + g * bw
@@ -7359,7 +7925,7 @@ def oyna():
                         command=lambda: t_xulosa_yangila()).pack(side="left", padx=(8, 4))
         ttk.Label(r_, text=kz[1], style="Izoh.TLabel").pack(side="left")
     ttk.Label(f_m, text="🎵 Hamma kuylarni dastur o'zi yaratadi (begona musiqa yo'q). Suv shildirashi va tomchilar "
-                        "ovozi musiqa ustiga sekin qo'shiladi. Birinchi eshitishda 10–20 soniya tayyorlanadi.",
+                        "ovozi musiqa ustiga sekin qo'shiladi. Birinchi eshitishda 5–20 soniya tayyorlanadi.",
               style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w", pady=(14, 0))
 
     # 4. Til
