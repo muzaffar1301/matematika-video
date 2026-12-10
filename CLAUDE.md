@@ -26,7 +26,8 @@
   3 "Raqamjon himoyada" (RAQAMLAR JANGI bo'limi: `himoya_video_yarat`, `_HSahna`, `askar_sprayt`, `maxluq_sprayt`;
   5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi),
   4 "Tinchlan bolajon" (3.7, suv labirint Shorts: `tinch_video_yarat`, `TINCH_KUYLAR`, sahifalar `tinch` / `t_tanlov`;
-  3.5 dagi Ritmjon olib tashlangan). 3.7 dan bosh sahifada 1-2 bo'lim nomi «Raqamli bolajon», «Bayroqli bolajon». Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
+  3.5 dagi Ritmjon olib tashlangan), 5 "Topqir bolajon" (4.0, diqqat o'yinlari Shorts: `topqir_video_yarat`,
+  `_QbSahna`, sahifalar `topqir` / `q_tanlov`). 3.7 dan bosh sahifada 1-2 bo'lim nomi «Raqamli bolajon», «Bayroqli bolajon». Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
   (jamoat mulki) — dastur `bayroqlar_yukla()` bilan bir marta yuklaydi (`BAYROQLAR_YUKLANADI`).
 - Raqamjon va Bayroqjonga kirishda tanlovlar oynasi (`tanlov_qur()`, sahifalar `tanlov` va `b_tanlov`, 5 qadam: format, til, diktor, musiqa, fon).
   Diktor: `DIKTORLAR`, `tts_fayllar` (edge-tts, `raqamjon_kesh/kutubxona` ga pip bilan o'rnatiladi, internet kerak).
@@ -162,6 +163,12 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 - 3.9: pools no longer fill before the stream reaches them (user screenshot). `_TbSahna._vaqtlar` replays the physics
   queue and delays each pool's fill until the visual stream (`self.tv` s per block) has travelled the new path; the
   length calibration loop in `_simulyatsiya` accounts for those delays.
+- 4.0: section TOPQIR BOLAJON (home card 5): attention-game Shorts, both reference styles in one section
+  (user choice 2026-12-10). Cups («Koptok qaysi stakanda?», `_QbStakanBosqich`: oddiy / ikki (two games at once) /
+  boss (12 cups, circle rotation)) and balls («Ko'zingni uzma!», `_QbSharchaBosqich`, precomputed bouncing motion).
+  `_QbSahna` builds intro + 1-5 levels + outro from the video number (seed) so every video differs; `q_raqam`
+  auto-increments. `topqir_video_yarat`, `topqir_muqova`, `topqir_youtube`; wizard page `q_tanlov`, page `topqir`,
+  settings `q_*`. Cup/ball sprites drawn with PIL (`_qb_stakan`, `_qb_shar`), music reuses `MUSIQALAR`.
 - 2026-12-09 (before 3.7): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
   "Bayroqli bolajon" (GUI labels only), remove Ritmjon entirely, new sections "Tinchlan bolajon" and later
   "Topqir bolajon". Tinchlan bolajon = calming water-maze Shorts; approved draft in

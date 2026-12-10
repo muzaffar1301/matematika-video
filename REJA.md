@@ -114,8 +114,17 @@
 - 3.9 suv: ko'l oqim unga yetib kelgandan keyingina to'ladi (`_TbSahna._vaqtlar`: yo'l almashganda kechikish
   qo'shiladi, `self.tv` — oqimning blokdan o'tish vaqti, qisqa videoda tezlashadi).
 
-## «Topqir bolajon» (g'oya, keyin)
-- Foydalanuvchi 3 ta namuna video yubordi. 2 uslub, taklif qilingan nomlar:
-  1. **«Koptok qaysi stakanda?»** — stakanlar aralashadi, bola koptokni kuzatadi (12 stakanli «boss», ikki o'yin birga).
-  2. **«Ko'zingni uzma!»** — ko'p sharchalar ichida bitta belgilangan sharchani kuzatish.
-- Hamma narsa kodda chiziladi, begona kanal nomi/belgisi ishlatilmaydi.
+## «Topqir bolajon» — diqqat o'yinlari, Shorts — 4.0 da dasturga qo'shildi
+- Foydalanuvchi 3 ta namuna video yubordi (2026-12-09). 2026-12-10 qaror: **ikkala uslub birga** bitta bo'limda.
+  1. **«Koptok qaysi stakanda?»** — `_QbStakanBosqich`: turlar `oddiy` (3–5 stakan, qiyinlikka qarab),
+     `ikki` (yuqori/pastki ikki o'yin birga, 2 koptok), `boss` (12 stakan 3x4, juft almashish, qator surilishi,
+     aylana bo'lib aylanish).
+  2. **«Ko'zingni uzma!»** — `_QbSharchaBosqich`: kvadrat yoki doira ichida 12–32 sharcha, belgilangan 1 yoki 2 ta
+     (BOSS). Harakat oldindan hisoblanadi (devorga va bir-biriga urilish).
+- `_QbSahna(raqam, uslub, daraja, bosqichlar, boss, til, bezak)`: kirish, 1–5 bosqich, yakun («Nechtasini topding?»
+  + javoblar). Video raqami = urug' (ranglar, naqshlar, fon, harakatlar), video yasalgach `q_raqam` +1.
+- Tanlovlar oynasi `q_tanlov` (5 qadam: uslub, qiyinlik+bosqichlar+BOSS+raqam, musiqa (`MUSIQALAR` 30 ta), til,
+  bezak), sahifa `topqir`, sozlamalar `q_*`. Bosh sahifada 5-karta (kartalar 200 px ga torroq qilindi).
+- Ovoz: tanlangan kuy + shuvillash (har harakat), tik-tak, 3-2-1, javob jiringlashi — hammasi sintez.
+- Keyingi g'oyalar: diktor ovozi (edge-tts) bilan «Qaysi stakan?» deyish, yangi o'yinlar (masalan, rang/shakl
+  xotirasi), Long format.
