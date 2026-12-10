@@ -39,7 +39,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "3.9"
+VERSIYA = "4.0"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -5498,60 +5498,19 @@ class _TbSahna:
         dum = oq[fz.chiqish][2] * self.tau_dum
         TOLISH = max(14.0, uzunlik - self.T_kirish - dum - 2.2 - 3.2)
         Q = Tch / TOLISH                       # hajm/soniya
-        for _ in range(4):
+        # 3.9: oqim yangi yo'ldan yetib kelguncha ko'l to'la boshlamaydi — shu kechikishlar ham hisobga olinadi
+        self.tv = 0.022
+        for _ in range(8):
             nav, oq, Tch = fz.hisobla(Q, self.tau)
-            if abs(Tch - TOLISH) < 1.0:
+            self._vaqtlar(nav, oq, Tch)
+            jami = self.T_tola - self.T_kirish
+            if abs(jami - TOLISH) < 0.8:
                 break
-            Q *= Tch / TOLISH
-        self.T_tola = self.T_kirish + Tch      # chiqishga yetdi -> tepadan quyilish to'xtaydi
-        self.nav = [(i, self.T_kirish + t, d) for (i, t, d) in nav]
-        self.oq = {i: (self.T_kirish + t, ota, mas) for i, (t, ota, mas) in oq.items()}
-        # 3.8: bir qatordagi tutash bloklar bitta ko'l bo'lib birga ko'tariladi (to'rtburchak-to'rtburchak emas)
-        guruhlar = []
-        for (i, tb, d) in self.nav:
-            g_ = guruhlar[-1] if guruhlar else None
-            if (g_ and fz.h[i] == fz.h[g_[0][0]] and tb <= g_[-1][1] + g_[-1][2] + 0.05
-                    and any(j in fz.qosh[i] for (j, _, _) in g_)):
-                g_.append((i, tb, d))
-            else:
-                guruhlar.append([(i, tb, d)])
-        self.t_cho = {}
-        oynalar, oldin = [], self.T_kirish
-        for g_ in guruhlar:
-            bosh, oxir = g_[0][1], g_[-1][1] + g_[-1][2]
-            for (i, _, _) in g_:
-                self.t_cho[i] = (bosh, oxir - bosh)
-            oynalar.append((oldin, oxir, g_[0][0]))
-            oldin = oxir
-        oynalar.append((oldin, self.T_tola, fz.chiqish))
-        # 3.8: oqim faqat hozir to'layotgan joyga boradigan yo'lda ko'rinadi; yo'l almashsa eski oqim oqib tugaydi
-        # (avval suv hamma tekis yo'laklarga yupqa qatlam bo'lib yoyilib, devor chetlarida osilib qolardi)
-        def yol(i):
-            p_ = []
-            while i >= 0 and i in self.oq and len(p_) < 4000:
-                p_.append(i)
-                i = self.oq[i][1]
-            return p_[::-1]
-        self.faol = {}
-        avval = []
-        for (s_, e_, tg) in oynalar:
-            P = yol(tg)
-            Ps = set(P)
-            k = 0
-            for j in avval:
-                if j not in Ps and self.faol[j][-1][1] is None:
-                    self.faol[j][-1][1] = s_ + k * self.tau
-                    k += 1
-            k = 0
-            for j in P:
-                if j in self.faol and self.faol[j][-1][1] is None:
-                    continue
-                self.faol.setdefault(j, []).append([max(s_ + k * self.tau, self.oq[j][0]), None])
-                k += 1
-            avval = P
-        for j, iv in self.faol.items():
-            if iv[-1][1] is None:
-                iv[-1][1] = self.T_tola + self.oq[j][2] * self.tau_dum
+            kech = max(0.0, jami - Tch)
+            if kech > 0.3 * TOLISH and self.tv > 0.008:   # qisqa videoda oqim tezroq yuguradi
+                self.tv = max(0.008, self.tv * 0.3 * TOLISH / kech)
+                kech = 0.3 * TOLISH
+            Q *= Tch / max(4.0, TOLISH - kech)
         self.T_bosh = self.T_tola + self.oq[fz.chiqish][2] * self.tau_dum + 2.2
         self.T_oxir = self.T_bosh + 3.2
         # har oqim bloki uchun tushish x nuqtasi: yondan kelsa shu devorga yopishib tushadi
@@ -5568,6 +5527,72 @@ class _TbSahna:
             else:
                 self.sx[i] = min(r[2] - en2, max(r[0] + en2, self.sx.get(ota, (r[0] + r[2]) / 2)))
         self.quyilgan = sum(fz.yuza[i] for (i, _, _) in nav)
+    def _vaqtlar(self, nav, oq, Tch):
+        """Fizika natijasidan kadr vaqtlari: ko'llar qachon to'ladi (t_cho), oqim qaysi blokda qachon ko'rinadi (faol).
+        3.9: ko'l faqat oqim unga haqiqatan yetib kelgandan keyin to'la boshlaydi (avval ba'zan suv oqib
+        kelmasdan oldin chuqur to'lib qolardi)."""
+        fz = self.fz
+        T0 = self.T_kirish
+        self.oq = {i: (T0 + t, ota, mas) for i, (t, ota, mas) in oq.items()}
+        # bir qatordagi tutash bloklar bitta ko'l bo'lib birga ko'tariladi
+        guruhlar = []
+        for (i, tb, d) in nav:
+            g_ = guruhlar[-1] if guruhlar else None
+            if (g_ and fz.h[i] == fz.h[g_[0][0]] and tb <= g_[-1][1] + g_[-1][2] + 0.05
+                    and any(j in fz.qosh[i] for (j, _, _) in g_)):
+                g_.append((i, tb, d))
+            else:
+                guruhlar.append([(i, tb, d)])
+
+        def yol(i):
+            p_ = []
+            while i >= 0 and i in self.oq and len(p_) < 4000:
+                p_.append(i)
+                i = self.oq[i][1]
+            return p_[::-1]
+        oynalar, oldin = [], 0.0
+        for g_ in guruhlar:
+            oynalar.append((oldin, g_[0][1], g_[-1][1] + g_[-1][2], g_))
+            oldin = g_[-1][1] + g_[-1][2]
+        oynalar.append((oldin, Tch, Tch, None))
+        self.t_cho, self.faol = {}, {}
+        tola = set()
+        avval, sh = [], 0.0
+        tv = self.tv                                 # oqim bir blokdan shuncha soniyada o'tadi
+        for (s0, b0, e0, g_) in oynalar:
+            s_ = T0 + s0 + sh
+            tg = g_[0][0] if g_ else fz.chiqish
+            P = yol(tg)
+            Ps = set(P)
+            k = 0
+            for j in avval:                              # eski yo'l: suv kelishi to'xtaydi, dumi oqib ketadi
+                if j not in Ps and self.faol[j][-1][1] is None:
+                    self.faol[j][-1][1] = s_ + k * tv
+                    k += 1
+            k, yetadi = 0, s_
+            for j in P:                                  # yangi yo'l: oqim boshidan oxirigacha yuradi
+                if j in self.faol and self.faol[j][-1][1] is None:
+                    continue
+                self.faol.setdefault(j, []).append([s_ + k * tv, None])
+                yetadi = s_ + k * tv
+                if j not in tola:
+                    k += 1
+            yetadi += tv
+            bosh = max(T0 + b0 + sh, yetadi)
+            sh += bosh - (T0 + b0 + sh)
+            if g_ is None:
+                self.T_tola = bosh                       # chiqishga yetdi -> tepadan quyilish to'xtaydi
+                break
+            oxir = T0 + e0 + sh
+            for (i, _, _) in g_:
+                self.t_cho[i] = (bosh, oxir - bosh)
+                tola.add(i)
+            avval = P
+        for j, iv in self.faol.items():
+            if iv[-1][1] is None:
+                iv[-1][1] = self.T_tola + self.oq[j][2] * self.tau_dum
+        self.nav = [(i, self.t_cho[i][0], self.t_cho[i][1]) for (i, _, _) in nav]
+
     def blok_rect(self, b):
         def o(i, o0):
             return o0 + (i // 2) * self.c + (0 if i % 2 == 0 else self.w), (self.w if i % 2 == 0 else self.c - self.w)
@@ -6082,7 +6107,7 @@ def tinch_video_yarat(chiqish, raqam=1, uzunlik=50, kuy=0, til="uz", bezak=None,
     return natija
 
 # =================================================================== TOPQIR BOLAJON
-# 3.9: diqqat o'yinlari (Shorts). Ikki uslub, bir videoda bir nechta bosqich:
+# 4.0: diqqat o'yinlari (Shorts). Ikki uslub, bir videoda bir nechta bosqich:
 #   «Koptok qaysi stakanda?» — stakanlar aralashadi (oddiy, «ikki o'yin birga», 12 stakanli BOSS);
 #   «Ko'zingni uzma!»       — ko'p sharchalar ichida belgilangan sharcha(lar)ni kuzatish.
 # Har bir video o'z raqamidan (urug') yasaladi: ranglar, naqshlar, harakatlar, bosqichlar tartibi har safar boshqa.

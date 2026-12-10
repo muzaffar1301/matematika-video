@@ -111,8 +111,10 @@
   Jadval-sintez (`_tk_nota`) + zal aks-sadosi (`_tk_aks`), kesh fayllari `tinch_NN_v2.wav`. Begona musiqa yo'q.
 - 3.8 suv: oqim faqat hozir to'layotgan joyga boradigan yo'lda (`self.faol` oraliqlari), tushgan oqim ko'lga uzilmay
   yetadi, bir qatordagi tutash bloklar birga to'ladi (`_simulyatsiya` dagi guruhlar).
+- 3.9 suv: ko'l oqim unga yetib kelgandan keyingina to'ladi (`_TbSahna._vaqtlar`: yo'l almashganda kechikish
+  qo'shiladi, `self.tv` — oqimning blokdan o'tish vaqti, qisqa videoda tezlashadi).
 
-## «Topqir bolajon» — diqqat o'yinlari, Shorts — 3.9 da dasturga qo'shildi
+## «Topqir bolajon» — diqqat o'yinlari, Shorts — 4.0 da dasturga qo'shildi
 - Foydalanuvchi 3 ta namuna video yubordi (2026-12-09). 2026-12-10 qaror: **ikkala uslub birga** bitta bo'limda.
   1. **«Koptok qaysi stakanda?»** — `_QbStakanBosqich`: turlar `oddiy` (3–5 stakan, qiyinlikka qarab),
      `ikki` (yuqori/pastki ikki o'yin birga, 2 koptok), `boss` (12 stakan 3x4, juft almashish, qator surilishi,
