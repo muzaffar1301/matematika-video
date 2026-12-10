@@ -105,6 +105,10 @@
   5. **Bezak**: kodda chizilgan «Obuna bo'ling» / «Layk» animatsiyalari, kanal rasmi (logo) va nomi.
 - Eslatma: 50 ta rasmni tez chizish uchun labirint tanlashda fizika ishlatilmasin (chiqish faqat video yasashda).
   Video yasash bulutda ~200 s (50 s video) — foydalanuvchi kompyuterida sekinroq bo'lishi mumkin.
+- 3.8: foydalanuvchi «kuylar bir-biriga o'xshash» dedi — 15 kuy butunlay qayta yaratildi (`TINCH_KUYLAR` endi
+  (nomi, tavsif, uslub); har uslub alohida funksiya `_tk_kuy_<uslub>`: musiqa qutisi, pianino, yomg'ir, dengiz,
+  qo'ng'iroqlar, kosmos, o'rmon qushlari, fleyta, arfa/gitara (Karplus-Strong), kosa, torlar, beshik, qor, kalimba).
+  Jadval-sintez (`_tk_nota`) + zal aks-sadosi (`_tk_aks`), kesh fayllari `tinch_NN_v2.wav`. Begona musiqa yo'q.
 
 ## «Topqir bolajon» (g'oya, keyin)
 - Foydalanuvchi 3 ta namuna video yubordi. 2 uslub, taklif qilingan nomlar:

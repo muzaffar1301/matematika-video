@@ -153,6 +153,10 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   `tinch_kuy(n)`. GUI: home card 4, custom 5-step wizard page `t_tanlov` (maze grid, length 30-70 s, music, language,
   subscribe/like/logo), page `tinch`, settings `t_*` incl. `t_ishlatilgan` (used mazes; next unused is auto-selected).
   Home cards renamed "Raqamli bolajon", "Bayroqli bolajon" (output folder names too).
+- 3.8: the 15 calm tracks were rebuilt (user: "they all sound alike"). `TINCH_KUYLAR` = (name, desc, style); each style
+  is its own composer `_tk_kuy_<style>` (music box, piano, rain, sea, wind chimes, space pad, forest birds, flute,
+  harp, guitar, singing bowl, strings, 6/8 lullaby, snow glockenspiel, kalimba). Wavetable synth `_tk_nota`,
+  Karplus-Strong `_tk_tor`, loop-aware reverb `_tk_aks`; still pure Python (~4-8 s per track), cache `tinch_NN_v2.wav`.
 - 2026-12-09 (before 3.7): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
   "Bayroqli bolajon" (GUI labels only), remove Ritmjon entirely, new sections "Tinchlan bolajon" and later
   "Topqir bolajon". Tinchlan bolajon = calming water-maze Shorts; approved draft in
