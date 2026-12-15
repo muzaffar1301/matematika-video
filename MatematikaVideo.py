@@ -39,7 +39,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.0"
+VERSIYA = "4.1"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.

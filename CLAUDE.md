@@ -27,7 +27,7 @@
   5 daraja, oxirida BOSS, qahramonlar PIL bilan kodda chiziladi; o'simlik-askar yoki begona o'yinga o'xshash narsa qo'shilmaydi),
   4 "Tinchlan bolajon" (3.7, suv labirint Shorts: `tinch_video_yarat`, `TINCH_KUYLAR`, sahifalar `tinch` / `t_tanlov`;
   3.5 dagi Ritmjon olib tashlangan), 5 "Topqir bolajon" (4.0, diqqat o'yinlari Shorts: `topqir_video_yarat`,
-  `_QbSahna`, sahifalar `topqir` / `q_tanlov`). 3.7 dan bosh sahifada 1-2 bo'lim nomi «Raqamli bolajon», «Bayroqli bolajon». Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
+  `_QbSahna`, sahifalar `topqir` / `q_tanlov`; 4.1 dan «Farqni top» uslubi: `_QbFarqBosqich`, `_fq_juftlik`). 3.7 dan bosh sahifada 1-2 bo'lim nomi «Raqamli bolajon», «Bayroqli bolajon». Bayroqlar: 195 ta (BMT 193 + Vatikan + Falastin). 62 tasi PIL bilan kodda chiziladi, 133 tasi `bayroqlar/*.png`
   (jamoat mulki) — dastur `bayroqlar_yukla()` bilan bir marta yuklaydi (`BAYROQLAR_YUKLANADI`).
 - Raqamjon va Bayroqjonga kirishda tanlovlar oynasi (`tanlov_qur()`, sahifalar `tanlov` va `b_tanlov`, 5 qadam: format, til, diktor, musiqa, fon).
   Diktor: `DIKTORLAR`, `tts_fayllar` (edge-tts, `raqamjon_kesh/kutubxona` ga pip bilan o'rnatiladi, internet kerak).
@@ -169,6 +169,11 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   `_QbSahna` builds intro + 1-5 levels + outro from the video number (seed) so every video differs; `q_raqam`
   auto-increments. `topqir_video_yarat`, `topqir_muqova`, `topqir_youtube`; wizard page `q_tanlov`, page `topqir`,
   settings `q_*`. Cup/ball sprites drawn with PIL (`_qb_stakan`, `_qb_shar`), music reuses `MUSIQALAR`.
+- 4.1: Topqir bolajon gets a 4th style «Farqni top» (spot the difference; user request 2026-12-14, approved sample).
+  `_QbFarqBosqich` (two stacked 1000x640 pictures, 4/5/6 differences, 15 s timer, circles revealed one by one).
+  Pictures are composed in code: 6 themes `FQ_MAVZULAR` (`_fq_m_bog` ... `_fq_m_qish`), object catalogue `_FQ_TUR`
+  (draw fn, bbox, mutable colours/details/direction), `_fq_juftlik` picks differences by rendering each candidate
+  mutation and checking pixel diff (visible, not overlapping). «Aralash» still = cups + balls only.
 - 2026-12-09 (before 3.7): user decided new section names — Raqamjon section -> "Raqamli bolajon", Bayroqjon ->
   "Bayroqli bolajon" (GUI labels only), remove Ritmjon entirely, new sections "Tinchlan bolajon" and later
   "Topqir bolajon". Tinchlan bolajon = calming water-maze Shorts; approved draft in
