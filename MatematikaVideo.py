@@ -32,6 +32,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import traceback
 import urllib.error
 import urllib.request
 import wave
@@ -39,7 +40,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.1"
+VERSIYA = "4.2"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -47,6 +48,35 @@ VERSIYA = "4.1"
 # va K koeffitsiyent bilan haqiqiy o'lchamga kattalashtiriladi.
 
 FPS = 60
+TOXTAT = threading.Event()   # "To'xtatish" tugmasi bosilganda o'rnatiladi
+OXIRGI_KADR = [0.0]          # oxirgi kadr yozilgan vaqt (to'xtatish tugmasini ko'rsatish uchun)
+XATO_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xatolar.log")
+
+
+class Toxtatildi(Exception):
+    def __init__(self):
+        super().__init__("Video yaratish to'xtatildi.")
+
+
+def xato_yoz(sarlavha=""):
+    """Oxirgi xatoni to'liq tafsiloti bilan xatolar.log fayliga yozadi."""
+    try:
+        import datetime
+        with open(XATO_LOG, "a", encoding="utf-8") as f:
+            f.write(f"\n===== {datetime.datetime.now():%Y-%m-%d %H:%M:%S}  v{VERSIYA}  {sarlavha}\n")
+            f.write(traceback.format_exc())
+    except Exception:  # noqa
+        pass
+
+
+def _kadr_yoz(p, b):
+    """Bitta kadrni ffmpeg'ga yuboradi; «To'xtatish» bosilgan bo'lsa to'xtaydi."""
+    if TOXTAT.is_set():
+        TOXTAT.clear()
+        raise Toxtatildi()
+    import time as _t
+    OXIRGI_KADR[0] = _t.time()
+    p.stdin.write(b)
 KIRISH = 0.6           # misol paydo bo'lish animatsiyasi (soniya)
 JAVOB_KORSATISH = 3.5  # to'g'ri javob + tushuntirish ko'rsatiladigan vaqt
 CHIQISH = 0.4          # misol ketish animatsiyasi
@@ -263,7 +293,10 @@ def misolni_tahlil(qator):
         return None
     if not re.fullmatch(r"\d+([+\-*/]\d+)+", q):
         raise ValueError(f"Tushunarsiz misol: «{qator.strip()}»")
-    javob = eval(q, {"__builtins__": {}}, {})  # faqat raqam va + - * / — xavfsiz
+    try:
+        javob = eval(q, {"__builtins__": {}}, {})  # faqat raqam va + - * / — xavfsiz
+    except ZeroDivisionError:
+        raise ValueError(f"Nolga bo'lib bo'lmaydi: «{qator.strip()}»")
     if isinstance(javob, float):
         if not javob.is_integer():
             raise ValueError(f"Javob butun son emas: «{qator.strip()}»")
@@ -1807,6 +1840,65 @@ def javob_oqish(javob, maqtov, til):
 
 
 def ovoz_yoz(yol, voqealar, jami, musiqa=0.0, musiqa_turi="tinch", nutq=None):
+    """numpy bo'lsa tez yo'l, bo'lmasa oddiy yo'l (natija bir xil)."""
+    try:
+        import numpy as np
+    except ImportError:
+        return _ovoz_yoz_oddiy(yol, voqealar, jami, musiqa, musiqa_turi, nutq)
+    n = int(SAMPLE_RATE * (jami + 1))
+    buf = np.zeros(n, dtype=np.float32)
+    if musiqa > 0:
+        halqa = np.asarray(fon_musiqasi(musiqa_turi), dtype=np.float32)
+        sondir = SAMPLE_RATE * 2.0
+        oxir = int(jami * SAMPLE_RATE)
+        past = np.ones(n, dtype=np.float32)
+        if nutq:
+            otish = int(SAMPLE_RATE * .25)
+            for b_, o_ in nutq:
+                b_, o_ = int(b_ * SAMPLE_RATE), int(o_ * SAMPLE_RATE)
+                i = np.arange(max(0, b_ - otish), min(n, o_ + otish))
+                if not len(i):
+                    continue
+                k = np.where(i < b_, 1 - .6 * (i - b_ + otish) / otish,
+                             np.where(i > o_, .4 + .6 * (i - o_) / otish, .4)).astype(np.float32)
+                past[i] = np.minimum(past[i], k)
+        i = np.arange(n, dtype=np.float64)
+        k = musiqa * past.astype(np.float64)
+        k = np.where(i < sondir, k * i / sondir,
+                     np.where(i > oxir - sondir, k * np.maximum(0.0, (oxir - i) / sondir), k))
+        buf[:] = np.resize(halqa, n) * k
+    for vaqt, signal in voqealar:
+        s0 = int(vaqt * SAMPLE_RATE)
+        if 0 <= s0 < n:
+            sig = np.asarray(signal, dtype=np.float32)[:n - s0]
+            buf[s0:s0 + len(sig)] += sig
+    with wave.open(yol, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SAMPLE_RATE)
+        w.writeframes((np.clip(buf, -1, 1) * 32000).astype("<i2").tobytes())
+
+
+def numpy_ornat_fonda():
+    """numpy yo'q bo'lsa, fonda bir marta o'rnatib qo'yadi (ovoz qismi tezlashadi)."""
+    try:
+        import numpy  # noqa
+        return
+    except ImportError:
+        pass
+    py = sys.executable
+    if os.path.basename(py).lower() == "pythonw.exe" and os.path.isfile(os.path.join(os.path.dirname(py), "python.exe")):
+        py = os.path.join(os.path.dirname(py), "python.exe")
+
+    def ish():
+        try:
+            subprocess.run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "numpy"],
+                           timeout=600, creationflags=0x08000000 if os.name == "nt" else 0,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:  # noqa
+            xato_yoz("numpy o'rnatish")
+    threading.Thread(target=ish, daemon=True).start()
+
+
+def _ovoz_yoz_oddiy(yol, voqealar, jami, musiqa=0.0, musiqa_turi="tinch", nutq=None):
     """nutq — diktor gapirayotgan oraliqlar [(bosh, oxir)]: shu paytda musiqa pasayadi."""
     buf = [0.0] * int(SAMPLE_RATE * (jami + 1))
     if musiqa > 0:
@@ -1840,9 +1932,7 @@ def ovoz_yoz(yol, voqealar, jami, musiqa=0.0, musiqa_turi="tinch", nutq=None):
         for i, v in enumerate(signal):
             if s + i < len(buf):
                 buf[s + i] += v
-    with wave.open(yol, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SAMPLE_RATE)
-        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32000)) for v in buf))
+    wav_yoz(yol, buf)
 
 
 def ffmpeg_topish():
@@ -1916,7 +2006,7 @@ def _bitta_video(misollar, chiqish, shorts, taymer, sarlavha, til, musiqa, rasml
         b = img.tobytes()
         n = 1 if soniya is None else round(soniya * FPS)
         for _ in range(n):
-            p.stdin.write(b)
+            _kadr_yoz(p, b)
         vaqt += n / FPS
 
     kirish_v, kutish = (0.4, 1.1) if shorts else (0.6, 2.4)
@@ -2889,7 +2979,11 @@ def bayroq_qatlam(c, ochiq_t=0.0):
         r = hh - 14
         lx = cx - hw + 14 + r
         d.ellipse([z(lx - r), z(cy - r), z(lx + r), z(cy + r)], fill=hrang + (alfa,))
-        matn(d, lx, cy + 1, "✓" if togri and ochiq_t > .3 else harflar[i], r * 1.05, (255, 255, 255, alfa))
+        if togri and ochiq_t > .3:     # ✓ shriftsiz chiziladi (Windows Arial'da bu belgi yo'q)
+            d.line([(z(lx - r * .42), z(cy + r * .02)), (z(lx - r * .1), z(cy + r * .34)),
+                    (z(lx + r * .45), z(cy - r * .32))], fill=(255, 255, 255, alfa), width=z(r * .2), joint="curve")
+        else:
+            matn(d, lx, cy + 1, harflar[i], r * 1.05, (255, 255, 255, alfa))
         v = BAYROQ[c["vars"][i]]
         nom = v[1] if c["til"] == "uz" else v[2]
         rang_m = (255, 255, 255, 255) if togri and ochiq_t > .4 else (30, 27, 75, alfa)
@@ -3167,7 +3261,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
         b_ = img.convert("RGB").tobytes()
         n = 1 if soniya is None else round(soniya * FPS)
         for _ in range(n):
-            p.stdin.write(b_)
+            _kadr_yoz(p, b_)
         vaqt += n / FPS
 
     def ovoz(sig):
@@ -4234,7 +4328,7 @@ def _himoya_bitta(darajalar, chiqish, shorts, taymer, til, musiqa, progress, bos
         nonlocal vaqt
         b_ = img.tobytes()
         for _ in range(n):
-            p.stdin.write(b_)
+            _kadr_yoz(p, b_)
         vaqt += n / FPS
 
     def ovoz(sig, kech=0.0):
@@ -6084,7 +6178,7 @@ def tinch_video_yarat(chiqish, raqam=1, uzunlik=50, kuy=0, til="uz", bezak=None,
         stdin=subprocess.PIPE, creationflags=flags)
     try:
         for fi in range(n):
-            p.stdin.write(s.kadr(fi / _TB_FPS, fi).tobytes())
+            _kadr_yoz(p, s.kadr(fi / _TB_FPS, fi).tobytes())
             if progress and fi % 30 == 0:
                 progress(fi, n, f"Kadrlar {fi}/{n}")
         p.stdin.close()
@@ -8540,7 +8634,7 @@ def topqir_video_yarat(chiqish, raqam=1, uslub="aralash", daraja="orta", bosqich
         stdin=subprocess.PIPE, creationflags=flags)
     try:
         for fi in range(n):
-            p.stdin.write(s.kadr(fi / _QB_FPS).tobytes())
+            _kadr_yoz(p, s.kadr(fi / _QB_FPS).tobytes())
             if progress and fi % 30 == 0:
                 progress(fi, n, f"Kadrlar {fi}/{n}")
         p.stdin.close()
@@ -8674,11 +8768,64 @@ def sozlama_yoz(s):
         pass
 
 
-def gpt_misollar(buyruq, api_kalit, model="gpt-4o-mini"):
-    tizim = ("Sen bolalar uchun matematika o'qituvchisisan. Foydalanuvchi buyrug'iga ko'ra "
+AI_TIZIM = ("Sen bolalar uchun matematika o'qituvchisisan. Foydalanuvchi buyrug'iga ko'ra "
              "misollar tuz. Faqat JSON qaytar: {\"misollar\": [\"3+4\", \"12-5\", \"6*7\", \"18/3\"]}. "
              "Faqat butun musbat sonlar va + - * / amallari. Javoblar butun va manfiy emas "
              "bo'lsin. Agar boshqacha aytilmasa, misollarni osondan qiyinga tartibla.")
+AI_PROVAYDER = {
+    "openai": dict(nom="OpenAI (GPT)", model="gpt-4o-mini", kalit_boshi="sk-",
+                   sayt="https://platform.openai.com/api-keys"),
+    "gemini": dict(nom="Google Gemini (bepul)", model="gemini-2.5-flash", kalit_boshi="AIza",
+                   sayt="https://aistudio.google.com/apikey"),
+}
+
+
+def _misollar_json(matn_):
+    matn_ = matn_.strip()
+    if matn_.startswith("```"):
+        matn_ = matn_.strip("`")
+        matn_ = matn_[matn_.find("{"):]
+    return [str(m) for m in json.loads(matn_[matn_.find("{"):matn_.rfind("}") + 1]).get("misollar", [])]
+
+
+def gemini_misollar(buyruq, api_kalit, model="gemini-2.5-flash"):
+    so_rov = json.dumps({
+        "systemInstruction": {"parts": [{"text": AI_TIZIM}]},
+        "contents": [{"role": "user", "parts": [{"text": buyruq}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }).encode()
+    req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=so_rov,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_kalit})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            javob = json.load(r)
+    except urllib.error.HTTPError as e:
+        xabar = e.read().decode(errors="ignore")
+        if e.code in (400, 401, 403) and "API key" in xabar:
+            raise RuntimeError("Gemini API kalit noto'g'ri yoki faol emas.")
+        if e.code == 429:
+            raise RuntimeError("Gemini bepul cheklovi tugadi. Biroz kutib (yoki ertaga) qayta urinib ko'ring.")
+        if e.code == 404:
+            raise RuntimeError(f"«{model}» modeli topilmadi. Model nomini tekshiring (masalan: gemini-2.5-flash).")
+        raise RuntimeError(f"Gemini xatosi {e.code}: {xabar[:300]}")
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Internetga ulanib bo'lmadi: {e.reason}")
+    try:
+        matn_ = "".join(q.get("text", "") for q in javob["candidates"][0]["content"]["parts"])
+    except (KeyError, IndexError):
+        raise RuntimeError("Gemini javob bermadi (so'rov bloklangan bo'lishi mumkin). Buyruqni o'zgartirib ko'ring.")
+    return _misollar_json(matn_)
+
+
+def ai_misollar(provayder, buyruq, api_kalit, model):
+    if provayder == "gemini":
+        return gemini_misollar(buyruq, api_kalit, model or AI_PROVAYDER["gemini"]["model"])
+    return gpt_misollar(buyruq, api_kalit, model or AI_PROVAYDER["openai"]["model"])
+
+
+def gpt_misollar(buyruq, api_kalit, model="gpt-4o-mini"):
+    tizim = AI_TIZIM
     so_rov = json.dumps({
         "model": model,
         "response_format": {"type": "json_object"},
@@ -8698,8 +8845,7 @@ def gpt_misollar(buyruq, api_kalit, model="gpt-4o-mini"):
         raise RuntimeError(f"OpenAI xatosi {e.code}: {xabar[:300]}")
     except urllib.error.URLError as e:
         raise RuntimeError(f"Internetga ulanib bo'lmadi: {e.reason}")
-    matn = javob["choices"][0]["message"]["content"]
-    return [str(m) for m in json.loads(matn).get("misollar", [])]
+    return _misollar_json(javob["choices"][0]["message"]["content"])
 
 
 # =================================================================== YANGILANISH
@@ -8742,6 +8888,25 @@ def yangilanish_ornat():
     with open(vaqtinchalik, "wb") as f:
         f.write(kod)
     os.replace(vaqtinchalik, joriy)
+    # Yangi versiya haqiqatan ochilishini sinab ko'ramiz; ochilmasa — eskisini qaytaramiz
+    py = sys.executable
+    if os.path.basename(py).lower() == "pythonw.exe" and os.path.isfile(os.path.join(os.path.dirname(py), "python.exe")):
+        py = os.path.join(os.path.dirname(py), "python.exe")
+    try:
+        r = subprocess.run([py, joriy, "--sinov"], timeout=120, capture_output=True, text=True,
+                           creationflags=0x08000000 if os.name == "nt" else 0)
+        ok, xabar = r.returncode == 0, (r.stderr or r.stdout)[-800:]
+    except subprocess.TimeoutExpired:
+        ok, xabar = False, "sinov vaqti tugadi"
+    if not ok:
+        shutil.copy2(zaxira, joriy)
+        try:
+            with open(XATO_LOG, "a", encoding="utf-8") as f:
+                f.write(f"\n===== yangilanish sinovdan o'tmadi\n{xabar}\n")
+        except OSError:
+            pass
+        raise RuntimeError("Yangi versiya kompyuteringizda ishga tushmadi, shuning uchun o'rnatilmadi.\n"
+                           "Eski versiya o'z joyida. Xato tafsiloti: xatolar.log")
     return zaxira
 
 
@@ -8847,12 +9012,14 @@ def ish_stoli_yorligi():
 
 
 # =================================================================== OYNA
-def oyna():
+def oyna(sinov=False):
     import tkinter as tk
     from tkinter import ttk, messagebox, filedialog
 
     s = sozlama_oqi()
     root = tk.Tk()
+    if sinov:
+        root.withdraw()
     root.title(f"{DASTUR_NOMI} {VERSIYA} — bolalar uchun bilim videolari")
     balandlik = min(940, root.winfo_screenheight() - 80)
     root.geometry(f"{min(1080, root.winfo_screenwidth() - 40)}x{balandlik}")
@@ -8992,6 +9159,7 @@ def oyna():
             try:
                 keyin(yangilash_natija, yangilanish_tekshir(), None, jim)
             except Exception as e:  # noqa
+                xato_yoz()
                 keyin(yangilash_natija, None, str(e), jim)
         threading.Thread(target=ish, daemon=True).start()
 
@@ -9016,6 +9184,7 @@ def oyna():
                     yangilanish_ornat()
                     keyin(ornatildi, None)
                 except Exception as e:  # noqa
+                    xato_yoz()
                     keyin(ornatildi, str(e))
             threading.Thread(target=ish, daemon=True).start()
 
@@ -9031,7 +9200,32 @@ def oyna():
                          cwd=os.path.dirname(os.path.abspath(__file__)))
         root.destroy()
     yang_tugma.config(command=yangilash_tekshir)
-    root.after(2500, lambda: yangilash_tekshir(jim=True))   # ochilganda jimgina tekshiradi
+    if not sinov:
+        root.after(2500, lambda: yangilash_tekshir(jim=True))   # ochilganda jimgina tekshiradi
+        numpy_ornat_fonda()
+
+    def _tk_xato(*_a):
+        xato_yoz("oyna")
+        messagebox.showerror("Xato", "Kutilmagan xato yuz berdi. Tafsiloti dastur papkasidagi xatolar.log faylida.")
+    root.report_callback_exception = _tk_xato
+
+    # Video yaratilayotganda sarlavhada «To'xtatish» tugmasi chiqadi (hamma bo'limlar uchun)
+    toxtat_tugma = ttk.Button(yang_tugma.master, text="⏹  Videoni to'xtatish", style="Sarlavha.TButton",
+                              command=lambda: (TOXTAT.set(), toxtat_tugma.config(text="To'xtatilmoqda...")))
+    toxtat_korinadi = [False]
+
+    def toxtat_kuzat():
+        import time as _t
+        faol = _t.time() - OXIRGI_KADR[0] < 2.0
+        if faol and not toxtat_korinadi[0]:
+            toxtat_tugma.config(text="⏹  Videoni to'xtatish")
+            toxtat_tugma.pack(side="right", padx=(0, 12), before=yang_tugma)
+        elif not faol and toxtat_korinadi[0]:
+            toxtat_tugma.pack_forget()
+            TOXTAT.clear()
+        toxtat_korinadi[0] = faol
+        root.after(400, toxtat_kuzat)
+    root.after(400, toxtat_kuzat)
 
     # ================================================================ YORDAMCHI: KARTA
     def doira_raqam(ota, raqam, rang, fon=OQ_R):
@@ -9243,31 +9437,52 @@ def oyna():
     tana_r.rowconfigure(1, weight=1)
 
     # --- 1. GPT
-    k1, gpt = karta_(tana_r, 1, "GPT yordamchi", BINAFSHA, "ixtiyoriy")
+    k1, gpt = karta_(tana_r, 1, "Sun'iy intellekt", BINAFSHA, "ixtiyoriy")
     k1.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=(0, 14))
-    ttk.Label(gpt, text="Buyruq", style="Yorliq.TLabel", width=12).grid(row=0, column=0, sticky="w")
+    ttk.Label(gpt, text="Xizmat", style="Yorliq.TLabel", width=12).grid(row=0, column=0, sticky="w")
+    provayder = tk.StringVar(value=s.get("provayder", "gemini"))
+    pq = ttk.Frame(gpt)
+    pq.grid(row=0, column=1, columnspan=2, sticky="w", pady=4)
+    ai_kalitlar = {"openai": s.get("api_kalit", ""), "gemini": s.get("gemini_kalit", "")}
+    ai_modellar = {"openai": s.get("model", "gpt-4o-mini"), "gemini": s.get("gemini_model", "gemini-2.5-flash")}
+    joriy_p = [provayder.get()]
+
+    def provayder_ozgardi():
+        eski, yangi = joriy_p[0], provayder.get()
+        ai_kalitlar[eski], ai_modellar[eski] = kalit.get().strip(), model.get().strip()
+        kalit.delete(0, "end"); kalit.insert(0, ai_kalitlar[yangi])
+        model.delete(0, "end"); model.insert(0, ai_modellar[yangi] or AI_PROVAYDER[yangi]["model"])
+        joriy_p[0] = yangi
+        gpt_tugma.config(text="🤖  Gemini misollarni yozsin" if yangi == "gemini" else "🤖  GPT misollarni yozsin")
+    for kod, nom_ in (("gemini", "✨ Gemini (bepul)"), ("openai", "🤖 OpenAI GPT")):
+        ttk.Radiobutton(pq, text=nom_, value=kod, variable=provayder, style="Chip.Toolbutton",
+                        command=provayder_ozgardi).pack(side="left", padx=(0, 8))
+    ttk.Label(gpt, text="Buyruq", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
     buyruq = ttk.Entry(gpt)
     buyruq.insert(0, s.get("buyruq", "1-sinf uchun 15 ta qo'shish va ayirish misoli, 20 gacha"))
-    buyruq.grid(row=0, column=1, columnspan=2, sticky="ew", pady=4)
-    ttk.Label(gpt, text="API kalit", style="Yorliq.TLabel").grid(row=1, column=0, sticky="w")
+    buyruq.grid(row=1, column=1, columnspan=2, sticky="ew", pady=4)
+    ttk.Label(gpt, text="API kalit", style="Yorliq.TLabel").grid(row=2, column=0, sticky="w")
     kalit = ttk.Entry(gpt, show="•")
-    kalit.insert(0, s.get("api_kalit", ""))
-    kalit.grid(row=1, column=1, sticky="ew", pady=4)
+    kalit.insert(0, ai_kalitlar[provayder.get()])
+    kalit.grid(row=2, column=1, sticky="ew", pady=4)
 
     def kalit_qoy():
         try:
             k_ = root.clipboard_get().strip()
         except tk.TclError:
-            messagebox.showinfo("API kalit", "Avval kalitni nusxalang (platform.openai.com → API keys)."); return
+            messagebox.showinfo("API kalit", "Avval kalitni nusxalang:\n" + AI_PROVAYDER[provayder.get()]["sayt"])
+            return
         kalit.delete(0, "end"); kalit.insert(0, k_); saqla()
-        messagebox.showinfo("API kalit", "Kalit joylandi va saqlandi ✓" if k_.startswith("sk-")
-                            else "Joylandi, lekin kalit odatda «sk-» bilan boshlanadi — tekshiring.")
-    ttk.Button(gpt, text="📋 Qo'yish", command=kalit_qoy).grid(row=2, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
-    model = ttk.Entry(gpt, width=14)
-    model.insert(0, s.get("model", "gpt-4o-mini"))
-    model.grid(row=1, column=2, sticky="w", padx=(8, 0))
-    gpt_tugma = ttk.Button(gpt, text="🤖  GPT misollarni yozsin", style="Binafsha.TButton")
-    gpt_tugma.grid(row=2, column=1, sticky="w", pady=(8, 0))
+        bosh_ = AI_PROVAYDER[provayder.get()]["kalit_boshi"]
+        messagebox.showinfo("API kalit", "Kalit joylandi va saqlandi ✓" if k_.startswith(bosh_)
+                            else f"Joylandi, lekin bu kalit odatda «{bosh_}» bilan boshlanadi — tekshiring.")
+    ttk.Button(gpt, text="📋 Qo'yish", command=kalit_qoy).grid(row=3, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
+    model = ttk.Entry(gpt, width=16)
+    model.insert(0, ai_modellar[provayder.get()])
+    model.grid(row=2, column=2, sticky="w", padx=(8, 0))
+    gpt_tugma = ttk.Button(gpt, text="🤖  Gemini misollarni yozsin" if provayder.get() == "gemini"
+                           else "🤖  GPT misollarni yozsin", style="Binafsha.TButton")
+    gpt_tugma.grid(row=3, column=1, sticky="w", pady=(8, 0))
     gpt.columnconfigure(1, weight=1)
 
     # --- 2. Misollar
@@ -9546,6 +9761,7 @@ def oyna():
                     yol_ = tayyorla(xabar_)
                     keyin(ijro_tayyor, r_, yol_, nom_, None)
                 except Exception as e:  # noqa
+                    xato_yoz()
                     keyin(ijro_tayyor, r_, None, nom_, str(e))
             threading.Thread(target=ish, daemon=True).start()
 
@@ -9827,6 +10043,8 @@ def oyna():
                                             tanlangan=list(b_tanlangan) if b_tanlash.get() == "ozim" else None)
                 keyin(b_tayyor, papkalarga_joyla(natija, "Bayroqli bolajon"), None)
             except Exception as e:  # noqa
+                if not isinstance(e, Toxtatildi):
+                    xato_yoz()
                 vaqtincha_tozala(yol)
                 keyin(b_tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
@@ -10147,6 +10365,8 @@ def oyna():
                                             rasm_yoli.get(), mus, h_fmt.get(), h_qiyin.get(), ser_)
                 keyin(h_tayyor, papkalarga_joyla(natija, "Raqamlar jangi", f"#{ser_}"), None)
             except Exception as e:  # noqa
+                if not isinstance(e, Toxtatildi):
+                    xato_yoz()
                 vaqtincha_tozala(yol)
                 keyin(h_tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
@@ -10244,6 +10464,8 @@ def oyna():
                     kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), max(.05, t_kuch.get() / 100))
                 keyin(t_tayyor, papkalarga_joyla(natija, "Tinchlan bolajon", f"#{raqam_}"), None, raqam_)
             except Exception as e:  # noqa
+                if not isinstance(e, Toxtatildi):
+                    xato_yoz()
                 vaqtincha_tozala(yol)
                 keyin(t_tayyor, None, str(e), raqam_)
         threading.Thread(target=ish, daemon=True).start()
@@ -10399,6 +10621,7 @@ def oyna():
                 yol_ = tinch_kuy_namuna_yoli(n_)
                 keyin(t_ijro, r_, yol_, n_, None)
             except Exception as e:  # noqa
+                xato_yoz()
                 keyin(t_ijro, r_, None, n_, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
@@ -10608,6 +10831,8 @@ def oyna():
                     kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), max(0.0, q_kuch.get() / 100))
                 keyin(q_tayyor, papkalarga_joyla(natija, "Topqir bolajon", f"#{raqam_}"), None, raqam_)
             except Exception as e:  # noqa
+                if not isinstance(e, Toxtatildi):
+                    xato_yoz()
                 vaqtincha_tozala(yol)
                 keyin(q_tayyor, None, str(e), raqam_)
         threading.Thread(target=ish, daemon=True).start()
@@ -10798,6 +11023,7 @@ def oyna():
             try:
                 keyin(q_ijro_bosh, r_, musiqa_namuna_yoli(n_), n_, None)
             except Exception as e:  # noqa
+                xato_yoz()
                 keyin(q_ijro_bosh, r_, None, n_, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
@@ -10954,7 +11180,11 @@ def oyna():
 
     def saqla():
         sozlama_yoz({"yorliq_belgi": s.get("yorliq_belgi"),
-                     "buyruq": buyruq.get(), "api_kalit": kalit.get(), "model": model.get(),
+                     "buyruq": buyruq.get(), "provayder": provayder.get(),
+                     "api_kalit": kalit.get().strip() if provayder.get() == "openai" else ai_kalitlar["openai"],
+                     "gemini_kalit": kalit.get().strip() if provayder.get() == "gemini" else ai_kalitlar["gemini"],
+                     "model": model.get().strip() if provayder.get() == "openai" else ai_modellar["openai"],
+                     "gemini_model": model.get().strip() if provayder.get() == "gemini" else ai_modellar["gemini"],
                      "misollar": matn.get("1.0", "end").strip(), "sarlavha": sarlavha.get(),
                      "vaqt": vaqt.get(), "til": til.get(),
                      "kanal_nomi": kanal_nomi.get(), "kanal_user": kanal_user.get(),
@@ -10981,17 +11211,22 @@ def oyna():
 
     # GPT
     def gpt_ishla():
+        pv = provayder.get()
         if not kalit.get().strip():
-            messagebox.showinfo("API kalit kerak",
-                                "OpenAI API kalitini kiriting.\n\nKalitni bu yerdan olasiz:\n"
-                                "https://platform.openai.com/api-keys")
+            if pv == "gemini":
+                messagebox.showinfo("Gemini kaliti kerak",
+                                    "Bepul Gemini kaliti:\n1) aistudio.google.com/apikey saytiga Google akkaunt bilan kiring\n"
+                                    "2) «Create API key» ni bosing va kalitni nusxalang\n3) «📋 Qo'yish» tugmasini bosing")
+            else:
+                messagebox.showinfo("API kalit kerak", "OpenAI API kalitini kiriting.\n\nKalitni bu yerdan olasiz:\n"
+                                    "https://platform.openai.com/api-keys")
             return
-        band(True); holat.config(text="🤖 GPT misollarni yozmoqda...")
+        band(True); holat.config(text="🤖 Sun'iy intellekt misollarni yozmoqda...")
         jarayon.config(mode="indeterminate"); jarayon.start(12)
 
         def ish():
             try:
-                royxat = gpt_misollar(buyruq.get(), kalit.get().strip(), model.get().strip())
+                royxat = ai_misollar(pv, buyruq.get(), kalit.get().strip(), model.get().strip())
                 togri = []
                 for m in royxat:
                     try:
@@ -11001,18 +11236,19 @@ def oyna():
                         pass
                 keyin(gpt_tayyor, togri, None)
             except Exception as e:  # noqa
+                xato_yoz("sun'iy intellekt")
                 keyin(gpt_tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
 
     def gpt_tayyor(royxat, xato):
         jarayon.stop(); jarayon.config(mode="determinate", value=0); band(False)
         if xato:
-            holat.config(text="Xato."); messagebox.showerror("GPT xatosi", xato); return
+            holat.config(text="Xato."); messagebox.showerror("Sun'iy intellekt xatosi", xato); return
         if not royxat:
             holat.config(text="GPT yaroqli misol qaytarmadi."); return
         matn.delete("1.0", "end")
         matn.insert("1.0", "\n".join(royxat))
-        holat.config(text=f"GPT {len(royxat)} ta misol yozdi. Endi «Video yaratish» ni bosing.")
+        holat.config(text=f"Sun'iy intellekt {len(royxat)} ta misol yozdi. Endi «Video yaratish» ni bosing.")
         saqla()
     gpt_tugma.config(command=gpt_ishla)
 
@@ -11047,6 +11283,8 @@ def oyna():
                                    **kanal)
                 keyin(tayyor, papkalarga_joyla(natija, "Raqamli bolajon"), None)
             except Exception as e:  # noqa
+                if not isinstance(e, Toxtatildi):
+                    xato_yoz()
                 vaqtincha_tozala(yol)
                 keyin(tayyor, None, str(e))
         threading.Thread(target=ish, daemon=True).start()
@@ -11130,6 +11368,16 @@ def oyna():
     yarat_tugma.config(command=yaratish)
 
     root.protocol("WM_DELETE_WINDOW", lambda: (saqla(), root.destroy()))
+    if sinov:   # yangilanish sinovi: hamma sahifalar ochiladi, kadrlar chiziladi
+        for nom_ in ("raqamjon", "bayroq", "himoya", "tinch", "topqir", "bosh"):
+            sahifa_och(nom_); root.update()
+        rejim(False)
+        m_, j_ = misolni_tahlil("3+4")
+        kadr(dict(til="uz", raqam=1, jami=1, matn=m_, javob=j_, vars=variantlar(j_), rasm=None,
+                  izoh=tushuntirish(m_, j_, "uz"), maqtov="A'lo!", izohga=False, izohga_matn=""),
+             dict(taymer=5, qolgan=5, ochiq=True, ochiq_t=1, kirish=1, chiqish=0))
+        root.destroy()
+        return
     root.mainloop()
 
 
@@ -11149,5 +11397,11 @@ if __name__ == "__main__":
         fmt = sys.argv[3] if len(sys.argv) > 3 else "long"
         for n in video_yarat(ms, sys.argv[2], progress=lambda i, n, m: print(i, n, m), format=fmt):
             print(n["yol"], f"{n['davom']:.0f} s")
+    elif "--sinov" in sys.argv:
+        oyna(sinov=True)
     else:
-        oyna()
+        try:
+            oyna()
+        except Exception:  # noqa
+            xato_yoz("ishga tushish")
+            raise

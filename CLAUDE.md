@@ -123,7 +123,8 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 ## Release process
 1. Bump `VERSIYA = "X.Y"` in `MatematikaVideo.py`.
 2. Update `versiya.json` (`versiya`, `izoh` in Uzbek, lines start with "• ") and `REJA.md`.
-3. `py_compile` must pass (the updater refuses broken files).
+3. `py_compile` must pass, AND `xvfb-run ... python MatematikaVideo.py --sinov` must exit 0. Since 4.2 the
+   in-app updater runs the new file with `--sinov` after installing it and restores the old file if it fails.
 4. PR -> merge to `main`. GitHub raw cache: 🔄 sees it after ~5 min. Docs-only changes need no version bump.
 
 ## Version history
@@ -181,14 +182,18 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   Integration spec (5-step wizard: 50 numbered mazes, 30-70 s length, 15 synthesized calm tracks, uz/en,
   subscribe/like/logo decorations) is in REJA.md.
 
+- 4.2: free Google Gemini option in the AI card (`ai_misollar`, default provider); updater self-test (`--sinov`)
+  with automatic rollback; global "⏹ Videoni to'xtatish" header button (all renders go through `_kadr_yoz`,
+  which raises `Toxtatildi` when `TOXTAT` is set); `xatolar.log` (`xato_yoz`); numpy audio mixing; Bayroqjon ✓
+  drawn as lines (Arial on Windows lacks U+2713); `9:0` gives a friendly ValueError.
+
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
   Nepal (non-rectangular) shows a frame around its transparent area.
-- OpenAI API key is stored in plaintext in `~/.matematika_video.json`.
+- OpenAI/Gemini API keys are stored in plaintext in `~/.matematika_video.json`.
 - Updater downloads and runs code from GitHub without a signature/hash check (only `compile()` + sanity strings).
-- `misolni_tahlil` uses `eval`; division by zero (e.g. `9:0`) raises `ZeroDivisionError`, not the
-  `ValueError` the callers expect.
-- Audio synthesis is pure Python (slow for long videos / 30 tracks; cached in `raqamjon_kesh/musiqa`).
+- Music track synthesis is still pure Python (cached in `raqamjon_kesh/musiqa`); `ovoz_yoz` mixing uses numpy
+  when available (since 4.2; app pip-installs numpy in the background, pure-Python fallback must keep working).
 - Narrator voices were not tested end-to-end against the Microsoft service from the cloud (needs internet on the PC).
 
 ## Next steps (see REJA.md)

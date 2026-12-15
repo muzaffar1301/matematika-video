@@ -1,3 +1,6 @@
 misollar_bazasi.txt
 dist/
 raqamjon_kesh/
+__pycache__/
+xatolar.log
+MatematikaVideo_eski_*.py
