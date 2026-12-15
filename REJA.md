@@ -126,5 +126,10 @@
 - Tanlovlar oynasi `q_tanlov` (5 qadam: uslub, qiyinlik+bosqichlar+BOSS+raqam, musiqa (`MUSIQALAR` 30 ta), til,
   bezak), sahifa `topqir`, sozlamalar `q_*`. Bosh sahifada 5-karta (kartalar 200 px ga torroq qilindi).
 - Ovoz: tanlangan kuy + shuvillash (har harakat), tik-tak, 3-2-1, javob jiringlashi — hammasi sintez.
+- 4.1 (2026-12-15): **«Farqni top»** uslubi (`uslub="farq"`, `_QbFarqBosqich`). Tepada/pastda ikki rasm
+  (1000x640), oson 4 / o'rta-qiyin 5 / BOSS 6 farq, 15 soniya (`_FQ_VAQT`), keyin farqlar doira bilan birma-bir.
+  Rasmlar kodda yig'iladi: 6 mavzu (`FQ_MAVZULAR`, `_fq_m_*`), ~37 xil ob'ekt (`_FQ_TUR`: chizish, quti, rang,
+  detal, yo'nalish). Farqlar `_fq_juftlik` da tanlanadi: har nomzod o'zgarish alohida chizilib, piksel farqi
+  bilan tekshiriladi (ko'rinadimi, boshqa farq bilan ustma-ust emasmi). Bitta videoda mavzular takrorlanmaydi.
 - Keyingi g'oyalar: diktor ovozi (edge-tts) bilan «Qaysi stakan?» deyish, yangi o'yinlar (masalan, rang/shakl
   xotirasi), Long format.

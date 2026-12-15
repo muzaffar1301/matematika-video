@@ -39,7 +39,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.0"
+VERSIYA = "4.1"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -6117,7 +6117,8 @@ _QB_FPS = FPS
 _QB_SR = SAMPLE_RATE
 QB_USLUBLAR = [("stakan", "Koptok qaysi stakanda?", "Stakanlar aralashadi, koptokni kuzat"),
                ("sharcha", "Ko'zingni uzma!", "Sharchalar ichida belgilanganini kuzat"),
-               ("aralash", "Aralash", "Ikkala o'yin navbatma-navbat")]
+               ("aralash", "Aralash", "Ikkala o'yin navbatma-navbat"),
+               ("farq", "Farqni top", "Ikki rasmdagi farqlarni 15 soniyada top")]
 QB_QIYINLIK = [("oson", "Oson"), ("orta", "O'rta"), ("qiyin", "Qiyin")]
 QB_BEZAK_ASL = {"obuna": True, "layk": True, "kanal": True}
 QB_MATN = {
@@ -6132,7 +6133,9 @@ QB_MATN = {
                topdingmi="Topdingmi?", yuqori="YUQORI", pastki="PASTKI",
                oxir1="NECHTASINI TOPDING?", oxir2="Javobingni izohda yoz!", oxir3="Yana bir bor ko'r",
                obuna="OBUNA BO'LING", obuna_ok="OBUNA BO'LINDI", layk="LAYK BOSING!",
-               muqova1="TOPA OLASANMI?", muqova_s="KOPTOK QAYERDA?", muqova_sh="QAYSI SHARCHA?"),
+               muqova1="TOPA OLASANMI?", muqova_s="KOPTOK QAYERDA?", muqova_sh="QAYSI SHARCHA?",
+               farq_sarl="{n} TA FARQNI TOP!", vaqt_tugadi="VAQT TUGADI!", farq_topding="NECHTASINI TOPDING?",
+               muqova_f="{n} TA FARQ BOR!"),
     "en": dict(nomi="TOPQIR BOLAJON", shior="Test your focus!", bosqich="LEVEL {n}", boss="BOSS LEVEL",
                stakan_sarl="WHICH CUP HAS THE BALL?", sharcha_sarl="KEEP YOUR EYES ON IT!",
                s_oddiy="{n} cups, 1 ball", s_ikki="Track both balls at once",
@@ -6144,7 +6147,9 @@ QB_MATN = {
                topdingmi="Did you get it?", yuqori="TOP", pastki="BOTTOM",
                oxir1="HOW MANY DID YOU GET?", oxir2="Write it in the comments!", oxir3="Watch it again",
                obuna="SUBSCRIBE", obuna_ok="SUBSCRIBED", layk="HIT LIKE!",
-               muqova1="CAN YOU FIND IT?", muqova_s="WHERE IS THE BALL?", muqova_sh="WHICH BALL?"),
+               muqova1="CAN YOU FIND IT?", muqova_s="WHERE IS THE BALL?", muqova_sh="WHICH BALL?",
+               farq_sarl="FIND {n} DIFFERENCES!", vaqt_tugadi="TIME'S UP!", farq_topding="HOW MANY DID YOU FIND?",
+               muqova_f="{n} DIFFERENCES!"),
 }
 # fon mavzulari: (markaz rangi, chet rangi)
 _QB_FONLAR = [((112, 22, 40), (34, 6, 14)), ((18, 92, 92), (4, 28, 32)), ((84, 30, 120), (24, 8, 40)),
@@ -6808,15 +6813,1176 @@ class _QbSharchaBosqich:
         return self.qy1 + 10
 
 
+# ---------------------------------------------------------------- «Farqni top» (4.1)
+# Ikki rasm (tepada va pastda), ular orasida 4–6 ta farq. 15 soniyada topish kerak, keyin farqlar doira bilan
+# birma-bir ko'rsatiladi. Rasmlar har safar kodda yangidan yig'iladi: 6 ta mavzu (bog', dengiz tubi, koinot,
+# shahar, oshxona, qish); ob'ektlar joyi, rangi, detallari va qaysi farq bo'lishi video raqamidan (urug') tanlanadi.
+_FQ_PW, _FQ_PH = 1000, 640                 # bitta rasm o'lchami
+_FQ_K = 2                                  # sifat uchun 2 baravar katta chizib, keyin kichraytiriladi
+_FQ_X0 = (_QB_W - _FQ_PW) // 2
+_FQ_YA, _FQ_YB = 335, 995                  # tepa va pastki rasmlar
+_FQ_VAQT = 15.0                            # topish uchun vaqt (soniya)
+_FQ_CHIZ = (52, 38, 56)                    # kontur rangi
+_FQ_RANGLAR = [(232, 60, 70), (247, 140, 40), (252, 206, 40), (80, 180, 80), (30, 175, 160), (60, 130, 230),
+               (150, 90, 210), (240, 110, 170), (150, 95, 55), (250, 250, 250)]
+_FQ_YASHIL = [(80, 180, 80), (60, 160, 90), (110, 190, 70), (240, 150, 40), (200, 80, 60)]
+FQ_MAVZULAR = ["bog", "dengiz", "koinot", "shahar", "oshxona", "qish"]
+
+
+def _fq_gradient(w, h, yuqori, past):
+    g = Image.new("RGB", (1, 128))
+    g.putdata([_qb_aralash(yuqori, past, i / 127) for i in range(128)])
+    return g.resize((w, h), Image.BILINEAR)
+
+
+def _fq_yulduz(cx, cy, R, r, n=5, a0=-math.pi / 2):
+    return [(cx + (R if i % 2 == 0 else r) * math.cos(a0 + i * math.pi / n),
+             cy + (R if i % 2 == 0 else r) * math.sin(a0 + i * math.pi / n)) for i in range(2 * n)]
+
+
+def _fq_oy_nuqta(cx, cy, R, yon=1):
+    """Yarim oy shakli (ikki doira farqi) nuqtalari."""
+    r, dx = R * .85, R * .55
+    x = (R * R - r * r + dx * dx) / (2 * dx)
+    y = math.sqrt(max(0.0, R * R - x * x))
+    t1, f1 = math.atan2(y, x), math.atan2(y, x - dx)
+    pts = [(R * math.cos(t1 + (2 * math.pi - 2 * t1) * i / 40), R * math.sin(t1 + (2 * math.pi - 2 * t1) * i / 40))
+           for i in range(41)]
+    pts += [(dx + r * math.cos(2 * math.pi - f1 - (2 * math.pi - 2 * f1) * i / 40),
+             r * math.sin(2 * math.pi - f1 - (2 * math.pi - 2 * f1) * i / 40)) for i in range(41)]
+    return [(cx + yon * px, cy - py) for px, py in pts]
+
+
+class _FqQalam:
+    """Mantiqiy koordinatalarda (1000x640) chizadi, rasm esa k marta katta."""
+    def __init__(self, im, k):
+        self.im, self.k = im, k
+        self.d = ImageDraw.Draw(im)
+        self.w = 3
+
+    def _kw(self, fill, kontur):
+        if kontur:
+            return dict(fill=fill, outline=_FQ_CHIZ if kontur is True else kontur, width=max(1, round(self.w * self.k)))
+        return dict(fill=fill)
+
+    def _b(self, cx, cy, rx, ry):
+        k = self.k
+        return [(cx - rx) * k, (cy - ry) * k, (cx + rx) * k, (cy + ry) * k]
+
+    def ell(self, cx, cy, rx, ry, fill, kontur=True):
+        self.d.ellipse(self._b(cx, cy, rx, ry), **self._kw(fill, kontur))
+
+    def doira(self, cx, cy, r, fill, kontur=True):
+        self.ell(cx, cy, r, r, fill, kontur)
+
+    def rect(self, x0, y0, x1, y1, fill, r=0, kontur=True):
+        k = self.k
+        xy = [x0 * k, y0 * k, x1 * k, y1 * k]
+        if r:
+            self.d.rounded_rectangle(xy, radius=r * k, **self._kw(fill, kontur))
+        else:
+            self.d.rectangle(xy, **self._kw(fill, kontur))
+
+    def poly(self, pts, fill, kontur=True):
+        self.d.polygon([(x * self.k, y * self.k) for x, y in pts], **self._kw(fill, kontur))
+
+    def chiziq(self, pts, rang, w):
+        self.d.line([(x * self.k, y * self.k) for x, y in pts], fill=rang, width=max(1, round(w * self.k)),
+                    joint="curve")
+
+    def yoy(self, cx, cy, rx, ry, a0, a1, rang, w):
+        self.d.arc(self._b(cx, cy, rx, ry), a0, a1, fill=rang, width=max(1, round(w * self.k)))
+
+    def tilim(self, cx, cy, rx, ry, a0, a1, fill, kontur=True):
+        self.d.pieslice(self._b(cx, cy, rx, ry), a0, a1, **self._kw(fill, kontur))
+
+    def kesma(self, cx, cy, rx, ry, a0, a1, fill, kontur=True):
+        self.d.chord(self._b(cx, cy, rx, ry), a0, a1, **self._kw(fill, kontur))
+
+    def bulut(self, doiralar, fill, kontur=True):
+        """Bir-biriga yopishgan doiralar (ichki konturlarsiz)."""
+        for x, y, r in doiralar:
+            self.doira(x, y, r, fill, kontur)
+        for x, y, r in doiralar:
+            self.doira(x, y, r - self.w * .95, fill, False)
+
+
+# ---- ob'ektlar (x, y — langar nuqta; s — kattalik)
+def _fq_quyosh(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    R = 40 * s
+    if o["nur"]:
+        for i in range(12):
+            a = i * math.pi / 6 + .13
+            q.poly([(x + (R + 4 * s) * math.cos(a - .17), y + (R + 4 * s) * math.sin(a - .17)),
+                    (x + (R + 28 * s) * math.cos(a), y + (R + 28 * s) * math.sin(a)),
+                    (x + (R + 4 * s) * math.cos(a + .17), y + (R + 4 * s) * math.sin(a + .17))], _qb_och(c, .25))
+    q.doira(x, y, R, c)
+    if o["yuz"]:
+        for sx in (-1, 1):
+            q.ell(x + sx * 13 * s, y - 8 * s, 4.5 * s, 6.5 * s, _FQ_CHIZ, False)
+            q.doira(x + sx * 25 * s, y + 8 * s, 6 * s, (255, 150, 120), False)
+        q.yoy(x, y + 2 * s, 16 * s, 14 * s, 25, 155, _FQ_CHIZ, 3.5 * s)
+
+
+def _fq_bulut(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    dd = ([(-40, 8, 28), (0, -10, 38), (40, 8, 28)] if o["n"] == 3 else
+          [(-54, 8, 25), (-20, -10, 33), (18, -14, 36), (54, 6, 26)])
+    q.bulut([(x + a * s, y + b * s, r * s) for a, b, r in dd], o["rang"], kontur=(150, 165, 190))
+
+
+def _fq_daraxt(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.rect(x - 11 * s, y - 84 * s, x + 11 * s, y, (140, 90, 50), r=4 * s)
+    q.bulut([(x + a * s, y + b * s, r * s) for a, b, r in
+             [(0, -130, 46), (-38, -102, 36), (38, -102, 36), (0, -94, 38)]], o["rang"])
+    for i in range(o["meva"]):
+        a, b = [(-22, -120), (20, -136), (30, -98), (-32, -92), (2, -104)][i]
+        q.doira(x + a * s, y + b * s, 8 * s, o["meva_rang"])
+
+
+def _fq_archa(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.rect(x - 9 * s, y - 32 * s, x + 9 * s, y, (130, 85, 50))
+    for w, y0, y1 in ((62, -30, -92), (50, -72, -128), (36, -110, -160)):
+        q.poly([(x - w * s, y + y0 * s), (x + w * s, y + y0 * s), (x, y + y1 * s)], o["rang"])
+        if o["qor"]:
+            k = .42
+            q.poly([(x - w * k * s, y + (y1 + (y0 - y1) * k) * s), (x + w * k * s, y + (y1 + (y0 - y1) * k) * s),
+                    (x, y + y1 * s)], (245, 250, 255), kontur=False)
+    if o["shar"]:
+        for a, b, c in ((-30, -48, (232, 60, 70)), (26, -58, (60, 130, 230)), (-12, -96, (252, 206, 40)),
+                        (16, -112, (240, 110, 170))):
+            q.doira(x + a * s, y + b * s, 6 * s, c)
+    if o["yulduz"]:
+        q.poly(_fq_yulduz(x, y - 164 * s, 16 * s, 7 * s), (252, 206, 40))
+
+
+def _fq_uy(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    w, h = 74 * s, 104 * s
+    if o["mori"]:
+        q.rect(x + 28 * s, y - h - 78 * s, x + 50 * s, y - h - 20 * s, (170, 80, 60))
+    q.rect(x - w, y - h, x + w, y, o["rang"])
+    q.poly([(x - w - 16 * s, y - h + 2 * s), (x + w + 16 * s, y - h + 2 * s), (x, y - h - 82 * s)], o["tom"])
+    if o["qor"]:
+        k = .45
+        q.poly([(x - (w + 16 * s) * k, y - h - 82 * s * (1 - k)), (x + (w + 16 * s) * k, y - h - 82 * s * (1 - k)),
+                (x, y - h - 82 * s)], (245, 250, 255), kontur=False)
+    q.rect(x - 17 * s, y - 58 * s, x + 17 * s, y, o["eshik"], r=4 * s)
+    q.doira(x + 9 * s, y - 28 * s, 2.8 * s, (252, 206, 40), False)
+    for a in ((-46, 46) if o["oyna"] == 2 else (46,)):
+        b = -66
+        q.rect(x + (a - 17) * s, y + (b - 17) * s, x + (a + 17) * s, y + (b + 17) * s, (170, 220, 255))
+        q.chiziq([(x + a * s, y + (b - 17) * s), (x + a * s, y + (b + 17) * s)], _FQ_CHIZ, 2.5)
+        q.chiziq([(x + (a - 17) * s, y + b * s), (x + (a + 17) * s, y + b * s)], _FQ_CHIZ, 2.5)
+
+
+def _fq_gul(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    hy = y - 74 * s
+    q.chiziq([(x, y), (x + 3 * s, y - 40 * s), (x, hy)], (60, 140, 60), 5 * s)
+    if o["barg"]:
+        q.poly([(x + 2 * s, y - 30 * s), (x + 18 * s, y - 48 * s), (x + 36 * s, y - 46 * s), (x + 22 * s, y - 30 * s)],
+               (90, 180, 80))
+    n = o["n"]
+    for i in range(n):
+        a = i * 2 * math.pi / n - math.pi / 2
+        q.doira(x + 15 * s * math.cos(a), hy + 15 * s * math.sin(a), 12 * s, c)
+    q.doira(x, hy, 10 * s, (252, 206, 40))
+
+
+def _fq_kapalak(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    for sx in (-1, 1):
+        q.chiziq([(x + sx * 2 * s, y - 20 * s), (x + sx * 13 * s, y - 40 * s)], _FQ_CHIZ, 2.5)
+        q.doira(x + sx * 13 * s, y - 41 * s, 3.5 * s, _FQ_CHIZ, False)
+        q.ell(x + sx * 16 * s, y + 14 * s, 14 * s, 12 * s, _qb_tuq(c, .15))
+        q.ell(x + sx * 22 * s, y - 10 * s, 22 * s, 18 * s, c)
+        if o["nuqta"]:
+            q.doira(x + sx * 24 * s, y - 12 * s, 6.5 * s, (255, 255, 255), False)
+    q.ell(x, y, 5 * s, 24 * s, _FQ_CHIZ, False)
+
+
+def _fq_shar(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.chiziq([(x, y + 42 * s), (x - 8 * s, y + 68 * s), (x + 6 * s, y + 94 * s), (x - 2 * s, y + 116 * s)],
+             (90, 90, 100), 2.5)
+    q.poly([(x - 7 * s, y + 46 * s), (x + 7 * s, y + 46 * s), (x, y + 34 * s)], _qb_tuq(c, .1))
+    q.ell(x, y, 31 * s, 39 * s, c)
+    q.ell(x - 11 * s, y - 15 * s, 7 * s, 11 * s, _qb_och(c, .6), False)
+
+
+def _fq_qush(q, o):
+    x, y, s, c, yon = o["x"], o["y"], o["s"], o["rang"], o["yon"]
+    q.poly([(x - yon * 20 * s, y), (x - yon * 46 * s, y - 14 * s), (x - yon * 44 * s, y + 10 * s)], _qb_tuq(c, .2))
+    q.ell(x, y, 27 * s, 19 * s, c)
+    q.poly([(x + yon * 34 * s, y - 20 * s), (x + yon * 52 * s, y - 13 * s), (x + yon * 34 * s, y - 6 * s)],
+           (250, 170, 40))
+    q.doira(x + yon * 24 * s, y - 14 * s, 14 * s, c)
+    q.doira(x + yon * 28 * s, y - 17 * s, 3.5 * s, _FQ_CHIZ, False)
+    q.ell(x - yon * 4 * s, y + 2 * s, 15 * s, 9 * s, _qb_tuq(c, .18))
+
+
+def _fq_qoziqorin(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.rect(x - 11 * s, y - 34 * s, x + 11 * s, y, (245, 232, 205), r=6 * s)
+    q.tilim(x, y - 30 * s, 38 * s, 34 * s, 180, 360, o["rang"])
+    if o["nuqta"]:
+        for a, b, r in ((-20, -42, 6), (2, -54, 7), (20, -40, 5)):
+            q.doira(x + a * s, y + b * s, r * s, (255, 255, 255), False)
+
+
+def _fq_baliq(q, o):
+    x, y, s, c, yon = o["x"], o["y"], o["s"], o["rang"], o["yon"]
+    q.poly([(x - yon * 36 * s, y), (x - yon * 70 * s, y - 26 * s), (x - yon * 70 * s, y + 26 * s)], _qb_tuq(c, .15))
+    q.poly([(x - yon * 12 * s, y - 22 * s), (x + yon * 4 * s, y - 42 * s), (x + yon * 20 * s, y - 22 * s)],
+           _qb_tuq(c, .15))
+    q.ell(x, y, 46 * s, 28 * s, c)
+    if o["chiziq"]:
+        for dx, hh in ((-6, 24), (-24, 20)):
+            q.chiziq([(x + yon * dx * s, y - hh * s), (x + yon * dx * s, y + hh * s)], _qb_och(c, .6), 7 * s)
+    q.doira(x + yon * 26 * s, y - 6 * s, 8 * s, (255, 255, 255))
+    q.doira(x + yon * 28 * s, y - 6 * s, 3.8 * s, _FQ_CHIZ, False)
+
+
+def _fq_suvoti(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    for k in range(o["n"]):
+        dx = (k - (o["n"] - 1) / 2) * 15 * s
+        hh = o["h"] * s * (1 - .16 * (k % 2))
+        pts = [(x + dx + 9 * s * math.sin(i * .9 + k * 1.7), y - hh * i / 8) for i in range(9)]
+        q.chiziq(pts, _qb_tuq(c, .4), 14 * s)
+        q.chiziq(pts, c, 8 * s)
+
+
+def _fq_chiganoq(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.tilim(x, y - 6 * s, 38 * s, 38 * s, 180, 360, c)
+    for i in range(1, 6):
+        a = math.pi + i * math.pi / 6
+        q.chiziq([(x, y - 6 * s), (x + 34 * s * math.cos(a), y - 6 * s + 34 * s * math.sin(a))], _qb_tuq(c, .3), 2.5)
+    q.rect(x - 11 * s, y - 10 * s, x + 11 * s, y, _qb_tuq(c, .1), r=3 * s)
+
+
+def _fq_dyulduz(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    a0 = o["burchak"]
+    q.poly(_fq_yulduz(x, y, 34 * s, 15 * s, a0=a0), c)
+    if o["nuqta"]:
+        for i in range(5):
+            a = a0 + i * 2 * math.pi / 5
+            q.doira(x + 18 * s * math.cos(a), y + 18 * s * math.sin(a), 3.5 * s, _qb_och(c, .6), False)
+
+
+def _fq_pufak(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    for a, b, r in ((0, 0, 13), (10, -26, 9), (-4, -46, 6)):
+        q.doira(x + a * s, y + b * s, r * s, (190, 230, 250), kontur=(80, 150, 200))
+        q.doira(x + (a - r * .35) * s, y + (b - r * .35) * s, r * .3 * s, (255, 255, 255), False)
+
+
+def _fq_sandiq(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.rect(x - 44 * s, y - 48 * s, x + 44 * s, y, c, r=4 * s)
+    q.rect(x - 46 * s, y - 72 * s, x + 46 * s, y - 46 * s, _qb_och(c, .12), r=12 * s)
+    for dx in (-30, 30):
+        q.rect(x + (dx - 5) * s, y - 72 * s, x + (dx + 5) * s, y, (230, 180, 40))
+    if o["qulf"]:
+        q.rect(x - 10 * s, y - 58 * s, x + 10 * s, y - 36 * s, (252, 206, 40), r=3 * s)
+        q.doira(x, y - 47 * s, 3 * s, _FQ_CHIZ, False)
+
+
+def _fq_tosh(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.poly([(x + a * s, y + b * s) for a, b in ((-42, 0), (-38, -22), (-16, -36), (12, -34), (34, -20), (42, 0))],
+           o["rang"])
+    q.ell(x - 12 * s, y - 22 * s, 9 * s, 5 * s, _qb_och(o["rang"], .3), False)
+
+
+def _fq_qisqichbaqa(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    for sx in (-1, 1):
+        for i in range(3):
+            q.chiziq([(x + sx * 18 * s, y - 14 * s + i * 5 * s), (x + sx * 40 * s, y - 6 * s + i * 6 * s),
+                      (x + sx * 46 * s, y + 4 * s + i * 4 * s)], _qb_tuq(c, .25), 4 * s)
+        if o["qisqich"]:
+            q.chiziq([(x + sx * 24 * s, y - 24 * s), (x + sx * 40 * s, y - 42 * s)], _qb_tuq(c, .25), 5 * s)
+            q.tilim(x + sx * 44 * s, y - 50 * s, 14 * s, 13 * s, -60, 240, c)
+        q.chiziq([(x + sx * 9 * s, y - 30 * s), (x + sx * 12 * s, y - 44 * s)], _FQ_CHIZ, 3)
+        q.doira(x + sx * 12 * s, y - 47 * s, 5.5 * s, (255, 255, 255))
+        q.doira(x + sx * 12 * s, y - 47 * s, 2.5 * s, _FQ_CHIZ, False)
+    q.ell(x, y - 18 * s, 30 * s, 20 * s, c)
+
+
+def _fq_sayyora(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    R = o["r"] * s
+    if o["halqa"]:
+        q.yoy(x, y, R * 1.75, R * .45, 180, 360, _FQ_CHIZ, 11 * s)
+        q.yoy(x, y, R * 1.75, R * .45, 180, 360, o["halqa_rang"], 6 * s)
+    q.doira(x, y, R, c)
+    q.ell(x - R * .3, y - R * .15, R * .34, R * .18, _qb_tuq(c, .15), False)
+    q.doira(x + R * .38, y + R * .36, R * .17, _qb_tuq(c, .15), False)
+    if o["halqa"]:
+        q.yoy(x, y, R * 1.75, R * .45, 0, 180, _FQ_CHIZ, 11 * s)
+        q.yoy(x, y, R * 1.75, R * .45, 0, 180, o["halqa_rang"], 6 * s)
+
+
+def _fq_raketa(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    if o["olov"]:
+        q.poly([(x - 14 * s, y + 46 * s), (x + 14 * s, y + 46 * s), (x, y + 92 * s)], (250, 150, 40))
+        q.poly([(x - 7 * s, y + 48 * s), (x + 7 * s, y + 48 * s), (x, y + 72 * s)], (252, 226, 80), False)
+    for sx in (-1, 1):
+        q.poly([(x + sx * 20 * s, y + 6 * s), (x + sx * 46 * s, y + 52 * s), (x + sx * 16 * s, y + 44 * s)], c)
+    q.ell(x, y, 24 * s, 58 * s, (240, 240, 245))
+    q.kesma(x, y, 24 * s, 58 * s, 232, 308, c)
+    if o["oyna"]:
+        q.doira(x, y - 6 * s, 12 * s, (120, 200, 250))
+        q.doira(x - 4 * s, y - 10 * s, 3.5 * s, (255, 255, 255), False)
+
+
+def _fq_oy(q, o):
+    x, y, s, yon = o["x"], o["y"], o["s"], o["yon"]
+    q.poly(_fq_oy_nuqta(x, y, 40 * s, yon), o["rang"])
+    if o["yuz"]:
+        q.yoy(x - yon * 24 * s, y - 8 * s, 6 * s, 5 * s, 0, 180, _FQ_CHIZ, 3)
+        q.yoy(x - yon * 22 * s, y + 10 * s, 7 * s, 6 * s, 0, 180, _FQ_CHIZ, 3)
+
+
+def _fq_yulduzcha(q, o):
+    q.poly(_fq_yulduz(o["x"], o["y"], 19 * o["s"], 8.5 * o["s"]), o["rang"])
+
+
+def _fq_likopcha(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    if o["nur"]:
+        q.poly([(x - 20 * s, y + 10 * s), (x + 20 * s, y + 10 * s), (x + 48 * s, y + 96 * s), (x - 48 * s, y + 96 * s)],
+               (250, 240, 160), kontur=False)
+    q.tilim(x, y - 8 * s, 28 * s, 26 * s, 180, 360, (170, 225, 250))
+    q.ell(x, y, 66 * s, 18 * s, c)
+    q.ell(x, y - 4 * s, 40 * s, 7 * s, _qb_och(c, .3), False)
+    if o["chiroq"]:
+        for dx, cc in ((-44, (252, 206, 40)), (-15, (240, 110, 170)), (15, (90, 220, 120)), (44, (90, 200, 240))):
+            q.doira(x + dx * s, y + 6 * s, 5 * s, cc, False)
+
+
+def _fq_bino(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    w, h = o["w"] * s / 2, o["h"] * s
+    if o["antenna"]:
+        q.chiziq([(x + w * .4, y - h), (x + w * .4, y - h - 42 * s)], (90, 90, 100), 4 * s)
+        q.doira(x + w * .4, y - h - 44 * s, 6 * s, (232, 60, 70))
+    q.rect(x - w, y - h, x + w, y, c)
+    q.rect(x - w - 4 * s, y - h - 8 * s, x + w + 4 * s, y - h + 4 * s, _qb_tuq(c, .25))
+    cols = o["ustun"]
+    rows = max(1, int((h - 70 * s) // (38 * s)))
+    gx = 2 * w / cols
+    for r_ in range(rows):
+        for cc in range(cols):
+            wx, wy = x - w + gx * (cc + .5), y - h + 30 * s + r_ * 38 * s
+            yor = o["yorug"][(r_ * 5 + cc) % len(o["yorug"])]
+            q.rect(wx - 10 * s, wy - 11 * s, wx + 10 * s, wy + 11 * s, (252, 226, 120) if yor else (150, 190, 230))
+    q.rect(x - 13 * s, y - 32 * s, x + 13 * s, y, _qb_tuq(c, .45), r=3 * s)
+
+
+def _fq_mashina(q, o):
+    x, y, s, c, yon = o["x"], o["y"], o["s"], o["rang"], o["yon"]
+
+    def P(a, b):
+        return (x + yon * a * s, y + b * s)
+    if o["chiroq"]:
+        q.rect(x - 12 * s, y - 90 * s, x + 12 * s, y - 76 * s, (252, 206, 40), r=3 * s)
+    q.poly([P(-42, -46), P(-28, -78), P(22, -78), P(44, -46)], c)
+    q.poly([P(-32, -48), P(-23, -70), P(-5, -70), P(-5, -48)], (170, 220, 255))
+    q.poly([P(3, -48), P(3, -70), P(18, -70), P(34, -48)], (170, 220, 255))
+    q.rect(x - 72 * s, y - 50 * s, x + 72 * s, y - 16 * s, c, r=10 * s)
+    q.doira(*P(64, -38), 6 * s, (252, 226, 80))
+    q.rect(min(P(-72, 0)[0], P(-64, 0)[0]), y - 42 * s, max(P(-72, 0)[0], P(-64, 0)[0]), y - 32 * s, (232, 60, 70),
+           kontur=False)
+    for dx in (-42, 42):
+        q.doira(x + dx * s, y - 14 * s, 16 * s, (50, 50, 60))
+        q.doira(x + dx * s, y - 14 * s, 6 * s, (190, 190, 200), False)
+
+
+def _fq_svetofor(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.rect(x - 5 * s, y - 150 * s, x + 5 * s, y, (110, 115, 125))
+    q.rect(x - 21 * s, y - 238 * s, x + 21 * s, y - 146 * s, (50, 55, 65), r=8 * s)
+    for i, (nom, rang) in enumerate((("qizil", (240, 60, 60)), ("sariq", (252, 206, 40)), ("yashil", (80, 210, 90)))):
+        yy = y - 220 * s + i * 28 * s
+        q.doira(x, yy, 10 * s, rang if o["yonik"] == nom else _qb_tuq(rang, .7), kontur=False)
+
+
+def _fq_olma(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.chiziq([(x, y - 38 * s), (x + 3 * s, y - 54 * s)], (110, 70, 40), 4 * s)
+    if o["barg"]:
+        q.poly([(x + 3 * s, y - 50 * s), (x + 18 * s, y - 62 * s), (x + 27 * s, y - 55 * s), (x + 12 * s, y - 46 * s)],
+               (90, 180, 80))
+    q.ell(x, y - 22 * s, 24 * s, 22 * s, c)
+    q.ell(x - 9 * s, y - 29 * s, 5 * s, 7 * s, _qb_och(c, .6), False)
+
+
+def _fq_piyola(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    if o["likop"]:
+        q.ell(x, y - 3 * s, 46 * s, 9 * s, (245, 245, 250))
+    if o["dasta"]:
+        q.yoy(x + 30 * s, y - 32 * s, 15 * s, 14 * s, -90, 90, _FQ_CHIZ, 10 * s)
+        q.yoy(x + 30 * s, y - 32 * s, 15 * s, 14 * s, -88, 88, c, 5 * s)
+    q.poly([(x - 32 * s, y - 56 * s), (x + 32 * s, y - 56 * s), (x + 22 * s, y - 5 * s), (x - 22 * s, y - 5 * s)], c)
+    q.ell(x, y - 56 * s, 32 * s, 6 * s, _qb_tuq(c, .3))
+    if o["naqsh"]:
+        q.doira(x, y - 30 * s, 8 * s, _qb_och(c, .65), False)
+    if o["bug"]:
+        for dx in (-10, 10):
+            q.chiziq([(x + dx * s, y - 68 * s), (x + (dx + 6) * s, y - 80 * s), (x + dx * s, y - 92 * s),
+                      (x + (dx + 6) * s, y - 104 * s)], (205, 210, 220), 4 * s)
+
+
+def _fq_choynak(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.poly([(x + 36 * s, y - 40 * s), (x + 66 * s, y - 70 * s), (x + 74 * s, y - 66 * s), (x + 44 * s, y - 20 * s)], c)
+    q.yoy(x - 46 * s, y - 40 * s, 18 * s, 21 * s, 90, 270, _FQ_CHIZ, 10 * s)
+    q.yoy(x - 46 * s, y - 40 * s, 18 * s, 21 * s, 92, 268, c, 5 * s)
+    q.ell(x, y - 36 * s, 48 * s, 36 * s, c)
+    q.tilim(x, y - 66 * s, 24 * s, 12 * s, 180, 360, _qb_och(c, .15))
+    if o["tutqich"]:
+        q.doira(x, y - 83 * s, 7 * s, _qb_och(c, .2))
+    if o["nuqta"]:
+        for a, b in ((-22, -40), (0, -26), (22, -40), (0, -48)):
+            q.doira(x + a * s, y + b * s, 5 * s, _qb_och(c, .65), False)
+
+
+def _fq_tort(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.ell(x, y - 3 * s, 62 * s, 10 * s, (245, 245, 250))
+    q.rect(x - 50 * s, y - 44 * s, x + 50 * s, y - 6 * s, c, r=6 * s)
+    q.rect(x - 38 * s, y - 78 * s, x + 38 * s, y - 44 * s, _qb_och(c, .3), r=6 * s)
+    for i in range(7):
+        q.doira(x - 36 * s + i * 12 * s, y - 78 * s, 6.5 * s, (255, 255, 255), False)
+    if o["sham"]:
+        q.rect(x - 4 * s, y - 110 * s, x + 4 * s, y - 82 * s, (90, 170, 240))
+        q.ell(x, y - 118 * s, 5 * s, 9 * s, (252, 190, 40))
+    if o["gilos"]:
+        q.doira(x + 22 * s, y - 88 * s, 8 * s, (220, 40, 60))
+
+
+def _fq_likop(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.ell(x, y - 8 * s, 56 * s, 14 * s, (245, 245, 250))
+    pos = [(-26, -22), (0, -30), (26, -22)] if o["n"] == 3 else [(-15, -24), (15, -26)]
+    for a, b in pos:
+        q.doira(x + a * s, y + b * s, 16 * s, (205, 145, 75))
+        for c_, d_ in ((-5, -4), (5, 2), (-1, 7)):
+            q.doira(x + (a + c_) * s, y + (b + d_) * s, 2.5 * s, (100, 60, 30), False)
+
+
+def _fq_guldon(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    for a, b in ((-22, -120), (0, -136), (22, -116))[:o["n"]] if o["n"] == 3 else ((-14, -124), (14, -130)):
+        q.chiziq([(x, y - 60 * s), (x + a * s, y + b * s)], (60, 140, 60), 4 * s)
+        for i in range(5):
+            an = i * 2 * math.pi / 5
+            q.doira(x + a * s + 9 * s * math.cos(an), y + b * s + 9 * s * math.sin(an), 8 * s, o["gul"])
+        q.doira(x + a * s, y + b * s, 6 * s, (252, 206, 40))
+    q.poly([(x - 20 * s, y - 64 * s), (x + 20 * s, y - 64 * s), (x + 30 * s, y - 30 * s), (x + 18 * s, y),
+            (x - 18 * s, y), (x - 30 * s, y - 30 * s)], c)
+
+
+def _fq_soat(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    R = 40 * s
+    q.doira(x, y, R + 7 * s, o["rang"])
+    q.doira(x, y, R, (255, 255, 255))
+    for i in range(12):
+        a = i * math.pi / 6
+        q.chiziq([(x + R * .78 * math.cos(a), y + R * .78 * math.sin(a)), (x + R * .9 * math.cos(a),
+                                                                            y + R * .9 * math.sin(a))], _FQ_CHIZ, 2.5)
+    a = (o["soat"] % 12) / 12 * 2 * math.pi - math.pi / 2
+    q.chiziq([(x, y), (x + R * .5 * math.cos(a), y + R * .5 * math.sin(a))], _FQ_CHIZ, 5 * s)
+    q.chiziq([(x, y), (x, y - R * .75)], _FQ_CHIZ, 3.5 * s)
+    q.doira(x, y, 4 * s, (232, 60, 70), False)
+
+
+def _fq_ramka(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    q.rect(x - 52 * s, y - 40 * s, x + 52 * s, y + 40 * s, o["rang"])
+    q.rect(x - 40 * s, y - 28 * s, x + 40 * s, y + 28 * s, (170, 220, 250))
+    q.tilim(x + 4 * s, y + 28 * s, 36 * s, 26 * s, 180, 360, (90, 180, 90), False)
+    if o["quyosh"]:
+        q.doira(x + 24 * s, y - 12 * s, 8 * s, (252, 206, 40), False)
+
+
+def _fq_qorbobo(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    oq, kn = (250, 252, 255), (120, 140, 175)
+    if o["qol"]:
+        for sx in (-1, 1):
+            q.chiziq([(x + sx * 24 * s, y - 106 * s), (x + sx * 60 * s, y - 130 * s)], (120, 80, 50), 4 * s)
+            q.chiziq([(x + sx * 48 * s, y - 122 * s), (x + sx * 52 * s, y - 140 * s)], (120, 80, 50), 3 * s)
+    q.doira(x, y - 40 * s, 40 * s, oq, kontur=kn)
+    q.doira(x, y - 104 * s, 30 * s, oq, kontur=kn)
+    q.doira(x, y - 152 * s, 22 * s, oq, kontur=kn)
+    if o["sharf"]:
+        q.rect(x - 25 * s, y - 136 * s, x + 25 * s, y - 125 * s, o["sharf_rang"], r=4 * s)
+        q.rect(x + 8 * s, y - 132 * s, x + 20 * s, y - 106 * s, o["sharf_rang"], r=4 * s)
+    for sx in (-1, 1):
+        q.doira(x + sx * 8 * s, y - 158 * s, 3 * s, _FQ_CHIZ, False)
+    if o["burun"]:
+        q.poly([(x, y - 153 * s), (x + 22 * s, y - 149 * s), (x, y - 145 * s)], (250, 140, 40), kontur=False)
+    if o["tugma"]:
+        for b in (-112, -96, -58, -36):
+            q.doira(x, y + b * s, 3.5 * s, _FQ_CHIZ, False)
+    if o["shlyapa"]:
+        q.rect(x - 25 * s, y - 176 * s, x + 25 * s, y - 169 * s, (40, 40, 50))
+        q.rect(x - 15 * s, y - 206 * s, x + 15 * s, y - 172 * s, (40, 40, 50))
+        q.rect(x - 15 * s, y - 182 * s, x + 15 * s, y - 176 * s, o["sharf_rang"], kontur=False)
+
+
+def _fq_qor_parcha(q, o):
+    x, y, s = o["x"], o["y"], o["s"]
+    for rang, w in (((120, 150, 200), 6.5), (o["rang"], 3.2)):
+        for i in range(6):
+            a = i * math.pi / 3 + .2
+            ex, ey = x + 22 * s * math.cos(a), y + 22 * s * math.sin(a)
+            q.chiziq([(x, y), (ex, ey)], rang, w * s)
+            mx, my = x + 13 * s * math.cos(a), y + 13 * s * math.sin(a)
+            for da in (-.7, .7):
+                q.chiziq([(mx, my), (mx + 7 * s * math.cos(a + da), my + 7 * s * math.sin(a + da))], rang, w * .8 * s)
+
+
+def _fq_chana(q, o):
+    x, y, s, c = o["x"], o["y"], o["s"], o["rang"]
+    q.chiziq([(x - 46 * s, y - 4 * s), (x + 40 * s, y - 4 * s), (x + 52 * s, y - 18 * s)], (90, 70, 60), 5 * s)
+    for dx in (-30, 24):
+        q.chiziq([(x + dx * s, y - 4 * s), (x + dx * s, y - 22 * s)], (90, 70, 60), 4 * s)
+    q.rect(x - 44 * s, y - 34 * s, x + 40 * s, y - 20 * s, c, r=4 * s)
+
+
+# tur -> chizish, quti (langar atrofida, s=1 da), o'zgaradigan ranglar, detallar, yo'nalish
+_FQ_TUR = {
+    "quyosh": dict(chiz=_fq_quyosh, quti=(-70, -70, 70, 70), detal={"nur": [True, False], "yuz": [True, False]}),
+    "bulut": dict(chiz=_fq_bulut, quti=(-82, -52, 82, 38), detal={"n": [3, 4]}),
+    "daraxt": dict(chiz=_fq_daraxt, quti=(-76, -178, 76, 0), rang={"rang": _FQ_YASHIL,
+                   "meva_rang": [(232, 60, 70), (247, 140, 40), (252, 206, 40)]}, detal={"meva": [0, 3, 4, 5]}),
+    "archa": dict(chiz=_fq_archa, quti=(-64, -182, 64, 0), detal={"yulduz": [True, False], "shar": [True, False]}),
+    "uy": dict(chiz=_fq_uy, quti=(-92, -188, 92, 0),
+               rang={"rang": [(255, 220, 150), (250, 180, 170), (190, 220, 250), (230, 200, 250), (200, 240, 190)],
+                     "tom": [(220, 70, 60), (70, 110, 200), (150, 95, 55), (90, 160, 90), (150, 90, 210)],
+                     "eshik": [(150, 95, 55), (60, 120, 200), (232, 60, 70), (80, 180, 80)]},
+               detal={"mori": [True, False], "oyna": [1, 2]}),
+    "gul": dict(chiz=_fq_gul, quti=(-30, -104, 40, 0), rang={"rang": _FQ_RANGLAR}, detal={"barg": [True, False],
+                                                                                          "n": [5, 6, 8]}),
+    "kapalak": dict(chiz=_fq_kapalak, quti=(-46, -46, 46, 28), rang={"rang": _FQ_RANGLAR[:8]},
+                    detal={"nuqta": [True, False]}),
+    "shar": dict(chiz=_fq_shar, quti=(-33, -41, 33, 118), rang={"rang": _FQ_RANGLAR[:8]}),
+    "qush": dict(chiz=_fq_qush, quti=(-54, -32, 54, 22), rang={"rang": [(232, 60, 70), (60, 130, 230),
+                 (252, 206, 40), (150, 90, 210), (80, 180, 80)]}, yon=True),
+    "qoziqorin": dict(chiz=_fq_qoziqorin, quti=(-40, -66, 40, 0),
+                      rang={"rang": [(220, 50, 50), (247, 140, 40), (150, 95, 55), (60, 130, 230)]},
+                      detal={"nuqta": [True, False]}),
+    "baliq": dict(chiz=_fq_baliq, quti=(-72, -44, 72, 30), rang={"rang": _FQ_RANGLAR[:8]},
+                  detal={"chiziq": [True, False]}, yon=True),
+    "suvoti": dict(chiz=_fq_suvoti, quti=lambda o: (-32, -o["h"] - 8, 32, 6), detal={"n": [2, 3]},
+                   rang={"rang": [(60, 170, 90), (110, 200, 70), (40, 140, 130), (200, 90, 120)]}),
+    "chiganoq": dict(chiz=_fq_chiganoq, quti=(-40, -46, 40, 0),
+                     rang={"rang": [(250, 190, 180), (252, 226, 150), (200, 170, 240), (150, 220, 240)]}),
+    "dyulduz": dict(chiz=_fq_dyulduz, quti=(-36, -36, 36, 36),
+                    rang={"rang": [(250, 140, 60), (240, 90, 120), (252, 206, 40), (150, 90, 210)]},
+                    detal={"nuqta": [True, False]}),
+    "pufak": dict(chiz=_fq_pufak, quti=(-16, -54, 20, 16)),
+    "sandiq": dict(chiz=_fq_sandiq, quti=(-48, -74, 48, 0), rang={"rang": [(150, 95, 55), (180, 60, 50),
+                                                                           (60, 110, 170)]},
+                   detal={"qulf": [True, False]}),
+    "tosh": dict(chiz=_fq_tosh, quti=(-44, -38, 44, 2)),
+    "qisqichbaqa": dict(chiz=_fq_qisqichbaqa, quti=(-60, -66, 60, 16),
+                        rang={"rang": [(232, 80, 60), (247, 160, 50), (150, 90, 210)]},
+                        detal={"qisqich": [True, False]}),
+    "sayyora": dict(chiz=_fq_sayyora, quti=lambda o: (-o["r"] * 1.8, -o["r"] - 4, o["r"] * 1.8, o["r"] + 4),
+                    rang={"rang": _FQ_RANGLAR[:8]}, detal={"halqa": [True, False]}),
+    "raketa": dict(chiz=_fq_raketa, quti=(-48, -60, 48, 94), rang={"rang": [(232, 60, 70), (60, 130, 230),
+                                                                            (150, 90, 210), (80, 180, 80)]},
+                   detal={"oyna": [True, False], "olov": [True, False]}),
+    "oy": dict(chiz=_fq_oy, quti=(-42, -42, 42, 42), detal={"yuz": [True, False]}, yon=True),
+    "yulduzcha": dict(chiz=_fq_yulduzcha, quti=(-20, -20, 20, 20), rang={"rang": [(252, 226, 80), (240, 110, 170),
+                                                                                  (90, 200, 240)]}),
+    "likopcha": dict(chiz=_fq_likopcha, quti=lambda o: (-68, -36, 68, 98 if o["nur"] else 20),
+                     rang={"rang": [(170, 175, 190), (120, 200, 150), (200, 160, 230), (247, 140, 40)]},
+                     detal={"chiroq": [True, False], "nur": [True, False]}),
+    "bino": dict(chiz=_fq_bino, quti=lambda o: (-o["w"] / 2 - 6, -o["h"] - 52, o["w"] / 2 + 6, 0),
+                 detal={"antenna": [True, False], "ustun": [2, 3]}),
+    "mashina": dict(chiz=_fq_mashina, quti=(-76, -92, 76, 2), rang={"rang": [(232, 60, 70), (60, 130, 230),
+                    (252, 206, 40), (80, 180, 80), (150, 90, 210)]}, detal={"chiroq": [True, False]}, yon=True),
+    "svetofor": dict(chiz=_fq_svetofor, quti=(-24, -240, 24, 0), detal={"yonik": ["qizil", "sariq", "yashil"]}),
+    "olma": dict(chiz=_fq_olma, quti=(-26, -64, 30, 0), rang={"rang": [(220, 40, 50), (120, 200, 60),
+                                                                      (252, 200, 40)]}, detal={"barg": [True, False]}),
+    "piyola": dict(chiz=_fq_piyola, quti=(-48, -106, 50, 0), rang={"rang": _FQ_RANGLAR[:8]},
+                   detal={"dasta": [True, False], "likop": [True, False], "bug": [True, False],
+                          "naqsh": [True, False]}),
+    "choynak": dict(chiz=_fq_choynak, quti=(-68, -92, 78, 0), rang={"rang": _FQ_RANGLAR[:8]},
+                    detal={"tutqich": [True, False], "nuqta": [True, False]}),
+    "tort": dict(chiz=_fq_tort, quti=(-64, -128, 64, 0), rang={"rang": [(240, 150, 180), (170, 110, 70),
+                                                                       (250, 220, 150), (150, 200, 240)]},
+                 detal={"sham": [True, False], "gilos": [True, False]}),
+    "likop": dict(chiz=_fq_likop, quti=(-58, -48, 58, 0), detal={"n": [2, 3]}),
+    "guldon": dict(chiz=_fq_guldon, quti=(-36, -148, 36, 0), rang={"rang": _FQ_RANGLAR[:8], "gul": _FQ_RANGLAR[:8]},
+                   detal={"n": [2, 3]}),
+    "soat": dict(chiz=_fq_soat, quti=(-48, -48, 48, 48), rang={"rang": _FQ_RANGLAR[:8]},
+                 detal={"soat": [2, 3, 4, 5, 7, 8, 9, 10]}),
+    "ramka": dict(chiz=_fq_ramka, quti=(-52, -40, 52, 40), rang={"rang": [(150, 95, 55), (232, 180, 60),
+                                                                         (60, 130, 230), (232, 60, 70)]},
+                  detal={"quyosh": [True, False]}),
+    "qorbobo": dict(chiz=_fq_qorbobo, quti=(-64, -208, 64, 0), rang={"sharf_rang": _FQ_RANGLAR[:8]},
+                    detal={"shlyapa": [True, False], "burun": [True, False], "tugma": [True, False],
+                           "qol": [True, False], "sharf": [True, False]}),
+    "qor_parcha": dict(chiz=_fq_qor_parcha, quti=(-25, -25, 25, 25)),
+    "chana": dict(chiz=_fq_chana, quti=(-48, -36, 56, 0), rang={"rang": [(232, 60, 70), (60, 130, 230),
+                                                                        (150, 95, 55)]}),
+}
+
+
+def _fq_asl(tur, rnd):
+    """Ob'ektning boshlang'ich (tasodifiy) ko'rinishi."""
+    ch, b = rnd.choice, lambda p=.5: rnd.random() < p
+    R8 = _FQ_RANGLAR[:8]
+    return {
+        "quyosh": lambda: dict(rang=ch([(252, 206, 40), (250, 180, 40)]), nur=b(.8), yuz=b(.6)),
+        "bulut": lambda: dict(rang=(255, 255, 255), n=ch([3, 4])),
+        "daraxt": lambda: dict(rang=ch(_FQ_YASHIL[:3]), meva=ch([0, 3, 4, 4, 5]), meva_rang=ch([(232, 60, 70),
+                                                                                              (247, 140, 40)])),
+        "archa": lambda: dict(rang=ch([(40, 140, 80), (30, 120, 90), (60, 150, 70)]), qor=False, yulduz=b(.5),
+                              shar=b(.5)),
+        "uy": lambda: dict(rang=ch(_FQ_TUR["uy"]["rang"]["rang"]), tom=ch(_FQ_TUR["uy"]["rang"]["tom"]),
+                           eshik=ch(_FQ_TUR["uy"]["rang"]["eshik"]), mori=b(.7), oyna=ch([1, 2, 2]), qor=False),
+        "gul": lambda: dict(rang=ch([(232, 60, 70), (240, 110, 170), (150, 90, 210), (252, 206, 40), (247, 140, 40),
+                                     (60, 130, 230), (250, 250, 250)]), n=ch([5, 6]), barg=b(.7)),
+        "kapalak": lambda: dict(rang=ch(R8), nuqta=b(.7)),
+        "shar": lambda: dict(rang=ch(R8)),
+        "qush": lambda: dict(rang=ch(_FQ_TUR["qush"]["rang"]["rang"]), yon=ch([-1, 1])),
+        "qoziqorin": lambda: dict(rang=ch([(220, 50, 50), (247, 140, 40)]), nuqta=b(.8)),
+        "baliq": lambda: dict(rang=ch(R8), chiziq=b(.6), yon=ch([-1, 1])),
+        "suvoti": lambda: dict(rang=ch([(60, 170, 90), (110, 200, 70), (40, 140, 130)]), h=rnd.uniform(110, 190),
+                               n=ch([2, 3])),
+        "chiganoq": lambda: dict(rang=ch(_FQ_TUR["chiganoq"]["rang"]["rang"])),
+        "dyulduz": lambda: dict(rang=ch(_FQ_TUR["dyulduz"]["rang"]["rang"]), nuqta=b(.6),
+                                burchak=-math.pi / 2 + rnd.uniform(-.35, .35)),
+        "pufak": lambda: dict(),
+        "sandiq": lambda: dict(rang=(150, 95, 55), qulf=b(.8)),
+        "tosh": lambda: dict(rang=ch([(150, 150, 160), (130, 120, 115), (170, 160, 150)])),
+        "qisqichbaqa": lambda: dict(rang=ch([(232, 80, 60), (247, 160, 50)]), qisqich=True),
+        "sayyora": lambda: dict(rang=ch(R8), r=rnd.uniform(28, 48), halqa=b(.5),
+                                halqa_rang=ch([(252, 206, 40), (240, 200, 150), (200, 220, 255)])),
+        "raketa": lambda: dict(rang=ch(_FQ_TUR["raketa"]["rang"]["rang"]), oyna=True, olov=b(.75)),
+        "oy": lambda: dict(rang=(252, 226, 120), yon=ch([-1, 1]), yuz=b(.6)),
+        "yulduzcha": lambda: dict(rang=(252, 226, 80)),
+        "likopcha": lambda: dict(rang=ch(_FQ_TUR["likopcha"]["rang"]["rang"]), chiroq=b(.8), nur=b(.4)),
+        "bino": lambda: dict(rang=ch([(200, 120, 90), (120, 150, 200), (230, 200, 140), (160, 170, 180),
+                                      (190, 140, 190), (120, 180, 160)]), w=rnd.uniform(96, 130),
+                             h=rnd.uniform(200, 300), ustun=ch([2, 3]), antenna=b(.4),
+                             yorug=[b(.4) for _ in range(17)]),
+        "mashina": lambda: dict(rang=ch(_FQ_TUR["mashina"]["rang"]["rang"]), yon=ch([-1, 1]), chiroq=b(.3)),
+        "svetofor": lambda: dict(yonik=ch(["qizil", "sariq", "yashil"])),
+        "olma": lambda: dict(rang=ch(_FQ_TUR["olma"]["rang"]["rang"]), barg=b(.75)),
+        "piyola": lambda: dict(rang=ch(R8), dasta=True, likop=b(.6), bug=b(.5), naqsh=b(.5)),
+        "choynak": lambda: dict(rang=ch(R8), tutqich=True, nuqta=b(.6)),
+        "tort": lambda: dict(rang=ch(_FQ_TUR["tort"]["rang"]["rang"]), sham=b(.7), gilos=b(.6)),
+        "likop": lambda: dict(n=ch([2, 3])),
+        "guldon": lambda: dict(rang=ch(R8), gul=ch(R8), n=ch([2, 3])),
+        "soat": lambda: dict(rang=ch(R8), soat=ch([1, 2, 3, 4, 5, 7, 8, 9, 10, 11])),
+        "ramka": lambda: dict(rang=ch(_FQ_TUR["ramka"]["rang"]["rang"]), quyosh=b(.8)),
+        "qorbobo": lambda: dict(sharf_rang=ch(R8), shlyapa=b(.7), burun=True, tugma=b(.8), qol=b(.8), sharf=b(.8)),
+        "qor_parcha": lambda: dict(rang=(255, 255, 255)),
+        "chana": lambda: dict(rang=ch(_FQ_TUR["chana"]["rang"]["rang"])),
+    }[tur]()
+
+
+def _fq_quti(o):
+    q = _FQ_TUR[o["tur"]]["quti"]
+    if callable(q):
+        q = q(o)
+    s = o["s"]
+    return (o["x"] + q[0] * s, o["y"] + q[1] * s, o["x"] + q[2] * s, o["y"] + q[3] * s)
+
+
+def _fq_kesish(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    return w * h / max(1.0, min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])))
+
+
+class _FqJoy:
+    """Ob'ektlarni bir-birining ustiga tushmaydigan qilib joylaydi."""
+    def __init__(self, rnd):
+        self.rnd, self.qutilar, self.obj = rnd, [], []
+
+    def qoy(self, tur, xr, yr, sr, qat=1, ust=.1, **par):
+        rnd = self.rnd
+        for _ in range(60):
+            o = dict(tur=tur, x=rnd.uniform(*xr), y=rnd.uniform(*yr), s=rnd.uniform(*sr), qat=qat)
+            o.update(_fq_asl(tur, rnd))
+            o.update(par)
+            b = _fq_quti(o)
+            if b[0] < 8 or b[2] > _FQ_PW - 8 or b[1] < 8 or b[3] > _FQ_PH - 4:
+                continue
+            if all(_fq_kesish(b, q) <= ust for q in self.qutilar):
+                self.qutilar.append(b)
+                self.obj.append(o)
+                return o
+        return None
+
+    def kop(self, tur, n, *a, **k):
+        for _ in range(n):
+            self.qoy(tur, *a, **k)
+
+
+# ---- mavzular: har biri (fon chizuvchi funksiya, ob'ektlar) qaytaradi
+def _fq_m_bog(rnd):
+    osmon = rnd.choice([((110, 185, 255), (205, 235, 255)), ((255, 180, 150), (255, 232, 200)),
+                        ((150, 165, 255), (225, 215, 255)), ((90, 200, 230), (210, 245, 240))])
+    yer = rnd.choice([((120, 200, 90), (80, 160, 70)), ((150, 210, 90), (100, 170, 60))])
+    t1, t2 = rnd.uniform(150, 350), rnd.uniform(600, 850)
+    yol = rnd.random() < .6
+    yx = rnd.uniform(300, 700)
+
+    def fon(k):
+        im = _fq_gradient(_FQ_PW * k, _FQ_PH * k, *osmon)
+        q = _FqQalam(im, k)
+        q.ell(t1, 470, 400, 140, _qb_och(yer[0], .25), kontur=False)
+        q.ell(t2, 480, 430, 150, _qb_och(yer[0], .12), kontur=False)
+        im.paste(_fq_gradient(_FQ_PW * k, 200 * k, *yer), (0, 440 * k))
+        if yol:
+            q.poly([(yx - 30, 440), (yx + 30, 440), (yx + 120, 640), (yx - 120, 640)], (236, 214, 170), kontur=False)
+        return im
+    j = _FqJoy(rnd)
+    j.qoy("uy", (130, 870), (450, 500), (.95, 1.15), qat=2)
+    j.kop("daraxt", rnd.randint(2, 3), (80, 920), (450, 560), (.8, 1.05), qat=2)
+    j.qoy(rnd.choice(["quyosh", "quyosh", "oy"]), (70, 930), (60, 120), (.9, 1.1), qat=0)
+    j.kop("bulut", rnd.randint(2, 3), (90, 910), (50, 170), (.75, 1.15), qat=0)
+    j.kop("qush", rnd.randint(1, 2), (70, 930), (110, 280), (.75, .95), qat=0)
+    j.kop("shar", rnd.randint(0, 2), (60, 940), (80, 260), (.8, 1.0), qat=0)
+    j.kop("kapalak", rnd.randint(1, 2), (60, 940), (300, 430), (.75, .95))
+    j.kop("gul", rnd.randint(3, 5), (40, 960), (530, 628), (.8, 1.05), qat=2)
+    j.kop("qoziqorin", rnd.randint(1, 2), (50, 950), (550, 628), (.8, 1.0), qat=2)
+    return fon, j.obj
+
+
+def _fq_m_dengiz(rnd):
+    suv = rnd.choice([((60, 170, 225), (12, 70, 130)), ((40, 185, 195), (10, 85, 115)),
+                      ((80, 140, 230), (25, 45, 120))])
+    qum = rnd.choice([(238, 214, 156), (232, 200, 150), (244, 224, 180)])
+    nurlar = [(rnd.uniform(0, 1000), rnd.uniform(40, 90)) for _ in range(4)]
+    tosh = [(rnd.uniform(0, 1000), rnd.uniform(575, 630), rnd.uniform(4, 9)) for _ in range(14)]
+
+    def fon(k):
+        im = _fq_gradient(_FQ_PW * k, _FQ_PH * k, *suv)
+        q = _FqQalam(im, k)
+        for x, w in nurlar:
+            q.poly([(x - w / 2, 0), (x + w / 2, 0), (x + w * 1.6 - 150, 520), (x - 150, 520)],
+                   _qb_aralash(suv[0], (255, 255, 255), .12), kontur=False)
+        q.poly([(0, 545)] + [(i * 50, 540 + 14 * math.sin(i * .9)) for i in range(21)] + [(1000, 640), (0, 640)],
+               qum, kontur=False)
+        for x, y, r in tosh:
+            q.ell(x, y, r * 1.4, r, _qb_tuq(qum, .12), kontur=False)
+        return im
+    j = _FqJoy(rnd)
+    j.qoy("sandiq", (100, 900), (590, 630), (.95, 1.15), qat=2) if rnd.random() < .7 else None
+    j.kop("suvoti", rnd.randint(2, 3), (60, 940), (585, 630), (.9, 1.1), qat=1)
+    j.kop("baliq", rnd.randint(4, 5), (90, 910), (80, 440), (.7, 1.05))
+    j.qoy("qisqichbaqa", (80, 920), (595, 625), (.85, 1.0), qat=2) if rnd.random() < .7 else None
+    j.kop("chiganoq", rnd.randint(1, 2), (60, 940), (590, 628), (.8, 1.0), qat=2)
+    j.kop("dyulduz", rnd.randint(1, 2), (60, 940), (560, 600), (.8, 1.0), qat=2)
+    j.kop("tosh", rnd.randint(1, 2), (60, 940), (590, 630), (.8, 1.1), qat=2)
+    j.kop("pufak", rnd.randint(2, 3), (40, 960), (80, 480), (.9, 1.2))
+    return fon, j.obj
+
+
+def _fq_m_koinot(rnd):
+    osmon = rnd.choice([((14, 16, 52), (52, 24, 86)), ((8, 28, 62), (30, 62, 104)), ((40, 10, 52), (86, 32, 96))])
+    yulduzlar = [(rnd.uniform(0, 1000), rnd.uniform(0, 640), rnd.uniform(1, 2.6)) for _ in range(110)]
+    tuman = [(rnd.uniform(100, 900), rnd.uniform(100, 540), rnd.uniform(140, 260)) for _ in range(2)]
+
+    def fon(k):
+        im = _fq_gradient(_FQ_PW * k, _FQ_PH * k, *osmon)
+        kich = Image.new("RGB", (250, 160), (0, 0, 0))
+        dk = ImageDraw.Draw(kich)
+        for x, y, r in tuman:
+            dk.ellipse([(x - r) / 4, (y - r * .6) / 4, (x + r) / 4, (y + r * .6) / 4], fill=(70, 40, 110))
+        kich = kich.filter(ImageFilter.GaussianBlur(10)).resize(im.size, Image.BILINEAR)
+        im = ImageChops.add(im, kich)
+        q = _FqQalam(im, k)
+        for x, y, r in yulduzlar:
+            q.doira(x, y, r, (255, 255, 240), kontur=False)
+        return im
+    j = _FqJoy(rnd)
+    j.kop("sayyora", rnd.randint(3, 4), (90, 910), (80, 560), (.8, 1.1))
+    j.qoy("raketa", (80, 920), (90, 500), (.9, 1.1))
+    j.qoy("oy", (60, 940), (60, 580), (.9, 1.1))
+    j.qoy("likopcha", (90, 910), (60, 500), (.85, 1.05))
+    j.kop("tosh", rnd.randint(1, 2), (60, 940), (60, 620), (.5, .7), rang=(140, 130, 140))
+    j.qoy("raketa", (80, 920), (90, 500), (.7, .85)) if rnd.random() < .4 else None
+    j.kop("yulduzcha", rnd.randint(6, 9), (30, 970), (30, 610), (.9, 1.3))
+    return fon, j.obj
+
+
+def _fq_m_shahar(rnd):
+    osmon = rnd.choice([((110, 185, 255), (210, 235, 255)), ((255, 170, 130), (255, 225, 190)),
+                        ((170, 200, 255), (235, 240, 255))])
+    uzoq = [(rnd.uniform(0, 1000), rnd.uniform(60, 120), rnd.uniform(120, 240)) for _ in range(9)]
+    chiziqlar = rnd.uniform(0, 80)
+
+    def fon(k):
+        im = _fq_gradient(_FQ_PW * k, _FQ_PH * k, *osmon)
+        q = _FqQalam(im, k)
+        for x, w, h in uzoq:
+            q.rect(x - w / 2, 522 - h, x + w / 2, 522, _qb_aralash(osmon[1], (120, 130, 160), .35), kontur=False)
+        q.rect(0, 518, 1000, 548, (205, 205, 210), kontur=False)
+        q.rect(0, 548, 1000, 640, (90, 92, 100), kontur=False)
+        for i in range(-1, 9):
+            x = chiziqlar + i * 130
+            q.rect(x, 590, x + 70, 598, (245, 245, 245), kontur=False)
+        return im
+    j = _FqJoy(rnd)
+    for i in range(rnd.randint(3, 4)):
+        j.qoy("bino", (70, 930), (522, 522), (1, 1), ust=.18)
+    j.qoy(rnd.choice(["quyosh", "bulut"]), (70, 930), (55, 110), (.8, 1.0), qat=0)
+    j.kop("bulut", rnd.randint(1, 2), (90, 910), (45, 130), (.7, 1.0), qat=0)
+    j.qoy("svetofor", (40, 960), (538, 545), (.85, .9), qat=2, ust=.25)
+    j.kop("daraxt", rnd.randint(1, 2), (60, 940), (535, 545), (.7, .8), qat=2, ust=.25)
+    j.kop("mashina", 2, (90, 910), (600, 632), (.9, 1.05), qat=3)
+    j.qoy("qush", (70, 930), (40, 160), (.7, .85), qat=0)
+    return fon, j.obj
+
+
+def _fq_m_oshxona(rnd):
+    devor = rnd.choice([(255, 236, 210), (220, 240, 228), (230, 228, 255), (255, 224, 230)])
+    stol = rnd.choice([(196, 136, 84), (170, 110, 70), (210, 160, 110)])
+    oyna_x = rnd.uniform(380, 620)
+
+    def fon(k):
+        im = Image.new("RGB", (_FQ_PW * k, _FQ_PH * k), devor)
+        q = _FqQalam(im, k)
+        for i in range(0, 1000, 50):
+            q.rect(i, 300, i + 50, 440, _qb_tuq(devor, .04) if (i // 50) % 2 else _qb_och(devor, .3), kontur=False)
+        q.rect(oyna_x - 90, 40, oyna_x + 90, 220, (170, 220, 250), kontur=(150, 120, 90))
+        q.rect(oyna_x - 4, 40, oyna_x + 4, 220, (150, 120, 90), kontur=False)
+        q.rect(0, 440, 1000, 640, stol, kontur=False)
+        q.rect(0, 432, 1000, 452, _qb_och(stol, .2), kontur=False)
+        return im
+    j = _FqJoy(rnd)
+    j.qutilar.append((oyna_x - 96, 34, oyna_x + 96, 226))
+    j.qoy("soat", (60, 940), (70, 230), (.9, 1.1), qat=0)
+    j.qoy("ramka", (60, 940), (70, 240), (.9, 1.1), qat=0)
+    j.qoy("choynak", (90, 910), (500, 600), (.95, 1.1), qat=2)
+    j.qoy("tort", (90, 910), (500, 610), (.9, 1.05), qat=2)
+    j.qoy("guldon", (60, 940), (470, 560), (.9, 1.05), qat=2)
+    j.kop("piyola", rnd.randint(1, 2), (60, 940), (500, 620), (.9, 1.05), qat=2)
+    j.qoy("likop", (70, 930), (520, 625), (.9, 1.05), qat=2)
+    j.kop("olma", rnd.randint(3, 4), (40, 960), (520, 628), (.9, 1.1), qat=2)
+    j.qoy("ramka", (60, 940), (70, 240), (.75, .9), qat=0)
+    return fon, j.obj
+
+
+def _fq_m_qish(rnd):
+    osmon = rnd.choice([((140, 195, 240), (225, 240, 255)), ((110, 120, 190), (215, 195, 230)),
+                        ((60, 70, 130), (140, 130, 190))])
+    qorlar = [(rnd.uniform(0, 1000), rnd.uniform(0, 440), rnd.uniform(2, 4.5)) for _ in range(70)]
+    t1, t2 = rnd.uniform(150, 400), rnd.uniform(550, 850)
+
+    def fon(k):
+        im = _fq_gradient(_FQ_PW * k, _FQ_PH * k, *osmon)
+        q = _FqQalam(im, k)
+        q.ell(t1, 470, 420, 140, (225, 235, 250), kontur=False)
+        q.ell(t2, 480, 440, 150, (235, 242, 252), kontur=False)
+        im.paste(_fq_gradient(_FQ_PW * k, 200 * k, (248, 251, 255), (215, 228, 245)), (0, 440 * k))
+        for x, y, r in qorlar:
+            q.doira(x, y, r, (255, 255, 255), kontur=False)
+        return im
+    j = _FqJoy(rnd)
+    j.qoy("uy", (130, 870), (450, 500), (.95, 1.1), qat=2, qor=True)
+    j.kop("archa", rnd.randint(3, 4), (60, 940), (450, 580), (.75, 1.05), qat=2, qor=True)
+    j.kop("qorbobo", rnd.randint(1, 2), (70, 930), (500, 628), (.85, 1.0), qat=2)
+    j.qoy("chana", (70, 930), (560, 628), (.9, 1.05), qat=2)
+    j.qoy(rnd.choice(["quyosh", "oy"]), (70, 930), (60, 120), (.85, 1.0), qat=0)
+    j.kop("bulut", rnd.randint(1, 2), (90, 910), (50, 160), (.75, 1.05), qat=0)
+    j.kop("qor_parcha", rnd.randint(3, 5), (40, 960), (40, 330), (.9, 1.2), qat=0)
+    j.qoy("qush", (70, 930), (120, 300), (.7, .85), qat=0) if rnd.random() < .6 else None
+    return fon, j.obj
+
+
+_FQ_MAVZU_FN = {"bog": _fq_m_bog, "dengiz": _fq_m_dengiz, "koinot": _fq_m_koinot, "shahar": _fq_m_shahar,
+                "oshxona": _fq_m_oshxona, "qish": _fq_m_qish}
+
+
+def _fq_rasm(fon, objlar, k):
+    im = fon.copy()
+    q = _FqQalam(im, k)
+    for o in objlar:
+        if not o.get("yoq"):
+            _FQ_TUR[o["tur"]]["chiz"](q, o)
+    return im
+
+
+def _fq_rang_masofa(a, b):
+    return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
+
+
+def _fq_ozgartir(o, tur, rnd):
+    """Bitta ob'ektni o'zgartirish (farq). None — bu ob'ektda bunday farq qilib bo'lmaydi."""
+    info = _FQ_TUR[o["tur"]]
+    o2 = dict(o)
+    if tur == "yoq":
+        o2["yoq"] = True
+    elif tur == "yon":
+        o2["yon"] = -o["yon"]
+    elif tur == "katta":
+        o2["s"] = o["s"] * rnd.choice([1.3, .72])
+    elif tur.startswith("rang:"):
+        kalit = tur[5:]
+        var = [c for c in info["rang"][kalit] if _fq_rang_masofa(c, o[kalit]) > 120]
+        if not var:
+            return None
+        o2[kalit] = rnd.choice(var)
+    elif tur.startswith("detal:"):
+        kalit = tur[6:]
+        var = [v for v in info["detal"][kalit] if v != o[kalit]]
+        if not var:
+            return None
+        o2[kalit] = rnd.choice(var)
+    return o2
+
+
+# qiyinlik: farq turlari og'irligi, farq eng kamida necha piksel o'zgartirishi kerak
+_FQ_DARAJA = {
+    "oson": dict(vazn={"yoq": 4, "rang": 3, "detal": 1, "yon": 1}, min_px=1400),
+    "orta": dict(vazn={"yoq": 1.6, "rang": 2, "detal": 2.4, "yon": 1}, min_px=650),
+    "qiyin": dict(vazn={"yoq": 1, "rang": 1, "detal": 3, "yon": 1, "katta": 1}, min_px=300),
+}
+
+
+def _fq_juftlik(mavzu, rnd, n, daraja):
+    """Ikki rasm va farqlar: (rasm_A, rasm_B, [(x0, y0, x1, y1), ...]) — farqlar rasm koordinatalarida."""
+    D = _FQ_DARAJA.get(daraja, _FQ_DARAJA["orta"])
+    eng_yaxshi = None
+    for _urinish in range(6):
+        fon_fn, objlar = _FQ_MAVZU_FN[mavzu](rnd)
+        objlar.sort(key=lambda o: (o.get("qat", 1), o["y"]))
+        fon1 = fon_fn(1)
+        asos1 = _fq_rasm(fon1, objlar, 1)
+        nomzod = []
+        for i, o in enumerate(objlar):
+            info = _FQ_TUR[o["tur"]]
+            turlar = [("yoq", D["vazn"]["yoq"])]
+            for kl in info.get("rang", {}):
+                turlar.append(("rang:" + kl, D["vazn"]["rang"]))
+            for kl in info.get("detal", {}):
+                turlar.append(("detal:" + kl, D["vazn"]["detal"]))
+            if info.get("yon"):
+                turlar.append(("yon", D["vazn"]["yon"]))
+            if "katta" in D["vazn"]:
+                turlar.append(("katta", D["vazn"]["katta"]))
+            for t_, v_ in turlar:
+                nomzod.append((rnd.random() ** (1.0 / v_), i, t_))
+        nomzod.sort(reverse=True)
+        tanlangan, band = [], set()
+        for _, i, t_ in nomzod:
+            if i in band:
+                continue
+            o2 = _fq_ozgartir(objlar[i], t_, rnd)
+            if o2 is None:
+                continue
+            sinov = list(objlar)
+            sinov[i] = o2
+            farq = ImageChops.difference(asos1, _fq_rasm(fon1, sinov, 1)).convert("L").point(
+                lambda v: 255 if v > 40 else 0)
+            bb = farq.getbbox()
+            if not bb:
+                continue
+            px = farq.histogram()[255]
+            w, h = bb[2] - bb[0], bb[3] - bb[1]
+            if px < D["min_px"] or w > 300 or h > 260 or min(w, h) < 14:
+                continue
+            kb = (bb[0] - 22, bb[1] - 22, bb[2] + 22, bb[3] + 22)
+            if any(not (kb[2] < b[0] or kb[0] > b[2] or kb[3] < b[1] or kb[1] > b[3]) for _, _, _, b in tanlangan):
+                continue
+            tanlangan.append((i, o2, rnd.choice("AB"), bb))
+            band.add(i)
+            if len(tanlangan) >= n:
+                break
+        if eng_yaxshi is None or len(tanlangan) > len(eng_yaxshi[2]):
+            eng_yaxshi = (fon_fn, objlar, tanlangan)
+        if len(tanlangan) >= n:
+            break
+    fon_fn, objlar, tanlangan = eng_yaxshi
+    A, B = list(objlar), list(objlar)
+    for i, o2, tomon, _ in tanlangan:
+        (A if tomon == "A" else B)[i] = o2
+    fon2 = fon_fn(_FQ_K)
+    rA = _fq_rasm(fon2, A, _FQ_K).resize((_FQ_PW, _FQ_PH), Image.LANCZOS)
+    rB = _fq_rasm(fon2, B, _FQ_K).resize((_FQ_PW, _FQ_PH), Image.LANCZOS)
+    farqlar = sorted((bb for *_, bb in tanlangan), key=lambda b: ((b[1] + b[3]) // 160, (b[0] + b[2]) / 2))
+    return rA, rB, farqlar
+
+
+def _fq_lupa(d, x, y, r, alfa=255):
+    """Lupa (kattalashtiruvchi oyna) belgisi."""
+    a = math.radians(45)
+    x1, y1 = x + r * math.cos(a), y + r * math.sin(a)
+    d.line([(x1, y1), (x1 + r * .95, y1 + r * .95)], fill=(60, 40, 30, alfa), width=int(r * .42))
+    d.line([(x1 + r * .2, y1 + r * .2), (x1 + r * .9, y1 + r * .9)], fill=(150, 95, 55, alfa), width=int(r * .3))
+    d.ellipse([x - r, y - r, x + r, y + r], fill=(200, 235, 255, int(alfa * .35)), outline=(60, 40, 30, alfa),
+              width=int(r * .2))
+    d.ellipse([x - r * .82, y - r * .82, x + r * .82, y + r * .82], outline=(250, 250, 250, alfa), width=int(r * .08))
+    d.arc([x - r * .6, y - r * .6, x + r * .6, y + r * .6], 200, 260, fill=(255, 255, 255, alfa), width=int(r * .1))
+
+
+class _QbFarqBosqich:
+    """«Farqni top»: tepada va pastda ikki rasm, n ta farq, 15 soniya."""
+    turi = "farq"
+
+    def __init__(self, tur, daraja, rnd, nomer, til, bosh_t, boss=False, ishlatilgan=None):
+        self.tur, self.rnd, self.til, self.daraja = tur, rnd, til, daraja
+        T = QB_MATN[til]
+        self.bosh = bosh_t
+        self.fon = rnd.choice(_QB_FONLAR)
+        self.n = 6 if boss else (4 if daraja == "oson" else 5)
+        band = ishlatilgan if ishlatilgan is not None else []
+        bosh_ = [m for m in FQ_MAVZULAR if m not in band] or list(FQ_MAVZULAR)
+        if len(bosh_) == len(FQ_MAVZULAR):
+            band.clear()
+        self.mavzu = rnd.choice(bosh_)
+        band.append(self.mavzu)
+        self.urug = rnd.random()
+        self.vaqt = _FQ_VAQT
+        self.t_kor = (0.0, 1.0)
+        self.t_izla = (1.0, 1.0 + self.vaqt)
+        self.t_sanoq = (self.t_izla[1] - 3, self.t_izla[1])
+        self.t_savol = self.t_izla
+        self.ochish = [self.t_izla[1] + .8 + k * .65 for k in range(self.n)]
+        self.t_javob = (self.ochish[-1] + .5, self.ochish[-1] + 2.6)
+        self.davom = self.t_javob[1]
+        self.javob = [self.n]
+        self.savol = T["farq_sarl"].format(n=self.n)
+        self.javob_matn = T["farq_topding"]
+        self.sarlavha2 = ""
+        self.zarblar = []
+        self._tayyor = None
+
+    def tayyorla(self):
+        if self._tayyor is None:
+            r = random.Random(self.urug)
+            A, B, farqlar = _fq_juftlik(self.mavzu, r, self.n, self.daraja)
+            self._tayyor = (A, B, farqlar)
+            if len(farqlar) != self.n:          # kamdan-kam: farqlar kamroq topilsa
+                self.n = len(farqlar)
+                self.javob = [self.n]
+                self.ochish = self.ochish[:self.n]
+                if hasattr(self, "sarlavha_osti"):
+                    self.sarlavha_osti = QB_MATN[self.til]["farq_sarl"].format(n=self.n)
+        return self._tayyor
+
+    def asos(self):
+        A, B, _ = self.tayyorla()
+        im = _qb_fon(*self.fon)
+        d = ImageDraw.Draw(im, "RGBA")
+        for y in (_FQ_YA, _FQ_YB):
+            d.rounded_rectangle([_FQ_X0 - 8, y - 8 + 8, _FQ_X0 + _FQ_PW + 8, y + _FQ_PH + 8 + 8], radius=22,
+                                fill=(0, 0, 0, 90))
+            d.rounded_rectangle([_FQ_X0 - 8, y - 8, _FQ_X0 + _FQ_PW + 8, y + _FQ_PH + 8], radius=22,
+                                fill=(255, 255, 255))
+        m = Image.new("L", (_FQ_PW, _FQ_PH), 0)
+        ImageDraw.Draw(m).rounded_rectangle([0, 0, _FQ_PW - 1, _FQ_PH - 1], radius=16, fill=255)
+        im.paste(A, (_FQ_X0, _FQ_YA), m)
+        im.paste(B, (_FQ_X0, _FQ_YB), m)
+        return im
+
+    def chiz(self, img, d, t, T):
+        _, _, farqlar = self.tayyorla()
+        # vaqt chizig'i
+        i0, i1 = self.t_izla
+        bx0, bx1, by = 200, 860, 290
+        if t < i1 + .8:
+            qol = max(0.0, min(self.vaqt, i1 - t))
+            u = qol / self.vaqt
+            oxir = qol <= 3.0 and t >= i0
+            rang = (255, 80, 80) if oxir else (255, 214, 64)
+            d.rounded_rectangle([bx0, by - 12, bx1, by + 12], radius=12, fill=(0, 0, 0, 110))
+            if u > 0:
+                d.rounded_rectangle([bx0 + 3, by - 9, bx0 + 3 + max(18, (bx1 - bx0 - 6) * u), by + 9], radius=9,
+                                    fill=rang + (255,))
+            son = str(int(math.ceil(qol))) if t >= i0 else str(int(self.vaqt))
+            pul = 1 + (.18 * max(0.0, 1 - ((i1 - t) % 1) * 3) if oxir and qol > 0 else 0)
+            d.ellipse([bx1 + 22, by - 40, bx1 + 102, by + 40], fill=(0, 0, 0, 120), outline=rang + (255,), width=5)
+            _qb_matn(d, (bx1 + 62, by + 2), son, int(46 * pul), rang=(255, 255, 255), soya=False)
+            _fq_lupa(d, bx0 - 62, by - 6, 30)
+        else:
+            topildi = sum(1 for tt in self.ochish if t >= tt)
+            _qb_matn(d, (_QB_W / 2, by), f"{topildi} / {self.n}", 54, rang=(140, 240, 90), chiziq=3,
+                     chiziq_rang=(10, 40, 10))
+        # «Vaqt tugadi!»
+        if i1 <= t < i1 + 1.2:
+            u = (t - i1) / 1.2
+            a = int(255 * min(1.0, u * 5) * min(1.0, (1 - u) * 4))
+            sk = _qb_chiq(min(1.0, u * 3))
+            o_ = _qb_sigdir(d, T["vaqt_tugadi"], 96, _QB_W - 120)
+            d.rounded_rectangle([90, _FQ_YB - 95, _QB_W - 90, _FQ_YB + 75], radius=40, fill=(200, 30, 50, int(a * .9)))
+            _qb_matn(d, (_QB_W / 2, _FQ_YB - 10), T["vaqt_tugadi"], int(o_ * (.6 + .4 * sk)), rang=(255, 255, 255),
+                     alfa=a, chiziq=3, chiziq_rang=(80, 10, 20))
+        # farqlarni doira bilan ko'rsatish
+        for k, (bb, tt) in enumerate(zip(farqlar, self.ochish)):
+            if t < tt:
+                continue
+            sk = max(.05, _qb_chiq(min(1.0, (t - tt) / .35)))
+            cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
+            rx = max(38, (bb[2] - bb[0]) / 2 + 20) * sk
+            ry = max(38, (bb[3] - bb[1]) / 2 + 20) * sk
+            for py in (_FQ_YA, _FQ_YB):
+                x, y = _FQ_X0 + cx, py + cy
+                d.ellipse([x - rx, y - ry, x + rx, y + ry], outline=(255, 255, 255, 230), width=12)
+                d.ellipse([x - rx, y - ry, x + rx, y + ry], outline=(235, 30, 50, 255), width=7)
+                if sk > .9:
+                    nx, ny = x + rx * .72, y - ry * .72
+                    d.ellipse([nx - 19, ny - 19, nx + 19, ny + 19], fill=(235, 30, 50, 255),
+                              outline=(255, 255, 255, 255), width=3)
+                    d.text((nx, ny + 1), str(k + 1), font=shrift(22), fill=(255, 255, 255, 255), anchor="mm")
+        # «Nechtasini topding?»
+        j0 = self.t_javob[0]
+        if t >= j0:
+            a = int(255 * min(1.0, (t - j0) / .3))
+            sk = _qb_chiq(min(1.0, (t - j0) / .4))
+            o_ = _qb_sigdir(d, T["farq_topding"], 60, _QB_W - 100)
+            _qb_matn(d, (_QB_W / 2, 1712), T["farq_topding"], int(o_ * (.7 + .3 * sk)), rang=(255, 214, 64),
+                     alfa=a, chiziq=3, chiziq_rang=(60, 20, 10))
+            rr = random.Random(int(self.bosh * 100))
+            q = t - j0
+            for k in range(36):
+                x0 = rr.uniform(80, _QB_W - 80)
+                x = x0 + rr.uniform(-160, 160) * q
+                y = 1680 + rr.uniform(-1100, -600) * q + 900 * q * q
+                if y > _QB_H or q > 2.2:
+                    continue
+                c = rr.choice(((255, 214, 64), (140, 240, 90), (255, 110, 160), (90, 200, 255)))
+                s_ = rr.uniform(7, 13)
+                d.rectangle([x - s_, y - s_ / 2, x + s_, y + s_ / 2], fill=c + (int(255 * max(0, 1 - q / 2.2)),))
+
+    def joy_y_past(self):
+        return _FQ_YB + _FQ_PH
+
+
 # ---------------------------------------------------------------- sahna
 class _QbSahna:
     def __init__(self, raqam, uslub, daraja, bosqichlar, boss, til, bezak):
         self.raqam = int(raqam)
         self.til = til if til in QB_MATN else "uz"
         self.bezak = dict(QB_BEZAK_ASL, **(bezak or {}))
-        self.uslub = uslub if uslub in ("stakan", "sharcha", "aralash") else "aralash"
+        self.uslub = uslub if uslub in ("stakan", "sharcha", "aralash", "farq") else "aralash"
         daraja = daraja if daraja in _QB_DARAJA else "orta"
-        rnd = random.Random(self.raqam * 7919 + {"stakan": 1, "sharcha": 2, "aralash": 3}[self.uslub] * 104729
+        rnd = random.Random(self.raqam * 7919 + {"stakan": 1, "sharcha": 2, "aralash": 3, "farq": 4}[self.uslub] * 104729
                             + {"oson": 0, "orta": 11, "qiyin": 23}[daraja])
         self.rnd = rnd
         T = QB_MATN[self.til]
@@ -6828,7 +7994,9 @@ class _QbSahna:
         for i in range(n):
             oxirgi = i == n - 1
             bs = boss and oxirgi and n >= 1
-            if self.uslub == "stakan":
+            if self.uslub == "farq":
+                tur_ = "farq"
+            elif self.uslub == "stakan":
                 tur_ = "stakan"
             elif self.uslub == "sharcha":
                 tur_ = "sharcha"
@@ -6838,7 +8006,9 @@ class _QbSahna:
                     tur_ = "sharcha" if reja[-1][0] == "stakan" else "stakan"
             # qiyinlik oxiriga qarab biroz oshadi
             dd = darajalar[min(2, di + (1 if (n >= 3 and i >= n - 1 and not bs) else 0))]
-            if tur_ == "stakan":
+            if tur_ == "farq":
+                v = "boss" if bs else "oddiy"
+            elif tur_ == "stakan":
                 if bs:
                     v = "boss"
                 else:
@@ -6848,22 +8018,27 @@ class _QbSahna:
             reja.append((tur_, v, dd, bs))
         # ketma-ket ikkita bir xil ko'rinish bo'lmasin
         for i in range(1, len(reja)):
-            if reja[i][:2] == reja[i - 1][:2] and not reja[i][3]:
+            if reja[i][:2] == reja[i - 1][:2] and not reja[i][3] and reja[i][0] != "farq":
                 t_, v_, dd_, bs_ = reja[i]
                 alt = {"oddiy": "ikki", "ikki": "oddiy", "bir": "ikki"}[v_]
                 reja[i] = (t_, alt, dd_, bs_)
         self.T_kirish = 2.0
         t = self.T_kirish
         self.bosqichlar = []
+        mavzular = []
         for i, (tur_, v, dd, bs) in enumerate(reja):
-            if tur_ == "stakan":
+            if tur_ == "farq":
+                b = _QbFarqBosqich(v, dd, random.Random(rnd.random()), i + 1, self.til, t, boss=bs,
+                                   ishlatilgan=mavzular)
+            elif tur_ == "stakan":
                 b = _QbStakanBosqich(v, dd, random.Random(rnd.random()), i + 1, self.til, t)
             else:
                 b = _QbSharchaBosqich(v, dd, random.Random(rnd.random()), i + 1, self.til, t, boss=bs)
             b.turi = tur_
             b.boss = bs
             b.sarlavha = T["boss"] if bs else T["bosqich"].format(n=i + 1)
-            b.sarlavha_osti = T["stakan_sarl"] if tur_ == "stakan" else T["sharcha_sarl"]
+            b.sarlavha_osti = (T["farq_sarl"].format(n=b.n) if tur_ == "farq" else
+                               T["stakan_sarl"] if tur_ == "stakan" else T["sharcha_sarl"])
             self.bosqichlar.append(b)
             t += b.davom + .5
         self.T_oxir_bosh = t
@@ -6932,6 +8107,8 @@ class _QbSahna:
         return self._bezak(img, t)
 
     def _bosqich_matnlari(self, img, d, b, tl, T):
+        if b.turi == "farq":                       # «Farqni top» o'z matnlarini o'zi chizadi
+            return
         # 3-2-1 sanoq
         s0, s1 = b.t_sanoq
         if s0 <= tl < s1:
@@ -7000,13 +8177,24 @@ class _QbSahna:
                        (cx + 1500 * math.cos(a + .09), cy + 1500 * math.sin(a + .09))], fill=(255, 255, 255, 14))
         # bir nechta stakan / sharcha bezak
         b = self.bosqichlar[0]
-        spr = _qb_stakan(150, _QB_STAKAN_RANG[self.raqam % len(_QB_STAKAN_RANG)], _QB_NAQSHLAR[self.raqam % 6])
-        for k, x in enumerate((250, 540, 830)):
-            yy = 1180 + 30 * math.sin(t * 4 + k)
-            yy += (1 - _qb_chiq(min(1.0, max(0.0, (t - .2 - k * .12) / .5)))) * 900
-            img.paste(spr, (int(x - spr.width / 2), int(yy - spr.height / 2)), spr)
-        sh = _qb_shar(26, _QB_KOPTOK[self.raqam % len(_QB_KOPTOK)], nur=True)
-        img.paste(sh, (int(540 - sh.width / 2 + 290 * math.sin(t * 3)), int(1330 - sh.height / 2)), sh)
+        if self.uslub == "farq":
+            A, B, _ = b.tayyorla()
+            for k, (rasm, x, burchak) in enumerate(((A, 300, 6), (B, 780, -6))):
+                kich = rasm.resize((400, 256), Image.LANCZOS)
+                ram = Image.new("RGBA", (416, 272), (255, 255, 255, 255))
+                ram.paste(kich, (8, 8))
+                ram = ram.rotate(burchak + 2 * math.sin(t * 2 + k), expand=True, resample=Image.BICUBIC)
+                yy = 1200 + (1 - _qb_chiq(min(1.0, max(0.0, (t - .15 - k * .15) / .5)))) * 900
+                img.paste(ram, (int(x - ram.width / 2), int(yy - ram.height / 2)), ram)
+            _fq_lupa(d, 540 + 330 * math.sin(t * 2.2), 1210 + 60 * math.cos(t * 3.1), 70)
+        else:
+            spr = _qb_stakan(150, _QB_STAKAN_RANG[self.raqam % len(_QB_STAKAN_RANG)], _QB_NAQSHLAR[self.raqam % 6])
+            for k, x in enumerate((250, 540, 830)):
+                yy = 1180 + 30 * math.sin(t * 4 + k)
+                yy += (1 - _qb_chiq(min(1.0, max(0.0, (t - .2 - k * .12) / .5)))) * 900
+                img.paste(spr, (int(x - spr.width / 2), int(yy - spr.height / 2)), spr)
+            sh = _qb_shar(26, _QB_KOPTOK[self.raqam % len(_QB_KOPTOK)], nur=True)
+            img.paste(sh, (int(540 - sh.width / 2 + 290 * math.sin(t * 3)), int(1330 - sh.height / 2)), sh)
         o_ = _qb_sigdir(d, T["nomi"], 104, _QB_W - 80)
         _qb_matn(d, (_QB_W / 2, 640 - (1 - u) * 300), T["nomi"], int(o_ * (.6 + .4 * u)), rang=(255, 214, 64),
                  chiziq=5, chiziq_rang=(60, 20, 10))
@@ -7175,6 +8363,20 @@ class _QbSahna:
         for b in self.bosqichlar:
             b0 = b.bosh
             ton(b0 + .05, 520, .25, .08, 780)
+            if b.turi == "farq":
+                i0, i1 = b.t_izla
+                ton(b0 + i0, 880, .35, .07, 1320)
+                for k in range(1, int(i1 - i0)):
+                    tt = i0 + k
+                    oxirgi = i1 - tt <= 3.01
+                    ton(b0 + tt, 1500 if k % 2 else 1200, .12 if oxirgi else .05, .08 if oxirgi else .03, garm=0)
+                ton(b0 + i1, 620, .55, .09, 310)                       # vaqt tugadi
+                for k, tt in enumerate(b.ochish):                      # har bir farq — ding
+                    ton(b0 + tt, 660 * 2 ** (k * 2 / 12), .35, .08)
+                j0 = b0 + b.t_javob[0]
+                for k, f in enumerate((523, 659, 784, 1047)):
+                    ton(j0 + k * .09, f, .5, .07)
+                continue
             if b.turi == "stakan":
                 ton(b0 + b.t_kor[0] + .1, 660, .35, .07)
                 for t0, d_ in b.zarblar:
@@ -7229,11 +8431,12 @@ def topqir_muqova(sahna, yol):
     img = img.convert("RGBA")
     qat = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(qat)
-    d.rectangle([0, 0, _QB_W, 330], fill=(0, 0, 0, 150))
+    d.rectangle([0, 0, _QB_W, 330], fill=(0, 0, 0, 235 if b.turi == "farq" else 150))
     m1 = T["muqova1"]
     o_ = _qb_sigdir(d, m1, 120, _QB_W - 60)
     _qb_matn(d, (_QB_W / 2, 120), m1, o_, rang=(255, 214, 64), chiziq=6, chiziq_rang=(80, 20, 10))
-    m2 = T["muqova_s"] if b.turi == "stakan" else T["muqova_sh"]
+    m2 = (T["muqova_f"].format(n=b.n) if b.turi == "farq" else
+          T["muqova_s"] if b.turi == "stakan" else T["muqova_sh"])
     _qb_matn(d, (_QB_W / 2, 250), m2, _qb_sigdir(d, m2, 64, _QB_W - 80), rang=(255, 255, 255), chiziq=3,
              chiziq_rang=(20, 20, 30))
     # katta savol belgisi
@@ -7252,6 +8455,27 @@ def topqir_youtube(sahna):
     turlar = set(b.turi for b in sahna.bosqichlar)
     boss = any(b.boss for b in sahna.bosqichlar)
     javoblar = "\n".join(f"{k + 1}) " + ", ".join(str(j) for j in b.javob) for k, b in enumerate(sahna.bosqichlar))
+    if turlar == {"farq"}:
+        nlar = ", ".join(str(b.n) for b in sahna.bosqichlar)
+        if til == "uz":
+            nomi = (f"Farqni top! 🔍 {int(_FQ_VAQT)} soniyada top" + (" | BOSS bosqich" if boss else "")
+                    + f" | Topqir bolajon #{raqam} #shorts")
+            tavsif = ("Topqir bolajon 🧠 Farqni top!\n"
+                      f"Ikki rasm orasidagi farqlarni {int(_FQ_VAQT)} soniyada topa olasanmi? Diqqat bilan qara 👀\n"
+                      f"Har bosqichdagi farqlar soni: {nlar}\nNechtasini topding? Izohda yoz 👇\n\n"
+                      "Rasmlar, musiqa va ovozlar: Bilimjon Studio (original)"
+                      f"{u}\n\n#farqnitop #topqirbolajon #diqqat #bolalaruchun #boshqotirma #shorts")
+            teglar = "farqni top, farqlarni top, diqqat o'yini, bolalar uchun, boshqotirma, rasm o'yini, shorts"
+        else:
+            nomi = (f"Spot the Difference! 🔍 {int(_FQ_VAQT)} Seconds" + (" | BOSS LEVEL" if boss else "")
+                    + f" | Topqir bolajon #{raqam} #shorts")
+            tavsif = ("Spot the difference for kids 🧠\n"
+                      f"Can you find all the differences between the two pictures in {int(_FQ_VAQT)} seconds? 👀\n"
+                      f"Differences per level: {nlar}\nHow many did you find? Comment below 👇\n\n"
+                      "Pictures, music and sounds: Bilimjon Studio (original)"
+                      f"{u}\n\n#spotthedifference #findthedifference #kids #brainteaser #shorts")
+            teglar = "spot the difference, find the difference, focus test, kids games, brain teaser, puzzle, shorts"
+        return dict(nomi=nomi[:100], tavsif=tavsif, teglar=teglar)
     if til == "uz":
         if turlar == {"stakan"}:
             nomi = "Koptok qaysi stakanda? 🔴 Diqqatingni sinab ko'r"
@@ -9326,6 +10550,10 @@ def oyna():
                         "kuzatadi. Har videoning o'z raqami bor: ranglar, naqshlar va harakatlar shu raqamdan "
                         "yasaladi, video yasalgach raqam o'zi bittaga oshadi — videolar takrorlanmaydi.",
               style="Izoh.TLabel", wraplength=700).grid(row=1, column=0, columnspan=2, sticky="w", pady=(10, 0))
+    ttk.Label(qb_, text="«Farqni top» — tepada va pastda ikki rasm, ular orasida 4–6 ta farq. Bola 15 soniyada "
+                        "topadi, keyin farqlar qizil doira bilan birma-bir ko'rsatiladi. Rasmlar har safar dasturda "
+                        "yangidan chiziladi (bog', dengiz tubi, koinot, shahar, oshxona, qish).",
+              style="Izoh.TLabel", wraplength=700).grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
     q_past = tk.Frame(topqir_sahifa, bg=FON_R)
     q_past.pack(fill="x", padx=22, pady=(0, 16), side="bottom")
     q_tugma = ttk.Button(q_past, text="🎬   TOPQIR BOLAJON VIDEOSINI YARATISH", style="Katta.TButton")
@@ -9402,9 +10630,11 @@ def oyna():
 
     # --- Topqir bolajon tanlovlar oynasi (5 qadam)
     Q_QADAMLAR = ["Uslub", "Bosqichlar", "Musiqa", "Til", "Bezak"]
-    Q_MATNLAR = [("1. O'yin uslubi", "Qaysi o'yin bo'lsin? «Aralash» tanlansa, bosqichlar navbatma-navbat almashadi."),
+    Q_MATNLAR = [("1. O'yin uslubi", "Qaysi o'yin bo'lsin? «Aralash» tanlansa, stakan va sharcha bosqichlari "
+                                     "navbatma-navbat almashadi. «Farqni top» — ikki rasm, 15 soniyada farqlarni top."),
                  ("2. Qiyinlik va bosqichlar", "Bitta videoda 1–5 ta bosqich. Oxirgi bosqich BOSS bo'lishi mumkin "
-                                               "(12 ta stakan yoki ko'p sharcha va 2 ta nishon)."),
+                                               "(12 ta stakan yoki ko'p sharcha va 2 ta nishon; «Farqni top»da "
+                                               "6 ta farq). Farqni top: oson — 4 ta farq, o'rta va qiyin — 5 ta."),
                  ("3. Fon musiqasi", "30 ta kuydan birini tanlang yoki har safar boshqasi. ▶ bosib eshitib ko'ring."),
                  ("4. Video tili", "Sarlavhalar, savol, javob va YouTube matni shu tilda bo'ladi."),
                  ("5. Bezak", "Obuna bo'ling va layk animatsiyalari, pastda kanal logosi va nomi.")]
@@ -9461,6 +10691,26 @@ def oyna():
                 sh_ = _qb_shar(int(px * .085), (255, 176, 30) if k_ == 5 else (40, 200, 230), nur=k_ == 5)
                 x_, y_ = rr_.uniform(.25, 1.75) * px, rr_.uniform(.3, 1.7) * px
                 im.paste(sh_, (int(x_ - sh_.width / 2), int(y_ - sh_.height / 2)), sh_)
+        elif kod == "farq":
+            im = _qb_fon((30, 90, 60), (8, 30, 20), px * 2, px * 2, .45)
+            for k_, py_ in enumerate((.1, 1.02)):
+                pan = Image.new("RGB", (int(px * 1.8), int(px * .86)), (150, 205, 255))
+                q_ = _FqQalam(pan, 1)
+                sc_ = px * .9 / 640
+                q_.w = 1.5
+                q_.rect(0, pan.height * .62, pan.width, pan.height, (110, 190, 80), kontur=False)
+                _fq_uy(q_, dict(x=pan.width * .3, y=pan.height * .94, s=sc_ * 2.2, rang=(255, 220, 150),
+                                tom=(220, 70, 60), eshik=(150, 95, 55), mori=k_ == 0, oyna=2, qor=False))
+                _fq_daraxt(q_, dict(x=pan.width * .68, y=pan.height * .97, s=sc_ * 2.6, rang=(80, 180, 80),
+                                    meva=4 if k_ == 0 else 0, meva_rang=(232, 60, 70)))
+                _fq_quyosh(q_, dict(x=pan.width * .9, y=pan.height * .2, s=sc_ * 1.2,
+                                    rang=(252, 206, 40) if k_ == 0 else (250, 130, 40), nur=True, yuz=False))
+                im.paste(pan, (int(px * .1), int(px * py_)))
+            d_ = ImageDraw.Draw(im, "RGBA")
+            for py_ in (.1, 1.02):
+                x_, y_ = px * .1 + px * 1.8 * .68, px * py_ + px * .86 * .97 - 112 * px * .9 / 640 * 2.6
+                d_.ellipse([x_ - px * .36, y_ - px * .3, x_ + px * .36, y_ + px * .3], outline=(235, 30, 50), width=6)
+            _fq_lupa(d_, px * .5, px * 1.5, int(px * .24))
         else:
             sp = _qb_stakan(int(px * .45), (22, 150, 150), "zigzag")
             for x_ in (.25, .55):
