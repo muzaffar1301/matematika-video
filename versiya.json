@@ -1,1 +1,4 @@
-{"versiya": "4.4", "izoh": "• Gemini: model endi o'zi tanlanadi — Google'dagi eng yangi mos model topiladi\n• «modeli topilmadi» xatosi tuzatildi: eski model nomi ishlamasa, dastur o'zi yangisiga o'tadi"}
+{
+  "versiya": "4.5",
+  "izoh": "• Gemini «503 band» xatosi: dastur endi o'zi kutib, qayta urinadi va kerak bo'lsa boshqa Gemini modeliga o'tadi\n• Google serverlari juda band bo'lsa, tushunarli o'zbekcha xabar chiqadi"
+}

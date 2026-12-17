@@ -28,6 +28,7 @@ import random
 import re
 import shutil
 import struct
+import time
 import subprocess
 import sys
 import tempfile
@@ -40,7 +41,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.4"
+VERSIYA = "4.5"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -8803,7 +8804,7 @@ def _gemini_versiya(nom):
     return float(m.group(1)) if m else 0.0
 
 
-def gemini_model_tanla(api_kalit):
+def gemini_model_tanla(api_kalit, chetla=()):
     """Google'dan mavjud modellar ro'yxatini olib, matn uchun eng mos «flash» modelini tanlaydi."""
     modellar, sahifa = [], ""
     for _ in range(5):
@@ -8816,6 +8817,7 @@ def gemini_model_tanla(api_kalit):
             break
     nomlar = [m["name"].split("/", 1)[-1] for m in modellar
               if "generateContent" in m.get("supportedGenerationMethods", []) and "gemini" in m.get("name", "")]
+    nomlar = [n for n in nomlar if n not in chetla] or nomlar
     yomon = ("image", "tts", "audio", "live", "embedding", "vision", "robotics", "computer", "thinking", "exp")
 
     def baho(n):
@@ -8833,10 +8835,11 @@ def gemini_misollar(buyruq, api_kalit, model=""):
         "generationConfig": {"responseMimeType": "application/json"},
     }).encode()
     sinalgan = set()
-    for _ in range(3):
+    band = 0
+    for _ in range(6):
         if not model:
             try:
-                model = gemini_model_tanla(api_kalit)
+                model = gemini_model_tanla(api_kalit, sinalgan)
             except urllib.error.HTTPError as e:
                 if e.code in (400, 401, 403):
                     raise RuntimeError("Gemini kalitni qabul qilmadi (xato " + str(e.code) + ").\n"
@@ -8855,6 +8858,14 @@ def gemini_misollar(buyruq, api_kalit, model=""):
             if e.code == 404:          # model eskirgan/yo'q — mavjud modellardan o'zi tanlaydi
                 model = ""
                 continue
+            if e.code in (500, 502, 503, 504):   # Google serveri band — kutib, keyin boshqa model
+                band += 1
+                time.sleep(min(2 * band, 6))
+                if band % 2 == 0:
+                    model = ""
+                else:
+                    sinalgan.discard(model)
+                continue
             if e.code in (400, 401, 403):
                 raise RuntimeError("Gemini kalitni qabul qilmadi (xato " + str(e.code) + ").\n"
                                    "aistudio.google.com/apikey sahifasida kalitni qaytadan nusxalab, «📋 Qo'yish» ni bosing.\n\n"
@@ -8870,6 +8881,9 @@ def gemini_misollar(buyruq, api_kalit, model=""):
             raise RuntimeError("Gemini javob bermadi (so'rov bloklangan bo'lishi mumkin). Buyruqni o'zgartirib ko'ring.")
         GEMINI_TANLANGAN[0] = model
         return _misollar_json(matn_)
+    if band:
+        raise RuntimeError("Google Gemini serverlari hozir juda band (bu dasturda emas, Google tomonida).\n"
+                           "5-10 daqiqadan keyin tugmani yana bosing.")
     raise RuntimeError("Mos Gemini modeli topilmadi. Keyinroq qayta urinib ko'ring.")
 
 

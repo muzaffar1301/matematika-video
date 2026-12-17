@@ -194,6 +194,8 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   generateContent, skips image/tts/embedding/preview). Empty model or 404 -> auto-pick and retry; the chosen name is
   written back to the GUI field (`GEMINI_TANLANGAN`). `gemini-2.5-flash` returned 404 for the user on 2026-12-17.
 
+- 4.5: Gemini 500/502/503/504 ("high demand") -> wait and retry, then switch to another model (`gemini_model_tanla(kalit, chetla)`); friendly Uzbek message if all are busy.
+
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
   Nepal (non-rectangular) shows a frame around its transparent area.
