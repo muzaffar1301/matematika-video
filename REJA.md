@@ -136,3 +136,5 @@
   bilan tekshiriladi (ko'rinadimi, boshqa farq bilan ustma-ust emasmi). Bitta videoda mavzular takrorlanmaydi.
 - Keyingi g'oyalar: diktor ovozi (edge-tts) bilan «Qaysi stakan?» deyish, yangi o'yinlar (masalan, rang/shakl
   xotirasi), Long format.
+
+- 4.5: Gemini 503 (server band) — kutib qayta urinish va boshqa modelga o'tish.
