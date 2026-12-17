@@ -40,7 +40,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.2"
+VERSIYA = "4.3"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -8773,9 +8773,9 @@ AI_TIZIM = ("Sen bolalar uchun matematika o'qituvchisisan. Foydalanuvchi buyrug'
              "Faqat butun musbat sonlar va + - * / amallari. Javoblar butun va manfiy emas "
              "bo'lsin. Agar boshqacha aytilmasa, misollarni osondan qiyinga tartibla.")
 AI_PROVAYDER = {
-    "openai": dict(nom="OpenAI (GPT)", model="gpt-4o-mini", kalit_boshi="sk-",
+    "openai": dict(nom="OpenAI (GPT)", model="gpt-4o-mini", kalit_boshi=("sk-",),
                    sayt="https://platform.openai.com/api-keys"),
-    "gemini": dict(nom="Google Gemini (bepul)", model="gemini-2.5-flash", kalit_boshi="AIza",
+    "gemini": dict(nom="Google Gemini (bepul)", model="gemini-2.5-flash", kalit_boshi=("AIza", "AQ."),
                    sayt="https://aistudio.google.com/apikey"),
 }
 
@@ -8802,8 +8802,10 @@ def gemini_misollar(buyruq, api_kalit, model="gemini-2.5-flash"):
             javob = json.load(r)
     except urllib.error.HTTPError as e:
         xabar = e.read().decode(errors="ignore")
-        if e.code in (400, 401, 403) and "API key" in xabar:
-            raise RuntimeError("Gemini API kalit noto'g'ri yoki faol emas.")
+        if e.code in (400, 401, 403):
+            raise RuntimeError("Gemini kalitni qabul qilmadi (xato " + str(e.code) + ").\n"
+                               "aistudio.google.com/apikey sahifasida kalitni qaytadan nusxalab, «📋 Qo'yish» ni bosing.\n\n"
+                               + xabar[:300])
         if e.code == 429:
             raise RuntimeError("Gemini bepul cheklovi tugadi. Biroz kutib (yoki ertaga) qayta urinib ko'ring.")
         if e.code == 404:
@@ -9472,10 +9474,15 @@ def oyna(sinov=False):
         except tk.TclError:
             messagebox.showinfo("API kalit", "Avval kalitni nusxalang:\n" + AI_PROVAYDER[provayder.get()]["sayt"])
             return
+        k_ = "".join(k_.split())          # nusxalashda tushib qolgan bo'shliq/qator belgilarini olib tashlaymiz
         kalit.delete(0, "end"); kalit.insert(0, k_); saqla()
-        bosh_ = AI_PROVAYDER[provayder.get()]["kalit_boshi"]
-        messagebox.showinfo("API kalit", "Kalit joylandi va saqlandi ✓" if k_.startswith(bosh_)
-                            else f"Joylandi, lekin bu kalit odatda «{bosh_}» bilan boshlanadi — tekshiring.")
+        boshlar = AI_PROVAYDER[provayder.get()]["kalit_boshi"]
+        if k_.startswith(boshlar):
+            messagebox.showinfo("API kalit", "Kalit joylandi va saqlandi ✓\nEndi «misollarni yozsin» tugmasini bosing.")
+        else:
+            messagebox.showwarning("API kalit", "Kalit joylandi, lekin unga o'xshamaydi.\n"
+                                   f"Bu xizmat kaliti odatda «{' yoki '.join(boshlar)}» bilan boshlanadi.\n"
+                                   "Saytda «Copy key» tugmasini bosib, qaytadan «📋 Qo'yish» ni bosing.")
     ttk.Button(gpt, text="📋 Qo'yish", command=kalit_qoy).grid(row=3, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
     model = ttk.Entry(gpt, width=16)
     model.insert(0, ai_modellar[provayder.get()])

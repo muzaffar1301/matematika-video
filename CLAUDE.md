@@ -187,6 +187,9 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   which raises `Toxtatildi` when `TOXTAT` is set); `xatolar.log` (`xato_yoz`); numpy audio mixing; Bayroqjon ✓
   drawn as lines (Arial on Windows lacks U+2713); `9:0` gives a friendly ValueError.
 
+- 4.3: Gemini keys may start with `AIza` (classic) or `AQ.` (new Google auth keys) — both accepted; pasted key is
+  stripped of whitespace; clearer Gemini 400/401/403 message.
+
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
   Nepal (non-rectangular) shows a frame around its transparent area.
