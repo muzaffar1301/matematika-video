@@ -1,6 +1,7 @@
 # Bilimjon Studio — yangilanishlar rejasi
 
-## Hozirgi versiya: 4.3
+## Hozirgi versiya: 4.4
+- 4.4: Gemini modeli o'zi tanlanadi (Google'dagi mavjud modellar ro'yxatidan eng yangi «flash»); eski nom ishlamasa o'zi almashtiradi
 - 4.3: Google'ning yangi turdagi Gemini kaliti («AQ.» bilan boshlanadi) ham qabul qilinadi; kalit xatosida aniq xabar
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
