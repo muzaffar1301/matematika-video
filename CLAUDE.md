@@ -190,6 +190,10 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
 - 4.3: Gemini keys may start with `AIza` (classic) or `AQ.` (new Google auth keys) — both accepted; pasted key is
   stripped of whitespace; clearer Gemini 400/401/403 message.
 
+- 4.4: Gemini model auto-discovery (`gemini_model_tanla`: ListModels, prefers newest non-lite `flash` with
+  generateContent, skips image/tts/embedding/preview). Empty model or 404 -> auto-pick and retry; the chosen name is
+  written back to the GUI field (`GEMINI_TANLANGAN`). `gemini-2.5-flash` returned 404 for the user on 2026-12-17.
+
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
   Nepal (non-rectangular) shows a frame around its transparent area.

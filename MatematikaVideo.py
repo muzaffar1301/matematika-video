@@ -40,7 +40,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.3"
+VERSIYA = "4.4"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -8775,7 +8775,7 @@ AI_TIZIM = ("Sen bolalar uchun matematika o'qituvchisisan. Foydalanuvchi buyrug'
 AI_PROVAYDER = {
     "openai": dict(nom="OpenAI (GPT)", model="gpt-4o-mini", kalit_boshi=("sk-",),
                    sayt="https://platform.openai.com/api-keys"),
-    "gemini": dict(nom="Google Gemini (bepul)", model="gemini-2.5-flash", kalit_boshi=("AIza", "AQ."),
+    "gemini": dict(nom="Google Gemini (bepul)", model="", kalit_boshi=("AIza", "AQ."),
                    sayt="https://aistudio.google.com/apikey"),
 }
 
@@ -8788,41 +8788,94 @@ def _misollar_json(matn_):
     return [str(m) for m in json.loads(matn_[matn_.find("{"):matn_.rfind("}") + 1]).get("misollar", [])]
 
 
-def gemini_misollar(buyruq, api_kalit, model="gemini-2.5-flash"):
+GEMINI_TANLANGAN = [None]   # oxirgi muvaffaqiyatli ishlatilgan model (oyna model maydonini yangilaydi)
+
+
+def _gemini_sorov(url, api_kalit, data=None):
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json",
+                                                          "x-goog-api-key": api_kalit})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        return json.load(r)
+
+
+def _gemini_versiya(nom):
+    m = re.search(r"gemini-(\d+(?:\.\d+)?)", nom)
+    return float(m.group(1)) if m else 0.0
+
+
+def gemini_model_tanla(api_kalit):
+    """Google'dan mavjud modellar ro'yxatini olib, matn uchun eng mos «flash» modelini tanlaydi."""
+    modellar, sahifa = [], ""
+    for _ in range(5):
+        url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" + (
+            f"&pageToken={sahifa}" if sahifa else "")
+        j = _gemini_sorov(url, api_kalit)
+        modellar += j.get("models", [])
+        sahifa = j.get("nextPageToken")
+        if not sahifa:
+            break
+    nomlar = [m["name"].split("/", 1)[-1] for m in modellar
+              if "generateContent" in m.get("supportedGenerationMethods", []) and "gemini" in m.get("name", "")]
+    yomon = ("image", "tts", "audio", "live", "embedding", "vision", "robotics", "computer", "thinking", "exp")
+
+    def baho(n):
+        return (("flash" in n) * 4 + ("lite" not in n) * 2 + ("preview" not in n) * 1 - any(y in n for y in yomon) * 10,
+                _gemini_versiya(n), "latest" in n)
+    if not nomlar:
+        raise RuntimeError("Gemini kalitingiz uchun birorta ham matn modeli topilmadi.")
+    return max(nomlar, key=baho)
+
+
+def gemini_misollar(buyruq, api_kalit, model=""):
     so_rov = json.dumps({
         "systemInstruction": {"parts": [{"text": AI_TIZIM}]},
         "contents": [{"role": "user", "parts": [{"text": buyruq}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }).encode()
-    req = urllib.request.Request(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=so_rov,
-        headers={"Content-Type": "application/json", "x-goog-api-key": api_kalit})
-    try:
-        with urllib.request.urlopen(req, timeout=90) as r:
-            javob = json.load(r)
-    except urllib.error.HTTPError as e:
-        xabar = e.read().decode(errors="ignore")
-        if e.code in (400, 401, 403):
-            raise RuntimeError("Gemini kalitni qabul qilmadi (xato " + str(e.code) + ").\n"
-                               "aistudio.google.com/apikey sahifasida kalitni qaytadan nusxalab, «📋 Qo'yish» ni bosing.\n\n"
-                               + xabar[:300])
-        if e.code == 429:
-            raise RuntimeError("Gemini bepul cheklovi tugadi. Biroz kutib (yoki ertaga) qayta urinib ko'ring.")
-        if e.code == 404:
-            raise RuntimeError(f"«{model}» modeli topilmadi. Model nomini tekshiring (masalan: gemini-2.5-flash).")
-        raise RuntimeError(f"Gemini xatosi {e.code}: {xabar[:300]}")
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"Internetga ulanib bo'lmadi: {e.reason}")
-    try:
-        matn_ = "".join(q.get("text", "") for q in javob["candidates"][0]["content"]["parts"])
-    except (KeyError, IndexError):
-        raise RuntimeError("Gemini javob bermadi (so'rov bloklangan bo'lishi mumkin). Buyruqni o'zgartirib ko'ring.")
-    return _misollar_json(matn_)
+    sinalgan = set()
+    for _ in range(3):
+        if not model:
+            try:
+                model = gemini_model_tanla(api_kalit)
+            except urllib.error.HTTPError as e:
+                if e.code in (400, 401, 403):
+                    raise RuntimeError("Gemini kalitni qabul qilmadi (xato " + str(e.code) + ").\n"
+                                       "aistudio.google.com/apikey sahifasida kalitni qaytadan nusxalab, «📋 Qo'yish» ni bosing.")
+                raise RuntimeError(f"Gemini modellar ro'yxatini olib bo'lmadi (xato {e.code}).")
+            except urllib.error.URLError as e:
+                raise RuntimeError(f"Internetga ulanib bo'lmadi: {e.reason}")
+            if model in sinalgan:
+                break
+        sinalgan.add(model)
+        try:
+            javob = _gemini_sorov(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                  api_kalit, so_rov)
+        except urllib.error.HTTPError as e:
+            xabar = e.read().decode(errors="ignore")
+            if e.code == 404:          # model eskirgan/yo'q — mavjud modellardan o'zi tanlaydi
+                model = ""
+                continue
+            if e.code in (400, 401, 403):
+                raise RuntimeError("Gemini kalitni qabul qilmadi (xato " + str(e.code) + ").\n"
+                                   "aistudio.google.com/apikey sahifasida kalitni qaytadan nusxalab, «📋 Qo'yish» ni bosing.\n\n"
+                                   + xabar[:300])
+            if e.code == 429:
+                raise RuntimeError("Gemini bepul cheklovi tugadi. Biroz kutib (yoki ertaga) qayta urinib ko'ring.")
+            raise RuntimeError(f"Gemini xatosi {e.code}: {xabar[:300]}")
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Internetga ulanib bo'lmadi: {e.reason}")
+        try:
+            matn_ = "".join(q.get("text", "") for q in javob["candidates"][0]["content"]["parts"])
+        except (KeyError, IndexError):
+            raise RuntimeError("Gemini javob bermadi (so'rov bloklangan bo'lishi mumkin). Buyruqni o'zgartirib ko'ring.")
+        GEMINI_TANLANGAN[0] = model
+        return _misollar_json(matn_)
+    raise RuntimeError("Mos Gemini modeli topilmadi. Keyinroq qayta urinib ko'ring.")
 
 
 def ai_misollar(provayder, buyruq, api_kalit, model):
     if provayder == "gemini":
-        return gemini_misollar(buyruq, api_kalit, model or AI_PROVAYDER["gemini"]["model"])
+        return gemini_misollar(buyruq, api_kalit, model)
     return gpt_misollar(buyruq, api_kalit, model or AI_PROVAYDER["openai"]["model"])
 
 
@@ -11252,7 +11305,9 @@ def oyna(sinov=False):
         if xato:
             holat.config(text="Xato."); messagebox.showerror("Sun'iy intellekt xatosi", xato); return
         if not royxat:
-            holat.config(text="GPT yaroqli misol qaytarmadi."); return
+            holat.config(text="Sun'iy intellekt yaroqli misol qaytarmadi."); return
+        if provayder.get() == "gemini" and GEMINI_TANLANGAN[0] and model.get().strip() != GEMINI_TANLANGAN[0]:
+            model.delete(0, "end"); model.insert(0, GEMINI_TANLANGAN[0])   # topilgan model eslab qolinadi
         matn.delete("1.0", "end")
         matn.insert("1.0", "\n".join(royxat))
         holat.config(text=f"Sun'iy intellekt {len(royxat)} ta misol yozdi. Endi «Video yaratish» ni bosing.")
