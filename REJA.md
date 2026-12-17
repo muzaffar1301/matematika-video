@@ -1,12 +1,14 @@
 # Bilimjon Studio — yangilanishlar rejasi
 
-## Hozirgi versiya: 3.6
+## Hozirgi versiya: 4.2
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha
 - Javob tushuntirishi, rasmli misollar, maqtov so'zlari, fon musiqasi, 5 xil taymer ovozi
 - Kanal nomi, @username, kanal rasmi; YouTube uchun nom, tavsif, teglar va muqova
 - Dastur ichidan yangilanish (🔄), Raqamjon belgisi
 - 2.4: yangi rangli dizayn, bosh sahifa (1. Raqamjon, 2. Raqamjon bog'i — ishlovda)
 - 2.5: API kalit uchun "📋 Qo'yish", Ctrl+V har qanday klaviatura tilida
+- 4.2: ✨ bepul Gemini; ⏹ «Videoni to'xtatish» (hamma bo'limlarda); 🛡 yangilanish o'zini sinaydi va buzuq
+  bo'lsa eski versiyani qaytaradi; xatolar.log; ovoz qismi tezroq (numpy); Bayroqjon ✓ belgisi; `9:0` xatosi
 - 3.6: Tayyor videolar Ish stolidagi **«Bilimjon Studio videolari»** papkasiga avtomatik saqlanadi; har video o'z papkasida (`video.mp4`, `muqova.jpg`, `youtube_matni.txt`).
 - 3.5: **Ritmjon** — «Zarbda ayt!» ritm o'yini (bosh sahifada 4-bo'lim). 8 ta katak (Long 4×2, Shorts 2×4), har zarbda
   bitta katak yonadi; 5 LEVEL (tezlik ×1.0…×1.25, har xil rasmlar soni 2→8, 3-leveldan javob keyin chiqadi).
@@ -40,7 +42,6 @@
   `tanlov_qur()` bilan uchinchi nusxa yaratiladi
 0. **Muqova (abloshka)** — 3.0 da viktorina uslubiga o'tdi. Keyin: YouTube'dagi ko'rishlar (CTR) ga qarab
    bir nechta muqova variantini tanlash imkoni (2–3 xil uslub, foydalanuvchi o'zi tanlaydi)
-1. **Bepul sun'iy intellekt**: GPT yoniga Google Gemini (bepul API kalit, aistudio.google.com)
 2. **Raqamjon himoyada** — 3.1 da video ko'rinishida chiqdi. Keyin: yangi askar va maxluq turlari,
    boss uchun maxsus hujum animatsiyasi, A/B/C variantli rejim (ixtiyoriy).
    Hech qanday begona o'yin nomi, qahramoni, rasmi yoki musiqasi ishlatilmaydi (o'simlik-askarlar ham yo'q).
@@ -69,10 +70,10 @@
 - Dizayn Raqamjonniki bo'ladi, boshqa kanallar dizayni ko'chirilmaydi
 
 ## Ma'lum kamchiliklar (hali tuzatilmagan)
-- OpenAI kaliti `~/.matematika_video.json` da ochiq holda saqlanadi
+- OpenAI/Gemini kalitlari `~/.matematika_video.json` da ochiq holda saqlanadi
 - 🔄 yangilanish kodni imzo/xesh tekshiruvisiz yuklaydi
-- `9:0` kabi nolga bo'lish misoli `ZeroDivisionError` beradi
-- Ovoz/musiqa sintezi sof Python'da — uzun videolarda sekin
+- Musiqa sintezi sof Python'da (ovozni aralashtirish 4.2 dan numpy bilan tez)
+- Videoni chizish faqat 1 ta protsessor yadrosida; videokarta ishlatilmaydi
 - Diktor ovozlari foydalanuvchi kompyuterida (internet bilan) to'liq sinalmagan
 
 ## Ochiq takliflar (hali tasdiqlanmagan)
