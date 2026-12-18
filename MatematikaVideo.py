@@ -19,6 +19,7 @@ Imkoniyatlar:
 Kerakli kutubxonalar:  pip install pillow imageio-ffmpeg
 """
 
+import collections
 import heapq
 import json
 import queue
@@ -41,7 +42,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.5"
+VERSIYA = "4.6"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -6201,6 +6202,418 @@ def tinch_video_yarat(chiqish, raqam=1, uzunlik=50, kuy=0, til="uz", bezak=None,
         progress(n, n, "Tayyor")
     return natija
 
+# --- 4.6: SILLIQ SUV uslublari (Tinchlan bolajon ichida) ---
+# «oval»  — oval labirint, ko'k suv tepadagi bakdan quyilib, chuqurlarni pastdan tepaga silliq to'ldiradi.
+# «abc»   — to'rtburchak labirint, oltin suyuqlik; pastda A/B/C idishlar: «qaysi idishga birinchi yetadi?».
+# Suv fizikasi: mayda setkada «to'ldir-to'kil» (fill-spill) tartibi — suv doim yetib boradigan eng past joyni
+# to'ldiradi, bir qatordagi qo'shni kataklar birga ko'tariladi, oqim yangi joyga avval yetib boradi.
+TB_USLUBLAR = [("klassik", "Klassik suv labirint", "50 ta raqamlangan labirint, suv chiqishni topadi"),
+               ("oval", "Silliq suv — oval", "Suv tepadagi bakdan quyilib, labirintni pastdan tepaga to'ldiradi"),
+               ("abc", "Qaysi idishga? A / B / C", "Oltin suyuqlik qaysi idishga birinchi yetishini top")]
+SS_MATN = {
+    "uz": dict(savol="Suyuqlik qaysi idishga\nbirinchi yetadi?", javob="Javob: {x}!\nTopdingmi?",
+               muqova_oval="SUV LABIRINT", muqova_abc="QAYSI IDISH?", muqova2="Tinchlan bolajon"),
+    "en": dict(savol="Which cup does it\nreach first?", javob="Answer: {x}!\nDid you get it?",
+               muqova_oval="WATER MAZE", muqova_abc="WHICH CUP?", muqova2="Relax with me"),
+}
+
+
+class _SsSahna:
+    W, H = _TB_W, _TB_H
+
+    def __init__(self, uslub, raqam, uzunlik=45, til="uz", bezak=None):
+        try:
+            import numpy as np
+        except ImportError:
+            numpy_ornat_fonda()
+            raise RuntimeError("Bu uslub uchun «numpy» kutubxonasi kerak. Dastur uni hozir o'zi o'rnatmoqda — "
+                               "1-2 daqiqadan keyin qayta urinib ko'ring (internet kerak).")
+        self.np = np
+        self.uslub = "abc" if uslub == "abc" else "oval"
+        self.raqam, self.til = int(raqam), (til if til in SS_MATN else "uz")
+        self.bezak = dict(TB_BEZAK_ASL, **(bezak or {}))
+        self.rnd = random.Random(self.raqam * 7919 + (17 if self.uslub == "abc" else 3))
+        abc = self.uslub == "abc"
+        self.MW, self.MH, self.C = (13, 16, 3) if abc else (13, 19, 3)
+        self.EKS = 11 if abc else 0
+        self.P = 18
+        self.GW = self.MW * (self.C + 1) + 1
+        self.GH = self.MH * (self.C + 1) + 1 + self.EKS
+        self.OX = (self.W - self.GW * self.P) // 2
+        self.OY = 300 if abc else 330
+        self.tail = 5.0 if abc else 6.0
+        self.SAVOL = 4.0 if abc else 0.0
+        self._labirint()
+        self._toldir()
+        self._jadval(max(TB_UZUNLIK_MIN, min(TB_UZUNLIK_MAX, float(uzunlik))))
+        self._tayyorla()
+
+    # ---------- labirint ----------
+    def _labirint(self):
+        np, MW, MH, C = self.np, self.MW, self.MH, self.C
+        if self.uslub == "abc":
+            kat = {(i, j) for i in range(MW) for j in range(MH)}
+        else:
+            kat = {(i, j) for i in range(MW) for j in range(MH)
+                   if ((i + .5) / MW * 2 - 1) ** 2 + ((j + .5) / MH * 2 - 1) ** 2 <= 1.08}
+        kir = (MW // 2, min(j for (i, j) in kat if i == MW // 2))
+        g = np.zeros((self.GH, self.GW), np.uint8)
+
+        def och(i, j):
+            x0, y0 = 1 + i * (C + 1), 1 + j * (C + 1)
+            g[y0:y0 + C, x0:x0 + C] = 1
+        kor, stek = {kir}, [kir]
+        och(*kir)
+        while stek:
+            i, j = stek[-1]
+            q = [(i + a, j + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                 if (i + a, j + b) in kat and (i + a, j + b) not in kor]
+            if not q:
+                stek.pop(); continue
+            n = self.rnd.choice(q)
+            kor.add(n); och(*n)
+            x0, y0 = 1 + i * (C + 1), 1 + j * (C + 1)
+            a, b = n[0] - i, n[1] - j
+            if a:
+                g[y0:y0 + C, (x0 + C if a > 0 else x0 - 1)] = 1
+            else:
+                g[(y0 + C if b > 0 else y0 - 1), x0:x0 + C] = 1
+            stek.append(n)
+        self.kx = 1 + kir[0] * (C + 1) + C // 2
+        self.ytop = 1 + kir[1] * (C + 1)
+        g[0:self.ytop, self.kx] = 1
+        self.yb = MH * (C + 1)
+        self.idishlar = []
+        if self.uslub == "abc":
+            for i in (1, MW // 2, MW - 2):
+                cx = 1 + i * (C + 1) + C // 2
+                g[self.yb:self.yb + 3, cx - 1:cx + 2] = 1
+                g[self.yb + 3:self.yb + 9, cx - 3:cx + 4] = 1
+                self.idishlar.append(cx)
+        else:
+            ch = (MW // 2, max(j for (i, j) in kat if i == MW // 2))
+            self.chx = 1 + ch[0] * (C + 1) + C // 2
+            self.chy = 1 + ch[1] * (C + 1) + C
+        self.g = g
+
+    # ---------- to'lish tartibi ----------
+    def _toldir(self):
+        g, GH, GW = self.g, self.GH, self.GW
+        h = [list(r) for r in g.tolist()]            # 0 devor 1 bo'sh 2 suv (tez ro'yxat)
+        manba = (0, self.kx)
+        self.voq = []
+        while True:
+            ota = {manba: None}
+            dq = collections.deque([manba])
+            nom, eng = None, -1
+            while dq:
+                y, x = dq.popleft()
+                hv = h[y][x]
+                tay = y + 1 >= GH or h[y + 1][x] != 1
+                if hv == 1 and tay and y > eng:
+                    eng, nom = y, (y, x)
+                qad = ((1, 0), (0, -1), (0, 1), (-1, 0)) if hv == 2 else (((1, 0), (0, -1), (0, 1)) if tay else ((1, 0),))
+                for dy, dx in qad:
+                    ny, nx = y + dy, x + dx
+                    if 0 <= ny < GH and 0 <= nx < GW and (ny, nx) not in ota and h[ny][nx] != 0:
+                        if h[ny][nx] == 1 and dy < 0:
+                            if ny > eng:
+                                eng, nom = ny, (ny, nx)
+                                ota[(ny, nx)] = (y, x)
+                            continue
+                        ota[(ny, nx)] = (y, x)
+                        dq.append((ny, nx))
+            if nom is None or nom[0] < self.ytop:
+                break
+            yo, u = [], nom
+            while u is not None:
+                yo.append(u); u = ota.get(u)
+            yo.reverse()
+            quruq = [p for p in yo if h[p[0]][p[1]] != 2]
+            h[nom[0]][nom[1]] = 2
+            self.voq.append((nom[0], nom[1], yo, quruq))
+            if len(self.voq) % 200 == 0 and TOXTAT.is_set():
+                TOXTAT.clear()
+                raise Toxtatildi()
+        self.golib = 0
+        if self.uslub == "abc":
+            for (y, x, *_r) in self.voq:
+                if y >= self.yb + 1:
+                    self.golib = min(range(3), key=lambda k: abs(self.idishlar[k] - x)); break
+
+    # ---------- vaqt jadvali ----------
+    def _jadval(self, uzunlik):
+        V = 55.0
+        bosh0 = 4.5 if self.uslub == "abc" else 3.0
+        guruhlar, i, oy, ot = [], 0, [], []
+        v = self.voq
+        while i < len(v):
+            y, x, yo, qu = v[i]
+            gr = [(y, x)]
+            j = i + 1
+            while j < len(v) and v[j][0] == y and any(abs(v[j][1] - gx) == 1 for _, gx in gr):
+                gr.append((v[j][0], v[j][1])); j += 1
+            um = 0
+            while um < min(len(qu), len(oy)) and qu[um] == oy[um]:
+                um += 1
+            uy = 0
+            while uy < min(len(yo), len(ot)) and yo[uy] == ot[uy]:
+                uy += 1
+            yangi = len(qu) - um
+            guruhlar.append((gr, yangi / V if yangi > 2 else 0.0, yo, uy))
+            oy, ot = qu, yo
+            i = j
+        kech = sum(k for _, k, _, _ in guruhlar)
+        n = sum(len(gr) for gr, *_ in guruhlar)
+        dt = max(0.003, (uzunlik - self.tail - bosh0 - kech) / max(1, n))
+        t, self.qat = bosh0, []
+        for gr, k, yo, uy in guruhlar:
+            a = t + k
+            b = a + dt * len(gr)
+            self.qat.append((gr, a, b, yo, t, uy))
+            t = b
+        self.T_tola = t
+        self.T_oxir = t + self.tail
+        self.idish_vaqt = {}
+        if self.uslub == "abc":
+            for gr, a, *_r in self.qat:
+                for (y, x) in gr:
+                    if y >= self.yb + 1:
+                        self.idish_vaqt.setdefault(min(range(3), key=lambda q: abs(self.idishlar[q] - x)), a)
+
+    # ---------- doimiy qatlamlar ----------
+    def _tayyorla(self):
+        np, W, H, P = self.np, self.W, self.H, self.P
+        abc = self.uslub == "abc"
+        self.suv1 = np.array((250, 196, 60) if abc else (64, 168, 240), np.float32)
+        self.suv2 = np.array((214, 140, 22) if abc else (22, 104, 200), np.float32)
+        self.oqim = (236, 168, 36) if abc else (52, 160, 236)
+        self.yorug = (255, 236, 170) if abc else (170, 225, 255)
+        yy = np.linspace(0, 1, H)[:, None, None]
+        fon = np.array((14, 22, 38), np.float32) * (1 - yy) + np.array((6, 10, 20), np.float32) * yy
+        fon = np.repeat(fon, W, axis=1)
+        self.fon = Image.fromarray(fon.astype(np.uint8))
+        g = self.g
+        yaqin = np.array(Image.fromarray((g * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
+        dv = (g == 0) & yaqin
+        dm = Image.fromarray((dv * 255).astype(np.uint8)).resize((self.GW * P, self.GH * P), Image.NEAREST)
+        dm = dm.filter(ImageFilter.GaussianBlur(3)).point(lambda v: 255 if v > 110 else 0)
+        self.devor_m = Image.new("L", (W, H))
+        self.devor_m.paste(dm, (self.OX, self.OY))
+        nur = self.devor_m.filter(ImageFilter.GaussianBlur(14)).point(lambda v: int(v * 0.35))
+        self.fon.paste((120, 90, 30) if abc else (40, 90, 120), (0, 0), nur)
+        yuz = np.array((70, 86, 110), np.float32) * (1 - yy) + np.array((90, 96, 116), np.float32) * yy
+        self.yuz = Image.fromarray(np.repeat(yuz, W, axis=1).astype(np.uint8))
+        rang = self.suv1 * (1 - yy) + self.suv2 * yy
+        self.suv_rang = np.repeat(rang, W, axis=1)
+        self.BX0, self.BX1, self.BY0, self.BY1 = W // 2 - 230, W // 2 + 230, 70, 250
+        self.TX = self.OX + self.kx * P + P // 2
+
+    def _maska(self, t):
+        np = self.np
+        m = np.zeros((self.GH * 4, self.GW * 4), np.uint8)
+        for gr, a, b, *_r in self.qat:
+            if t >= b:
+                for (y, x) in gr:
+                    m[y * 4:y * 4 + 4, x * 4:x * 4 + 4] = 255
+            elif t > a:
+                hh = int(round((t - a) / (b - a) * 4))
+                if hh:
+                    for (y, x) in gr:
+                        m[y * 4 + 4 - hh:y * 4 + 4, x * 4:x * 4 + 4] = 255
+                break
+            else:
+                break
+        return m
+
+    def _joriy(self, t):
+        for gr, a, b, yo, bosh, uy in self.qat:
+            if t < b:
+                if t < a:
+                    n = uy + int((t - bosh) / max(1e-6, a - bosh) * max(1, len(yo) - uy))
+                    return yo[:max(1, n)]
+                return yo
+        return None
+
+    @staticmethod
+    def _silliq(nuq, k=3):
+        for _ in range(k):
+            if len(nuq) < 3:
+                return nuq
+            y_ = [nuq[0]]
+            for a, b in zip(nuq, nuq[1:]):
+                y_ += [(.75 * a[0] + .25 * b[0], .75 * a[1] + .25 * b[1]), (.25 * a[0] + .75 * b[0], .25 * a[1] + .75 * b[1])]
+            y_.append(nuq[-1])
+            nuq = y_
+        return nuq
+
+    def _yozuv(self, im, matn, alfa, yc):
+        if alfa <= 0:
+            return
+        q = Image.new("RGBA", (self.W, self.H))
+        d = ImageDraw.Draw(q)
+        f = _tb_shrift(62)
+        qatorlar = matn.split("\n")
+        en = max(d.textlength(s_, font=f) for s_ in qatorlar)
+        h_ = 74 * len(qatorlar)
+        d.rounded_rectangle((self.W // 2 - en / 2 - 40, yc - 52, self.W // 2 + en / 2 + 40, yc - 52 + h_ + 30), 34,
+                            fill=(10, 14, 26, int(215 * alfa)))
+        for n_, s_ in enumerate(qatorlar):
+            d.text((self.W // 2, yc + n_ * 74), s_, font=f, fill=(255, 255, 255, int(255 * alfa)), anchor="mm")
+        im.paste(q, (0, 0), q)
+
+    def kadr(self, t, fi=0):
+        np, P, W, H = self.np, self.P, self.W, self.H
+        im = self.fon.copy()
+        d = ImageDraw.Draw(im)
+        qol = max(0.0, 1 - t / (self.T_tola + 0.5))
+        d.rounded_rectangle([self.BX0, self.BY0, self.BX1, self.BY1], 34, outline=(90, 110, 140), width=6,
+                            fill=(18, 28, 46))
+        if qol > 0:
+            sy = self.BY1 - 8 - (self.BY1 - self.BY0 - 16) * qol
+            d.rounded_rectangle([self.BX0 + 8, sy, self.BX1 - 8, self.BY1 - 8], 26, fill=self.oqim)
+            d.line([(self.BX0 + 14, sy + 2), (self.BX1 - 14, sy + 2)], fill=self.yorug, width=3)
+        d.rectangle([self.TX - 14, self.BY1, self.TX + 14, self.OY], fill=(58, 72, 92))
+        m = self._maska(t)
+        mi = Image.fromarray(m).resize((self.GW * P, self.GH * P), Image.BILINEAR)
+        mi = mi.filter(ImageFilter.GaussianBlur(2.5)).point(lambda v: 255 if v > 120 else 0)
+        sm = Image.new("L", (W, H))
+        sm.paste(mi, (self.OX, self.OY))
+        a = np.array(sm) > 0
+        rang = self.suv_rang.copy()
+        rang[a & ~np.roll(a, 3, axis=0)] = self.yorug
+        im.paste(Image.fromarray(rang.astype(np.uint8)), (0, 0), sm)
+        yo = self._joriy(t)
+        if yo and qol > 0:
+            g, GH = self.g, self.GH
+            bolak, bolaklar = [(self.TX, self.BY1)], []
+            for (y, x) in yo:
+                sx, sy0 = self.OX + x * P, self.OY + y * P
+                if m[y * 4 + 3, x * 4 + 2]:
+                    if len(bolak) > 1:
+                        bolaklar.append(bolak)
+                    bolak = []
+                    continue
+                pas = y + 1 >= GH or g[y + 1, x] == 0 or m[min(GH * 4 - 1, y * 4 + 4), x * 4 + 2]
+                if not bolak:
+                    bolak = [(sx + P / 2, sy0 + P)]
+                bolak.append((sx + P / 2, sy0 + (P - 4 if pas else P / 2)))
+            if len(bolak) > 1:
+                bolaklar.append(bolak)
+            for nuq in bolaklar:
+                nuq = self._silliq(nuq)
+                d.line(nuq, fill=self.oqim, width=12, joint="curve")
+                d.line(nuq, fill=self.yorug, width=4, joint="curve")
+        im.paste(self.yuz, (0, 0), self.devor_m)
+        T = SS_MATN[self.til]
+        if self.uslub == "oval":
+            if t > self.T_tola:
+                ex, ey = self.OX + self.chx * P + P // 2, self.OY + self.chy * P
+                L = min(H - ey, (t - self.T_tola) * 900)
+                d.rectangle([ex - 8, ey - 2, ex + 8, ey + 2], fill=(6, 10, 20))
+                d.line([(ex, ey - P), (ex, ey + L)], fill=self.oqim, width=10)
+                d.line([(ex - 2, ey - P), (ex - 2, ey + L)], fill=self.yorug, width=3)
+        else:
+            f = _tb_shrift(60)
+            for k, cx in enumerate(self.idishlar):
+                x0 = self.OX + cx * P + P // 2
+                y0 = self.OY + (self.yb + 10) * P + 4
+                yon = k in self.idish_vaqt and t >= self.idish_vaqt[k]
+                if yon:
+                    nl = Image.new("L", (W, H))
+                    ImageDraw.Draw(nl).rounded_rectangle([x0 - 60, y0 - 10, x0 + 60, y0 + 96], 24, fill=200)
+                    im.paste((255, 200, 60), (0, 0), nl.filter(ImageFilter.GaussianBlur(22)))
+                    d = ImageDraw.Draw(im)
+                d.rounded_rectangle([x0 - 44, y0, x0 + 44, y0 + 84], 18, fill=(240, 175, 40) if yon else (20, 26, 40),
+                                    outline=(255, 236, 170) if yon else (200, 210, 230), width=4)
+                d.text((x0, y0 + 42), "ABC"[k], font=f, fill=(40, 25, 0) if yon else (235, 240, 250), anchor="mm")
+            if t < self.SAVOL + 0.5:
+                self._yozuv(im, T["savol"], min(1, t / 0.5, (self.SAVOL + 0.5 - t) / 0.5), 880)
+            if t > self.T_tola + 0.3:
+                self._yozuv(im, T["javob"].format(x="ABC"[self.golib]), min(1, (t - self.T_tola - 0.3) / 0.5), 880)
+        im = _TbSahna._bezak(self, im, t)
+        if t > self.T_oxir - 1.2:
+            im = Image.blend(im, Image.new("RGB", (W, H)), min(1, (t - (self.T_oxir - 1.2)) / 1.2))
+        return im
+
+
+def silliq_youtube(uslub, raqam, til):
+    if uslub != "abc":
+        return tinch_youtube(raqam, til)
+    u = f"\n\n{KANAL['user']}" if KANAL["user"] else ""
+    if til == "uz":
+        nomi = f"Suyuqlik qaysi idishga birinchi yetadi? 🍯 A, B yoki C | Tinchlan bolajon #{raqam} #shorts"
+        tavsif = ("Oltin suyuqlik labirint bo'ylab oqadi. Qaysi idishga birinchi yetadi — A, B yoki C? 🤔\n"
+                  "Javobingni izohda yoz, keyin videoni oxirigacha ko'r! 👇\n\n"
+                  "Musiqa va ovozlar: Bilimjon Studio (original)"
+                  f"{u}\n\n#labirint #topishmoq #bolalaruchun #satisfying #shorts")
+        teglar = "labirint, topishmoq, bolalar uchun, satisfying, suyuqlik labirint, qaysi idish, diqqat"
+    else:
+        nomi = f"Which Cup Does It Reach First? 🍯 A, B or C | Tinchlan bolajon #{raqam} #shorts"
+        tavsif = ("Golden liquid flows through the maze. Which cup does it reach first — A, B or C? 🤔\n"
+                  "Write your guess in the comments, then watch till the end! 👇\n\n"
+                  "Music and sounds: Bilimjon Studio (original)"
+                  f"{u}\n\n#maze #puzzle #kids #satisfying #shorts")
+        teglar = "maze, puzzle, kids, satisfying, liquid maze, which cup, brain game"
+    return dict(nomi=nomi[:100], tavsif=tavsif, teglar=teglar)
+
+
+def silliq_video_yarat(chiqish, uslub="oval", raqam=1, uzunlik=45, kuy=0, til="uz", bezak=None, progress=None,
+                       kanal_nomi="", kanal_user="", kanal_rasm="", musiqa=0.6):
+    """Tinchlan bolajon: silliq suv uslublari («oval», «abc»). raqam — labirint urug'i."""
+    kanal_tayyorla(kanal_nomi, kanal_user, kanal_rasm)
+    if not isinstance(kuy, int) or not 0 <= kuy < len(TINCH_KUYLAR):
+        kuy = random.randrange(len(TINCH_KUYLAR))
+    if progress:
+        progress(0, 1, "Suv yo'li hisoblanmoqda...")
+    s = _SsSahna(uslub, raqam, uzunlik, til, bezak)
+    if progress:
+        progress(0, 1, "Musiqa tayyorlanmoqda...")
+    kuy_yol = tinch_kuy_namuna_yoli(kuy)
+    n = int(s.T_oxir * _TB_FPS)
+    T = s.T_oxir
+    flags = 0x08000000 if os.name == "nt" else 0
+    p = subprocess.Popen(
+        [ffmpeg_topish(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{_TB_W}x{_TB_H}", "-r", str(_TB_FPS), "-i", "-", "-stream_loop", "-1", "-i", kuy_yol,
+         "-t", f"{T:.2f}", "-af", f"volume={max(.05, musiqa):.2f},afade=t=in:d=1,afade=t=out:st={max(0, T - 2):.2f}:d=2",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p",
+         "-g", str(_TB_FPS * 2), "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+         "-movflags", "+faststart", chiqish],
+        stdin=subprocess.PIPE, creationflags=flags)
+    try:
+        for fi in range(n):
+            _kadr_yoz(p, s.kadr(fi / _TB_FPS, fi).tobytes())
+            if progress and fi % 30 == 0:
+                progress(fi, n, f"Kadrlar {fi}/{n}")
+        p.stdin.close()
+        if p.wait() != 0:
+            raise RuntimeError("ffmpeg videoni yoza olmadi")
+    finally:
+        try:
+            p.stdin.close()
+        except Exception:  # noqa
+            pass
+    muq = os.path.splitext(chiqish)[0] + "_muqova.jpg"
+    img = s.kadr(s.T_tola * 0.62 if uslub != "abc" else s.SAVOL * 0.6, 1).convert("RGBA")
+    qat = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(qat)
+    M_ = SS_MATN[s.til]
+    if uslub != "abc":
+        d.rectangle((0, 0, _TB_W, 330), fill=(6, 10, 20, 230))
+        d.text((_TB_W // 2, 140), M_["muqova_oval"], font=_tb_shrift(110), fill=(120, 214, 255, 255), anchor="mm",
+               stroke_width=5, stroke_fill=(10, 60, 110, 255))
+        d.text((_TB_W // 2, 250), f"{M_['muqova2']}  #{raqam}", font=_tb_shrift(50), fill=(235, 240, 248, 255),
+               anchor="mm")
+    img = Image.alpha_composite(img, qat).convert("RGB")
+    img.save(muq, quality=92)
+    natija = [dict(yol=chiqish, turi="shorts", qism=None, davom=s.T_oxir, muqova=muq,
+                   youtube=silliq_youtube(uslub, raqam, s.til))]
+    if progress:
+        progress(n, n, "Tayyor")
+    return natija
+
+
 # =================================================================== TOPQIR BOLAJON
 # 4.0: diqqat o'yinlari (Shorts). Ikki uslub, bir videoda bir nechta bosqich:
 #   «Koptok qaysi stakanda?» — stakanlar aralashadi (oddiy, «ikki o'yin birga», 12 stakanli BOSS);
@@ -10471,6 +10884,8 @@ def oyna(sinov=False):
     t_layk = tk.BooleanVar(value=s.get("t_layk", True))
     t_kanal = tk.BooleanVar(value=s.get("t_kanal", True))
     t_ishlatilgan = set(int(x) for x in s.get("t_ishlatilgan", []) if str(x).isdigit())
+    t_uslub = tk.StringVar(value=s.get("t_uslub", "klassik") if s.get("t_uslub") in [u[0] for u in TB_USLUBLAR]
+                           else "klassik")
 
     t_tana = tk.Frame(tinch_sahifa, bg=FON_R)
     t_tana.pack(fill="both", expand=True, padx=22, pady=(16, 0))
@@ -10503,7 +10918,8 @@ def oyna(sinov=False):
         kuy_ = t_kuy.get()
         kuy_m = f"{kuy_ + 1}. {TINCH_KUYLAR[kuy_][0]}" if 0 <= kuy_ < len(TINCH_KUYLAR) else "har safar boshqa"
         bz_ = [nm for v_, nm in ((t_obuna, "obuna"), (t_layk, "layk"), (t_kanal, "kanal logosi")) if v_.get()]
-        t_xulosa.config(text=f"🌀 Labirint #{n_}" + ("  (oldin ishlatilgan)" if n_ in t_ishlatilgan else "") +
+        us_n = {u[0]: u[1] for u in TB_USLUBLAR}[t_uslub.get()]
+        t_xulosa.config(text=f"🎨 {us_n}   •   🌀 Labirint #{n_}" + ("  (oldin ishlatilgan)" if n_ in t_ishlatilgan else "") +
                         f"   •   ⏱ {t_uzunlik.get()} soniya   •   📱 Shorts\n🎵 {kuy_m}\n"
                         f"{'🇺🇿 Ozbekcha' if t_til.get() == 'uz' else '🇬🇧 English'}   •   "
                         f"✨ Bezak: {', '.join(bz_) if bz_ else 'yoq'}".replace("Ozbekcha", "O'zbekcha")
@@ -10532,7 +10948,13 @@ def oyna(sinov=False):
 
         def ish():
             try:
-                natija = tinch_video_yarat(
+                if t_uslub.get() != "klassik":
+                    natija = silliq_video_yarat(
+                        yol, t_uslub.get(), raqam_, t_uzunlik.get(), t_kuy.get(), t_til.get(),
+                        dict(obuna=t_obuna.get(), layk=t_layk.get(), kanal=t_kanal.get()), prog,
+                        kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), max(.05, t_kuch.get() / 100))
+                else:
+                  natija = tinch_video_yarat(
                     yol, raqam_, t_uzunlik.get(), t_kuy.get(), t_til.get(),
                     dict(obuna=t_obuna.get(), layk=t_layk.get(), kanal=t_kanal.get()), prog,
                     kanal_nomi.get(), kanal_user.get(), rasm_yoli.get(), max(.05, t_kuch.get() / 100))
@@ -10559,11 +10981,11 @@ def oyna(sinov=False):
     root._tinch_saqla = lambda: {"t_raqam": t_raqam.get(), "t_uzunlik": t_uzunlik.get(), "t_kuy": t_kuy.get(),
                                  "t_kuch": t_kuch.get(), "t_til": t_til.get(), "t_obuna": t_obuna.get(),
                                  "t_layk": t_layk.get(), "t_kanal": t_kanal.get(),
-                                 "t_ishlatilgan": sorted(t_ishlatilgan)}
+                                 "t_ishlatilgan": sorted(t_ishlatilgan), "t_uslub": t_uslub.get()}
 
     # --- Tinchlan bolajon tanlovlar oynasi (5 qadam)
-    T_QADAMLAR = ["Labirint", "Uzunlik", "Musiqa", "Til", "Bezak"]
-    T_MATNLAR = [("1. Labirintni tanlang", "50 ta labirint, har birining raqami bor (videoda ham ko'rinadi). ✓ — oldin "
+    T_QADAMLAR = ["Uslub va labirint", "Uzunlik", "Musiqa", "Til", "Bezak"]
+    T_MATNLAR = [("1. Uslub va labirint", "Avval uslubni tanlang. Klassik uslubda 50 ta labirint, har birining raqami bor (videoda ham ko'rinadi). ✓ — oldin "
                                            "video yasalganlari. Video yasalgach keyingisi o'zi tanlanadi."),
                  ("2. Video uzunligi", "30 soniyadan 1 daqiqa 10 soniyagacha. Suv tezligi shunga moslashadi."),
                  ("3. Tinchlantiruvchi musiqa", "15 ta sokin kuydan birini tanlang. ▶ bosib eshitib ko'ring."),
@@ -10603,6 +11025,23 @@ def oyna(sinov=False):
 
     # 1. Labirint: 50 ta kichik rasm (aylantiriladigan ro'yxat)
     f_l = tq_ramka[0]
+    usq_ = ttk.Frame(f_l)
+    usq_.pack(fill="x", pady=(0, 10))
+    us_izoh = ttk.Label(f_l, text="", style="Izoh.TLabel", wraplength=860)
+
+    def us_tanlandi():
+        u_ = t_uslub.get()
+        us_izoh.config(text={a: c for a, b, c in TB_USLUBLAR}[u_] + (
+            "" if u_ == "klassik" else ".  Bu uslubda raqam — labirint naqshi: har raqamda labirint boshqacha chiziladi."))
+        if u_ == "klassik":
+            l_sb.pack(side="right", fill="y"); l_kanva.pack(side="left", fill="both", expand=True)
+        else:
+            l_sb.pack_forget(); l_kanva.pack_forget()
+        t_xulosa_yangila()
+    for kod_, nm_, _iz in TB_USLUBLAR:
+        ttk.Radiobutton(usq_, text=nm_, value=kod_, variable=t_uslub, style="Chip.Toolbutton",
+                        command=us_tanlandi).pack(side="left", padx=(0, 10))
+    us_izoh.pack(anchor="w", pady=(0, 10))
     lq_ = ttk.Frame(f_l)
     lq_.pack(fill="x", pady=(0, 8))
     ttk.Label(lq_, text="Raqam bilan:", style="Yorliq.TLabel").pack(side="left")
@@ -10794,7 +11233,7 @@ def oyna(sinov=False):
         tq_keyingi.config(text="✓  Tayyor — Tinchlan bolajon sahifasiga o'tish" if n == len(T_QADAMLAR) - 1
                           else "Keyingi  →")
         if n == 0:
-            l_qur()
+            l_qur(); us_tanlandi()
         if n == 4:
             t_kn.delete(0, "end"); t_kn.insert(0, kanal_nomi.get()); t_logo_yangila()
 
