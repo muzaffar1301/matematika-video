@@ -138,3 +138,5 @@
   xotirasi), Long format.
 
 - 4.5: Gemini 503 (server band) — kutib qayta urinish va boshqa modelga o'tish.
+
+- 4.6: Tinchlan bolajon — «Silliq suv — oval» va «Qaysi idishga? A/B/C» uslublari (foydalanuvchi namunalarni ma'qulladi).

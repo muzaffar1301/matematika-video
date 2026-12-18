@@ -195,6 +195,10 @@ from past work are in `hujjatlar/namunalar/` (videos/mp3 not stored — regenera
   written back to the GUI field (`GEMINI_TANLANGAN`). `gemini-2.5-flash` returned 404 for the user on 2026-12-17.
 
 - 4.5: Gemini 500/502/503/504 ("high demand") -> wait and retry, then switch to another model (`gemini_model_tanla(kalit, chetla)`); friendly Uzbek message if all are busy.
+- 4.6: Tinchlan bolajon styles `TB_USLUBLAR` (klassik / oval / abc), setting `t_uslub`, chosen in wizard step 1.
+  New styles: `_SsSahna`, `silliq_video_yarat`, `silliq_youtube`, `SS_MATN` — fine-grid fill-spill order (BFS to the lowest
+  reachable supported cell), same-row neighbours rise together, stream head travels before a pool fills.
+  `abc` = rectangle maze, 3 cups A/B/C under the maze, winner = first cup reached. Needs numpy (friendly error otherwise).
 
 ## Known issues (not fixed yet)
 - Bayroqjon: very long country names (e.g. "Sent-Vinsent va Grenadinlar") get a small font on answer buttons;
