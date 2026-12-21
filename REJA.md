@@ -1,6 +1,8 @@
 # Bilimjon Studio — yangilanishlar rejasi
 
-## Hozirgi versiya: 4.4
+## Hozirgi versiya: 4.7
+- 4.7: har tilda 20 ta diktor ovozi (ro'yxat aylantiriladi); ovoz taxminan -14 LUFS ga ko'tariladi (`ovoz_filtri`);
+  Raqamjon videosi tez boshlanadi; Raqamjon muqovasida katta qahramon va sekundomer
 - 4.4: Gemini modeli o'zi tanlanadi (Google'dagi mavjud modellar ro'yxatidan eng yangi «flash»); eski nom ishlamasa o'zi almashtiradi
 - 4.3: Google'ning yangi turdagi Gemini kaliti («AQ.» bilan boshlanadi) ham qabul qilinadi; kalit xatosida aniq xabar
 - Long va Shorts (Full HD 1080p, 60 FPS), o'zbekcha / inglizcha

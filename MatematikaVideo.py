@@ -42,7 +42,7 @@ import wave
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 DASTUR_NOMI = "Bilimjon Studio"
-VERSIYA = "4.6"
+VERSIYA = "4.7"
 
 # =================================================================== VIDEO
 # Sifat: Full HD (1920×1080 yoki Shorts uchun 1080×1920), 60 kadr/soniya.
@@ -1126,11 +1126,17 @@ def _viktorina_muqova(yol, shorts, sarlavha, son, qolgani, belgi, chap, javoblar
 
     harflar = "ABC"
     if not shorts:
-        w = _sariq_sarlavha(d, 600, 78, sarlavha, 96, 900)
-        belgi_qoy(600 + w / 2 + 62, 74, 48)
-        d = ImageDraw.Draw(img)
-        _izoh_pill(d, 640, 170, son, qolgani, 48)
-        _savol_belgi(img, 80, 175, 110, 12)
+        if belgi == "maskot":   # katta qahramon chapda, sarlavha o'ngroqda
+            _sariq_sarlavha(d, 710, 82, sarlavha, 112, 820)
+            _maskot(img, 165, 132, 82, (255, 200, 30), qarash=1)
+            d = ImageDraw.Draw(img)
+            _izoh_pill(d, 710, 180, son, qolgani, 52)
+        else:
+            w = _sariq_sarlavha(d, 600, 78, sarlavha, 96, 900)
+            belgi_qoy(600 + w / 2 + 62, 74, 48)
+            d = ImageDraw.Draw(img)
+            _izoh_pill(d, 640, 170, son, qolgani, 48)
+            _savol_belgi(img, 80, 175, 110, 12)
         _savol_belgi(img, 1200, 175, 110, -12)
         d = ImageDraw.Draw(img)
         cx0, cy0, cx1, cy1 = 50, 240, 650, 660
@@ -1170,10 +1176,11 @@ def muqova_yarat(misollar, til, shorts, yol, taymer):
     def chap(img, x0, y0, x1, y1):
         d = ImageDraw.Draw(img)
         s = namuna + " = ?"
-        ol = sigdir(d, s, 150, x1 - x0 - 20)
-        _qavariq_matn(d, (x0 + x1) / 2, (y0 + y1) / 2 - 10, s, ol, rang=(30, 110, 230), chuqur=8)
-        sek = f"{taymer:g} " + ("soniya" if til == "uz" else "sec")
-        matn(d, (x0 + x1) / 2, y1 - 28, sek, 34, (225, 20, 50))
+        ol = sigdir(d, s, 180, x1 - x0 - 20)
+        _qavariq_matn(d, (x0 + x1) / 2, y0 + (y1 - y0) * .34, s, ol, rang=(30, 110, 230), chuqur=8)
+        sek = "soniya" if til == "uz" else "seconds"
+        _sekundomer(d, (x0 + x1) / 2 - 95, y1 - 75, 62, f"{taymer:g}")
+        matn(d, (x0 + x1) / 2 + 92, y1 - 72, sek, sigdir(d, sek, 58, 220), (225, 20, 50))
 
     return _viktorina_muqova(yol, shorts, sarlavha, len(misollar), qolgani, "maskot", chap,
                              [str(v) for v in variantlar(javob)])
@@ -1643,7 +1650,7 @@ _IJRO = None
 # Microsoft Edge neyron ovozlari (bepul, internet kerak) — `edge-tts` kutubxonasi orqali.
 # Kutubxona birinchi ishlatilganda dastur yonidagi "raqamjon_kesh/kutubxona" papkasiga o'rnatiladi.
 # O'zbek tilida Microsoft'da 2 ta haqiqiy ovoz bor (Madina, Sardor). Qolganlari — shu ovozlarning
-# balandligi (pitch) va tezligi o'zgartirilgan variantlari. Ingliz tilida 10 tasi ham alohida ovoz.
+# balandligi (pitch) va tezligi o'zgartirilgan variantlari. Ingliz tilida 20 tasi ham alohida ovoz.
 # (ism, jins "q"/"o", Edge ovozi, tezlik %, balandlik Hz, tavsif)
 DIKTORLAR = {
     "uz": [
@@ -1657,6 +1664,17 @@ DIKTORLAR = {
         ("Bekzod",  "o", "uz-UZ-SardorNeural", -10, -16, "chuqur, salmoqli"),
         ("Otabek",  "o", "uz-UZ-SardorNeural", -16, -6, "sekin, ustoz"),
         ("Aziz",    "o", "uz-UZ-SardorNeural", 8, 8,    "quvnoq, g'ayratli"),
+        # 4.7 da qo'shilgan — faqat oxiriga qo'shiladi (sozlamada diktor raqami saqlanadi)
+        ("Kamola",  "q", "uz-UZ-MadinaNeural", -10, 8,  "yumshoq, ertakchi"),
+        ("Gulnoza", "q", "uz-UZ-MadinaNeural", 2, -8,   "ishonchli, aniq"),
+        ("Malika",  "q", "uz-UZ-MadinaNeural", -2, 34,  "kichkina qizaloq"),
+        ("Shahlo",  "q", "uz-UZ-MadinaNeural", 12, 0,   "tez, chaqqon"),
+        ("Nodira",  "q", "uz-UZ-MadinaNeural", -18, 4,  "juda sekin, tushunarli"),
+        ("Anvar",   "o", "uz-UZ-SardorNeural", -2, -10, "ishonchli, aniq"),
+        ("Temur",   "o", "uz-UZ-SardorNeural", 4, -22,  "juda yo'g'on ovoz"),
+        ("Bobur",   "o", "uz-UZ-SardorNeural", -4, 28,  "kichkina bola"),
+        ("Sherzod", "o", "uz-UZ-SardorNeural", 14, 2,   "tez, chaqqon"),
+        ("Rustam",  "o", "uz-UZ-SardorNeural", -20, 0,  "juda sekin, tushunarli"),
     ],
     "en": [
         ("Ana",         "q", "en-US-AnaNeural",         -4, 0, "child voice"),
@@ -1669,6 +1687,16 @@ DIKTORLAR = {
         ("Eric",        "o", "en-US-EricNeural",        -6, 0, "clear, steady"),
         ("Brian",       "o", "en-US-BrianNeural",       -6, 0, "warm, casual"),
         ("Roger",       "o", "en-US-RogerNeural",       -6, 0, "lively"),
+        ("Ava",         "q", "en-US-AvaNeural",         -6, 0, "natural, kind"),
+        ("Maisie",      "q", "en-GB-MaisieNeural",      -4, 0, "British child"),
+        ("Sonia",       "q", "en-GB-SoniaNeural",       -6, 0, "British teacher"),
+        ("Libby",       "q", "en-GB-LibbyNeural",       -6, 0, "British, bright"),
+        ("Natasha",     "q", "en-AU-NatashaNeural",     -6, 0, "Australian"),
+        ("Andrew",      "o", "en-US-AndrewNeural",      -6, 0, "natural, warm"),
+        ("Ryan",        "o", "en-GB-RyanNeural",        -6, 0, "British, friendly"),
+        ("Thomas",      "o", "en-GB-ThomasNeural",      -6, 0, "British, calm"),
+        ("Liam",        "o", "en-CA-LiamNeural",        -6, 0, "Canadian"),
+        ("Connor",      "o", "en-IE-ConnorNeural",      -6, 0, "Irish"),
     ],
 }
 DIKTOR_NAMUNA = {
@@ -1841,6 +1869,16 @@ def javob_oqish(javob, maqtov, til):
     return f"The answer is {javob}! {maqtov}"
 
 
+def ovoz_filtri(wav):
+    """YouTube uchun ovozni taxminan -14 LUFS gacha ko'taradi (o'lchab, kuchaytiradi, cho'qqini cheklaydi)."""
+    r = subprocess.run([ffmpeg_topish(), "-hide_banner", "-nostats", "-i", wav, "-af", "ebur128", "-f", "null", "-"],
+                       capture_output=True, text=True, errors="replace",
+                       creationflags=0x08000000 if os.name == "nt" else 0)
+    topildi = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
+    kuch = -13.5 - float(topildi[-1]) if topildi else 0.0
+    return f"volume={max(0.0, min(20.0, kuch)):.1f}dB,alimiter=limit=0.84:level=false"
+
+
 def ovoz_yoz(yol, voqealar, jami, musiqa=0.0, musiqa_turi="tinch", nutq=None):
     """numpy bo'lsa tez yo'l, bo'lmasa oddiy yo'l (natija bir xil)."""
     try:
@@ -2011,13 +2049,11 @@ def _bitta_video(misollar, chiqish, shorts, taymer, sarlavha, til, musiqa, rasml
             _kadr_yoz(p, b)
         vaqt += n / FPS
 
-    kirish_v, kutish = (0.4, 1.1) if shorts else (0.6, 2.4)
+    kutish = 0.8 if shorts else 1.0  # sarlavha kartasi: birinchi kadrdanoq ko'rinadi
     try:
         izoh = T["izoh"].format(n=jami, t=f"{taymer:g}")
         d_ = gapir("sarlavha", vaqt + .3)
-        for k in range(int(kirish_v * FPS)):
-            yoz(sarlavha_kadri(sarlavha, izoh, k / (kirish_v * FPS)))
-        yoz(sarlavha_kadri(sarlavha, izoh), max(kutish, .3 + d_ + .5 - kirish_v))
+        yoz(sarlavha_kadri(sarlavha, izoh), max(kutish, .3 + d_ + .2))
 
         rasm_soni = 0
         for i, (m, javob) in enumerate(misollar, 1):
@@ -2074,7 +2110,7 @@ def _bitta_video(misollar, chiqish, shorts, taymer, sarlavha, til, musiqa, rasml
             progress(boshlangich + jami, umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
         ovoz_yoz(a_yol, voqealar, vaqt, musiqa, musiqa_turi, nutq)
         subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
+                        "-c:v", "copy", "-af", ovoz_filtri(a_yol), "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
                         "-movflags", "+faststart", "-shortest", chiqish],
                        check=True, creationflags=flags)
     finally:
@@ -2100,7 +2136,7 @@ def video_yarat(misollar, chiqish, taymer=5, sarlavha=None, til="uz", progress=N
     misollar: [(matn, javob), ...]
     format:   "long" (16:9), "shorts" (9:16) yoki "ikkalasi"
     musiqa:   fon musiqasi balandligi, 0 = o'chiq
-    diktor:   None yoki DIKTORLAR[til] dagi raqam (0..9) — ustoz ovozi matnni o'qiydi
+    diktor:   None yoki DIKTORLAR[til] dagi raqam (0..19) — ustoz ovozi matnni o'qiydi
     musiqa_trek: MUSIQALAR dagi raqam (0..29); None yoki "tasodifiy" — har safar boshqa kuy
     fon:      FON_MAVZULARI kaliti; None yoki "tasodifiy" — har safar boshqa mayin rang
     Qaytaradi: [{'yol', 'turi', 'qism', 'davom', 'muqova', 'youtube'}, ...]
@@ -3356,7 +3392,7 @@ def _bayroq_bitta(savollar, chiqish, shorts, taymer, til, musiqa, progress, bosh
             progress(bosh + len(savollar), umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
         ovoz_yoz(a_yol, voqealar, vaqt, musiqa, "tinch" if musiqa_trek is None else musiqa_trek, nutq)
         subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
+                        "-c:v", "copy", "-af", ovoz_filtri(a_yol), "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
                         "-movflags", "+faststart", "-shortest", chiqish],
                        check=True, creationflags=flags)
     finally:
@@ -4483,7 +4519,7 @@ def _himoya_bitta(darajalar, chiqish, shorts, taymer, til, musiqa, progress, bos
             progress(bosh + sanoq, umumiy, f"{belgi}ovoz va musiqa qo'shilmoqda...")
         ovoz_yoz(a_yol, voqealar, vaqt, musiqa, "jang")
         subprocess.run([ff, "-y", "-loglevel", "error", "-i", v_yol, "-i", a_yol,
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
+                        "-c:v", "copy", "-af", ovoz_filtri(a_yol), "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000",
                         "-movflags", "+faststart", "-shortest", chiqish],
                        check=True, creationflags=flags)
     finally:
@@ -10273,13 +10309,36 @@ def oyna(sinov=False):
                  fg=MATN_R, bg=OQ_R).pack(anchor="w")
         hq_ = ttk.Frame(f3)
         hq_.pack(anchor="w", pady=(8, 12))
-        diktor_royxat = ttk.Frame(f3)
+        # ovozlar ko'p — ro'yxat aylantiriladi, izoh va tugmalar pastda doim ko'rinadi
+        diktor_quti = ttk.Frame(f3)
+        d_past = ttk.Frame(diktor_quti)
+        d_past.pack(side="bottom", fill="x", pady=(8, 0))
+        d_kanva = tk.Canvas(diktor_quti, bg=OQ_R, highlightthickness=0, height=200)
+        d_sb = ttk.Scrollbar(diktor_quti, command=d_kanva.yview)
+        d_kanva.configure(yscrollcommand=d_sb.set)
+        d_sb.pack(side="right", fill="y")
+        d_kanva.pack(side="left", fill="both", expand=True)
+        diktor_royxat = ttk.Frame(d_kanva)
+        d_kanva.create_window((0, 0), window=diktor_royxat, anchor="nw")
+        diktor_royxat.bind("<Configure>", lambda e: d_kanva.configure(scrollregion=d_kanva.bbox("all")))
+
+        def d_aylantir(e):
+            if diktor_royxat.winfo_reqheight() > d_kanva.winfo_height():
+                yon = -1 if (e.num == 4 or e.delta > 0) else 1
+                d_kanva.yview_scroll(yon * 3, "units")
+            return "break"
+
+        def d_gildirak(w):
+            for hodisa in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                w.bind(hodisa, d_aylantir)
+            for c in w.winfo_children():
+                d_gildirak(c)
 
         def diktor_korinish(*_):
             if diktor_bor.get():
-                diktor_royxat.pack(fill="both", expand=True)
+                diktor_quti.pack(fill="both", expand=True)
             else:
-                diktor_royxat.pack_forget()
+                diktor_quti.pack_forget()
                 toxtat()
             xulosa_yangila()
         for kod, nom_ in ((True, "✅  Ha, ovoz qo'shilsin"), (False, "🔇  Yo'q, ovozsiz")):
@@ -10287,8 +10346,9 @@ def oyna(sinov=False):
                             command=diktor_korinish).pack(side="left", padx=(0, 14))
 
         def diktorlarni_chiz():
-            for w in diktor_royxat.winfo_children():
+            for w in diktor_royxat.winfo_children() + d_past.winfo_children():
                 w.destroy()
+            d_kanva.yview_moveto(0)
             til_ = til.get()
             royxat = DIKTORLAR.get(til_, DIKTORLAR["uz"])
             for ustun, (jins, sarl) in enumerate((("q", "👧  Qizlar ovozi"), ("o", "👦  O'g'il bolalar ovozi"))):
@@ -10311,8 +10371,10 @@ def oyna(sinov=False):
             if til_ == "uz":
                 iz += ("\nO'zbek tilida Microsoft'da 2 ta asl ovoz bor (Madina va Sardor); qolganlari ularning "
                        "balandligi va tezligi o'zgartirilgan variantlari.")
-            p_ = ttk.Frame(diktor_royxat)
-            p_.grid(row=1, column=0, columnspan=2, sticky="w", pady=(14, 0))
+            d_gildirak(diktor_royxat)
+            d_gildirak(d_kanva)
+            p_ = ttk.Frame(d_past)
+            p_.pack(anchor="w")
             ttk.Label(p_, text=iz, style="Izoh.TLabel", wraplength=820, justify="left").pack(anchor="w")
             t2_ = ttk.Frame(p_)
             t2_.pack(anchor="w", pady=(6, 0))
